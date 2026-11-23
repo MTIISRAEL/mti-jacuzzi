@@ -105,7 +105,7 @@ window.Sketch = (function () {
       '<div class="banner" id="skNote" hidden></div>' +
       '<div class="row" id="skSide"></div>' +
       '<div class="row" id="skFinish"></div>' +
-      '<div class="row" id="skMotorRow"><label for="skMotor">סוג מנוע:</label><select id="skMotor"></select><label for="skHeater">גוף חימום:</label><select id="skHeater"></select><label for="skLight">פנס תאורה:</label><select id="skLight"><option value="">לבחור</option><option value="1">עם פנס</option><option value="0">בלי פנס</option></select></div>' +
+      '<div class="row" id="skMotorRow"><label for="skMotor">סוג מנוע:</label><select id="skMotor"></select><label for="skMotor2">מנוע נוסף:</label><select id="skMotor2"></select><label for="skHeater">גוף חימום:</label><select id="skHeater"></select><label for="skLight">פנס תאורה:</label><select id="skLight"><option value="">לבחור</option><option value="1">עם פנס</option><option value="0">בלי פנס</option></select></div>' +
       '<div class="board"><svg id="skSvg" viewBox="' + (PRINT ? '-18 -19 ' + (W + 28) + ' ' + (H + 29) : '-20 -20 ' + (W + 40) + ' ' + (H + 32)) + '" role="img" aria-label="מבט על של האמבטיה"></svg>' +
       '<div class="legend" hidden><span><i style="background:var(--warn)"></i>הוזז מהסטנדרט</span><span><i style="background:var(--ok)"></i>נוסף</span><span><i style="background:var(--bad)"></i>הוסר</span></div>' +
       '<p class="hint" id="skHint"></p></div>' +
@@ -285,6 +285,8 @@ window.Sketch = (function () {
       if (model.sides && !S.side) out.push(['bad', 'לא נבחר כיוון האמבטיה: ימין או שמאל.']);
       if (!S.motor) out.push(['bad', 'לא נבחר סוג מנוע.']);
       if (!svc.length) out.push(['bad', 'אין פתח שירות בשרטוט.']);
+      // two motors need two service openings, one for each
+      if (S.motor2 && svc.length < 2) out.push(['bad', 'יש 2 מנועים: צריך 2 פתחי שירות בשרטוט.']);
       svc.forEach(function (s) { if (S.walls[s.side]) out.push(['ok', 'פתח השירות בצד ה' + SIDES[s.side] + ', בתוך הקיר: הגישה למנוע מהצד השני של הקיר.']); });
       var jets = S.items.filter(function (i) { return i.type === 'jet'; }), close = 0;
       for (var a = 0; a < jets.length; a++) for (var b = a + 1; b < jets.length; b++) if (dist(jets[a], jets[b]) < 6) close++;
@@ -323,6 +325,8 @@ window.Sketch = (function () {
       var hasMotor = false, ms = $('skMotor');
       ms.innerHTML = '<option value="">בחירת מנוע</option>' + MOTORS.map(function (m) { return '<option value="' + m + '">' + m + ' · מק"ט ' + MOTOR_SKU[m] + (m.indexOf('WP-300') === 0 ? ' (עם מערכת הפעלה)' : '') + '</option>'; }).join('');
       ms.value = MOTORS.indexOf(S.motor) > -1 ? S.motor : ''; ms.disabled = readOnly;
+      var m2 = $('skMotor2'); m2.innerHTML = '<option value="">אין</option>' + MOTORS.map(function (m) { return '<option value="' + m + '">' + m + ' · מק"ט ' + MOTOR_SKU[m] + '</option>'; }).join('');
+      m2.value = MOTORS.indexOf(S.motor2) > -1 ? S.motor2 : ''; m2.disabled = readOnly;
       var hs = $('skHeater'); hs.innerHTML = Object.keys(HEATERS).map(function (k) { return '<option value="' + k + '">' + HEATERS[k].label + ' · מק"ט ' + HEATERS[k].sku + '</option>'; }).join(''); hs.value = HEATERS[S.heater] ? S.heater : 'H15-R2'; hs.disabled = readOnly;
       var ls = $('skLight'); ls.value = S.light === true ? '1' : S.light === false ? '0' : ''; ls.disabled = readOnly;
       $('skPalWrap').hidden = readOnly;
@@ -438,6 +442,18 @@ window.Sketch = (function () {
       if (S.light === true && !has) selId = addLight().id; else if (S.light !== true && has) { S.items = S.items.filter(function (i) { return i.type !== 'light'; }); selId = null; }
       touch(); });
     $('skMotor').addEventListener('change', function () { if (readOnly) return; S.motor = this.value || null; touch(); });
+    // a second motor brings its own service opening: add one on another open side (or further along the same side)
+    $('skMotor2').addEventListener('change', function () { if (readOnly) return; S.motor2 = this.value || null;
+      var svc = S.items.filter(function (i) { return i.type === 'service'; });
+      if (S.motor2 && svc.length < 2) {
+        var used = svc.map(function (i) { return i.side; }), it = { id: 'a' + (++uid), type: 'service', x: 0, y: 0, std: null };
+        var o = ['bottom', 'left', 'right', 'top'].filter(function (k) { return !S.walls[k] && used.indexOf(k) < 0; })[0];
+        if (o) { var at = { bottom: [W / 2, H], top: [W / 2, 0], left: [0, H / 2], right: [W, H / 2] }[o]; place(it, at[0], at[1]); }
+        else { var f = svc[0] || { side: 'bottom', x: 24, y: H }, horiz = f.side === 'top' || f.side === 'bottom'; // same side, at the other end
+          if (horiz) place(it, f.x < W / 2 ? W - 24 : 24, f.side === 'top' ? 0 : H); else place(it, f.side === 'left' ? 0 : W, f.y < H / 2 ? H - 24 : 24); }
+        S.items.push(it); selId = it.id;
+      }
+      touch(); });
     $('skFinish').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-finish],button[data-series]'); if (!b || b.disabled) return; if (b.dataset.series) { S.series = b.dataset.series; if (S.series === 'prime') S.finish = 'grey'; } else S.finish = b.dataset.finish; touch(); });
     $('skReset').addEventListener('click', function () { if (readOnly) return; if (arm('reset')) { var notes = S.notes; uid = 0; S = fresh(); S.notes = notes; selId = null; touch(); } });
     $('skNotes').value = S.notes || '';
@@ -469,7 +485,11 @@ window.Sketch = (function () {
     if (!data) return [];
     var c = {}, f = data.finish === 'white' ? 'white' : 'grey', fin = f === 'white' ? 'לבן' : 'גרפיט', out = [];
     (data.items || []).forEach(function (i) { var k = i.type === 'jet' ? 'jet' + (i.size === 2 ? 2 : 3) : i.type; c[k] = (c[k] || 0) + 1; });
-    if (data.motor) out.push({ n: 'מנוע ' + data.motor, q: 1, sku: MOTOR_SKU[data.motor] || '' });
+    if (data.motor && data.motor === data.motor2) out.push({ n: 'מנוע ' + data.motor, q: 2, sku: MOTOR_SKU[data.motor] || '' });
+    else {
+      if (data.motor) out.push({ n: 'מנוע ' + data.motor, q: 1, sku: MOTOR_SKU[data.motor] || '' });
+      if (data.motor2) out.push({ n: 'מנוע נוסף ' + data.motor2, q: 1, sku: MOTOR_SKU[data.motor2] || '' });
+    }
     var h = HEATERS[data.heater] || HEATERS['H15-R2'];
     out.push({ n: 'גוף חימום נירוסטה ' + h.label + ' 1.5KW', q: 1, sku: h.sku });
     out.push({ n: PARTS.air[0], q: 2, sku: PARTS.air[1] });
