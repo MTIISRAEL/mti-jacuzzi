@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261123-132428';
+  var APP_VERSION = '20261126-072322';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -68,7 +68,7 @@
   // Field agents by name. An agent who should sign in and see only their own orders is also added under Users
   // with the role 'agent' and exactly the same name; new orders are then linked to that account.
   var AGENTS = ['רונן', 'מתן', 'יניב', 'אסתר'];
-  // home jacuzzi add-ons, as in the digital catalog (catalog codes, not ERP item numbers); pictures in img/addons
+  // home jacuzzi add-ons, as in the digital catalog (catalog codes; tap sets also carry their ERP item number, TAP_SKU); pictures in img/addons
   var ADD = {
     taps: [['S-41', 'אינטרפוץ 3 דרך'], ['S-42', 'אינטרפוץ 3 דרך (2 חלקים)'], ['S-43', 'אינטרפוץ 4 דרך (3 חלקים)'], ['S-44', 'אינטרפוץ 4 דרך (4 חלקים)']],
     tapFin: [['nickel', 'ניקל'], ['gold', 'זהב'], ['white', 'לבן מט'], ['black', 'שחור מט']],
@@ -77,12 +77,15 @@
     pillowColors: [['black', 'שחור'], ['white', 'לבן']],
     waste: [['chrome', 'כרום / ניקל'], ['bronze_red', 'ברונזה אדומה (רוז גולד)'], ['bronze_old', 'ברונזה עתיק (זהב מט)'], ['graphite', 'גרפיט'], ['white_gloss', 'לבן מבריק'], ['white_mat', 'לבן מט'], ['nickel_brushed', 'ניקל מוברש'], ['black_mat', 'שחור מט']]
   };
+  // ERP item numbers (מק"ט) of the tap sets by finish, from the Integral item index (S-41 nickel is 41000, the others run 1..4)
+  var TAP_SKU = { 'S-41': { nickel: '41000', gold: '41001', white: '41002', black: '41003' }, 'S-42': { nickel: '42001', gold: '42002', white: '42003', black: '42004' },
+    'S-43': { nickel: '43001', gold: '43002', white: '43003', black: '43004' }, 'S-44': { nickel: '44001', gold: '44002', white: '44003', black: '44004' } };
   function tapImg(code, fin) { return 'img/addons/' + code + '-' + (fin || 'nickel') + '.jpg'; }
   // the add-on lines of a home jacuzzi order, for the card, the kit and the fitter's sheet
   // the pillow is not a kit part (it goes straight to the fitter); pass noPillow for the kit
   function addonLines(o, noPillow) {
     var out = [], t = pick(ADD.taps, o.tap), pl = noPillow ? '' : pick(ADD.pillows, o.pillow);
-    if (t) out.push({ n: 'סט ברזים ' + o.tap + ' ' + t + ' · ' + (pick(ADD.tapFin, o.tapFin) || 'ניקל'), q: 1, sku: '' });
+    if (t) out.push({ n: 'סט ברזים ' + o.tap + ' ' + t + ' · ' + (pick(ADD.tapFin, o.tapFin) || 'ניקל'), q: 1, sku: (TAP_SKU[o.tap] || {})[o.tapFin || 'nickel'] || '' });
     if (pl) out.push({ n: 'כרית ראש ' + o.pillow + ' ' + pl + (o.pillowColor ? ' · ' + pick(ADD.pillowColors, o.pillowColor) : ''), q: o.pillowQty || 1, sku: '' });
     return out;
   }
