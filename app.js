@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261126-072322';
+  var APP_VERSION = '20261126-113041';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -618,8 +618,8 @@
     var r = p === 'tub' ? o.rcvTub : o.rcvKit, l = o[p + 'Loc'];
     if (r && r.fix) return '';
     if (r) return p === 'tub' && r.stock ? 'מהמלאי בברקן' : 'בברקן';
-    if (l && l.at === 'truckB') return 'על המשאית';
     if (p === 'kit' && IDX[o.stage] <= IDX.kit) return 'בהכנה';
+    if (l && l.at === 'truckB') return 'על המשאית';
     return 'באשדוד';
   }
   function rcvChip(o) {
@@ -910,7 +910,7 @@
   function truckList() {
     var out = []; st.all.forEach(function (o) { if (kindOf(o) !== 'jacuzzi' || o.stage === 'delivered') return;
       ['tub', 'kit'].forEach(function (p) { var l = o[p + 'Loc']; if (!l || (l.at !== 'truckB' && l.at !== 'truckA')) return;
-        if (p === 'kit' && o.rcvKit) return; if (p === 'tub' && l.at === 'truckB' && o.rcvTub) return; if (l.at === 'truckA' && o.stage !== 'toAshdod') return;
+        if (p === 'kit' && (o.rcvKit || IDX[o.stage] < IDX.toBarkan)) return; // an order moved back before "on the way" has its kit in Ashdod if (p === 'tub' && l.at === 'truckB' && o.rcvTub) return; if (l.at === 'truckA' && o.stage !== 'toAshdod') return;
         out.push({ o: o, p: p, l: l }); }); });
     return out;
   }
@@ -950,7 +950,7 @@
   // at that moment the office ticks what went on the truck and presses one button.
   function shipRows() {
     return st.all.filter(function (o) { return kindOf(o) === 'jacuzzi' && o.stage !== 'delivered' && IDX[o.stage] >= IDX.kit && IDX[o.stage] <= IDX.toBarkan; }).map(function (o) {
-      var tub = !o.rcvTub && !(o.tubLoc && o.tubLoc.at === 'truckB'), kit = (o.stage === 'kit' || o.stage === 'toBarkan') && !o.rcvKit && !(o.kitLoc && o.kitLoc.at === 'truckB');
+      var tub = !o.rcvTub && !(o.tubLoc && o.tubLoc.at === 'truckB'), kit = o.stage === 'kit' || (o.stage === 'toBarkan' && !o.rcvKit && !(o.kitLoc && o.kitLoc.at === 'truckB')); // at "kit in preparation" the kit is still in Ashdod, whatever an older mark says
       return { o: o, tub: tub, kit: kit };
     }).filter(function (r) { return r.tub || r.kit; }).sort(function (a, b) {
       return (!!b.o.kitReady - !!a.o.kitReady) || (!!b.o.urgent - !!a.o.urgent) || (IDX[b.o.stage] - IDX[a.o.stage]) || String(a.o.tubNum || '').localeCompare(String(b.o.tubNum || ''));
@@ -1156,7 +1156,7 @@
     else if (d.unhold && (o = find(d.unhold))) write(o.id, function () { return col.doc(o.id).update({ hold: null }); });
     else if (d.undo && (o = find(d.undo))) (function (o) { var hs = (o.history || []).slice(0, -1), last = hs[hs.length - 1]; if (!last) return;
       ask('חזרה שלב אחד', orderLine(o) + stepLine(STAGES[IDX[o.stage]] ? STAGES[IDX[o.stage]].n : o.stage, (STAGES[IDX[last.s]] || { n: last.s }).n) + '<p>העדכון האחרון בהיסטוריה יימחק.</p>', 'כן, לחזור שלב').then(function (ok) {
-      if (ok) write(o.id, function () { var u = { stage: (kindOf(o) === 'jacuzzi' && J_OLD[last.s]) || last.s, stageAt: last.at, history: hs }; if (kindOf(o) === 'jacuzzi' && IDX[last.s] < IDX.toBarkan && o.rcvKit) u.rcvKit = null; return col.doc(o.id).update(u); }); }); })(o);
+      if (ok) write(o.id, function () { var u = { stage: (kindOf(o) === 'jacuzzi' && J_OLD[last.s]) || last.s, stageAt: last.at, history: hs }; if (kindOf(o) === 'jacuzzi' && IDX[last.s] < IDX.toBarkan) { if (o.rcvKit) u.rcvKit = null; if (o.kitLoc) u.kitLoc = null; } return col.doc(o.id).update(u); }); }); })(o);
     else if (d.del && (o = find(d.del))) (function (o) { ask('מחיקת ההזמנה', orderLine(o) + '<p>ההזמנה, השרטוט וההיסטוריה שלה יימחקו לגמרי. אי אפשר לשחזר.</p>', 'כן, למחוק לצמיתות', true).then(function (ok) {
       if (ok) { if (st.openId === o.id) st.openId = null; write(o.id, function () { if (o.approvalToken) apCol.doc(o.approvalToken).delete().catch(function () {}); return col.doc(o.id).delete(); }); } }); })(o);
   }
