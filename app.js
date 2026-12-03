@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261126-113041';
+  var APP_VERSION = '20261203-094942';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -1068,7 +1068,21 @@
         onSave: function (data) { return col.doc(o.id).update({ sketch: data, sketchAt: new Date().toISOString() }); } });
       return;
     }
+    // repeating layouts: the jets saved as standard for this model + system (meta/tpl~model~system),
+    // and earlier drawn orders of the same model to copy jets from
+    var stdRef = db.collection('meta').doc('tpl~' + o.model + '~' + (o.system || '-'));
+    var prev = !edit ? [] : st.all.filter(function (x) { return x.id !== o.id && x.model === o.model && kindOf(x) === 'jacuzzi' && x.sketch && (x.sketch.items || []).some(function (i) { return i.type === 'jet'; }); })
+      .sort(function (a, b) { return (a.system === o.system ? 0 : 1) - (b.system === o.system ? 0 : 1) || String(b.sketchAt || '').localeCompare(String(a.sketchAt || '')); }).slice(0, 10)
+      .map(function (x) { return { label: (x.tubNum || '') + ' · ' + (x.system || '') + ' · ' + titleOf(x), data: x.sketch }; });
+    if (!edit) return openJ(null);
+    var opened = false; function once(std) { if (opened) return; opened = true; openJ(std); }
+    stdRef.get().then(function (d) { once(d.exists ? d.data() : null); }).catch(function () { once(null); });
+    setTimeout(function () { once(null); }, 3000);
+    function openJ(std) {
+    if (st.sketchId !== o.id) return;
     Sketch.open($('sketchView'), {
+      std: std, prev: prev,
+      onSaveStd: isOffice() ? function (items) { var rec = { items: items, model: o.model, system: o.system || '', at: new Date().toISOString(), by: me.email, byName: me.name || me.email }; return stdRef.set(rec).then(function () { return rec; }); } : null,
       onClose: function () { st.sketchId = null; },
       model: model, system: o.system, data: o.sketch || null, readOnly: !edit || (!o.sketch && !edit),
       title: titleOf(o) + (o.num ? ' · הזמנה ' + o.num : ''),
@@ -1083,6 +1097,7 @@
       }
     });
     refreshSketchSend();
+    }
   }
 
   $('sketchView').addEventListener('click', function (ev) { if (ev.target.closest('#skExtra')) onAct(ev); });

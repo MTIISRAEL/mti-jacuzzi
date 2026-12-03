@@ -81,7 +81,9 @@ window.Sketch = (function () {
     function template() {
       var items = [];
       function add(type, x, y, side) { var it = { id: 's' + (++uid), type: type, x: x, y: y, std: { x: x, y: y } }; if (type === 'jet') { it.size = 3; it.std.size = 3; } if (side) { it.side = side; it.std.side = side; } items.push(it); }
-      ((tpl && tpl[system]) || []).forEach(function (p) { add('jet', p[0], p[1]); });
+      // a built-in layout, else the layout the office saved for this model + system (opt.std, kept right-handed)
+      if (tpl && tpl[system]) tpl[system].forEach(function (p) { add('jet', p[0], p[1]); });
+      else if (opt.std && opt.std.items) opt.std.items.forEach(function (p) { add('jet', p.x, p.y); var it = items[items.length - 1]; it.size = p.size === 2 ? 2 : 3; it.std.size = it.size; });
       if (model.sides) { // right-handed layout: the square corner is top right
         add('service', W - 26, H, 'bottom');
       } else {
@@ -117,6 +119,7 @@ window.Sketch = (function () {
       '<div class="panel"><label class="f wide" for="skNotes">הערות למאבזר בברקן<textarea id="skNotes" rows="2"></textarea></label></div>' +
       '<div class="row"><button class="btn primary big" type="button" id="skSave2" hidden>שמירת השרטוט</button></div>' +
       '<div id="skExtra"></div>' + // filled by the app: sending the saved drawing to the customer
+      '<div class="panel" id="skStdBox" hidden><h2>פריסת ג\'טים חוזרת</h2><div class="row" id="skStdRow"></div><div class="who" id="skStdNote"></div></div>' +
       '<div class="row"><button class="btn danger" id="skReset" type="button">איפוס לסטנדרט</button></div>' +
       '</div>';
     function $(id) { return host.querySelector('#' + id); }
@@ -337,8 +340,10 @@ window.Sketch = (function () {
         var vb = t === 'service' ? '-22 -8 44 16' : t === 'pillow' ? '-16 -16 32 32' : t === 'motor' ? '-13 -10 26 20' : TYPES[t].spa ? (TYPES[t].w ? (-TYPES[t].w / 2 - 1) + ' ' + (-TYPES[t].w / 2 - 1) + ' ' + (TYPES[t].w + 2) + ' ' + (TYPES[t].w + 2) : (-TYPES[t].r - 1) + ' ' + (-TYPES[t].r - 1) + ' ' + (2 * TYPES[t].r + 2) + ' ' + (2 * TYPES[t].r + 2)) : '-5 -5 10 10';
         return '<button class="btn" type="button" data-add="' + t + '"' + (p[1] ? ' data-size="' + p[1] + '"' : '') + (full ? ' disabled' : '') + '><svg viewBox="' + vb + '" aria-hidden="true">' + symbol(demo, true) + '</svg><span>' + nameOf(demo) + '</span></button>'; }).join('');
       $('skHint').textContent = readOnly ? (opt.readOnlyNote || 'תצוגה בלבד.') : 'גוררים פריט כדי להזיז. לוחצים על צד של האמבטיה כדי להוסיף או להסיר קיר. במקלדת: Delete מוחק את הפריט המסומן, והחצים מזיזים אותו.';
-      var note = $('skNote'); note.hidden = !!(tpl && tpl[system]) || readOnly || SPA;
-      note.textContent = "לדגם הזה עדיין אין תבנית ג'טים סטנדרטית, אז מסמנים את הג'טים ידנית. מיקום פתח השירות הוא נקודת התחלה בלבד.";
+      var note = $('skNote'), hasStd = !!(tpl && tpl[system]) || !!(opt.std && opt.std.items && opt.std.items.length);
+      note.hidden = hasStd || readOnly || SPA;
+      note.textContent = "לדגם הזה עדיין אין תבנית ג'טים שמורה" + (system ? ' ב-' + system : '') + ". מסמנים את הג'טים, או מעתיקים מהזמנה קודמת למטה. אחרי זה אפשר לשמור את הפריסה כסטנדרט.";
+      renderStd();
       $('skSave').hidden = readOnly; $('skSave').disabled = saving || !dirty; $('skSave').textContent = saving ? 'שומר…' : dirty ? 'שמירת השרטוט' : 'נשמר';
       syncSave2();
       $('skExtra').hidden = readOnly || dirty || saving || !!opt.customer;
@@ -346,6 +351,35 @@ window.Sketch = (function () {
       $('skClose').textContent = armed.close ? 'לצאת בלי לשמור?' : 'חזרה ללוח';
       $('skNotes').disabled = readOnly;
     }
+    // ---- repeating jet layouts: save this drawing's jets as the model's standard, or copy them from an earlier order ----
+    // Layouts are stored right-handed; a left-handed tub mirrors them.
+    function toRight(items, side) { return items.map(function (i) { return { x: side === 'L' ? W - i.x : i.x, y: i.y, size: i.size === 2 ? 2 : 3 }; }); }
+    function jetsOf(d) { return ((d && d.items) || []).filter(function (i) { return i.type === 'jet'; }); }
+    function putJets(list) { // replace the jets of this drawing with a right-handed list
+      S.items = S.items.filter(function (i) { return i.type !== 'jet'; }); S.removed = S.removed.filter(function (i) { return i.type !== 'jet'; });
+      list.forEach(function (p) { var x = S.side === 'L' ? W - p.x : p.x, it = { id: 's' + (++uid), type: 'jet', x: x, y: p.y, size: p.size, std: { x: x, y: p.y, size: p.size } }; S.items.push(it); });
+      selId = null; delete S.jetOk;
+    }
+    function renderStd() {
+      var box = $('skStdBox'), show = !readOnly && !SPA && !opt.customer && (opt.onSaveStd || (opt.prev && opt.prev.length));
+      box.hidden = !show; if (!show) return;
+      var nj = jetsOf(S).length, std = opt.std;
+      $('skStdRow').innerHTML = (opt.prev && opt.prev.length ? '<label for="skPrev">העתקת ג\'טים מהזמנה קודמת:</label><select id="skPrev"><option value="">בחירה</option>' +
+          opt.prev.map(function (p, i) { return '<option value="' + i + '">' + esc(p.label) + ' · ' + jetsOf(p.data).length + ' ג\'טים</option>'; }).join('') + '</select>' : '') +
+        (opt.onSaveStd ? '<button class="btn" type="button" id="skStdSave"' + (nj ? '' : ' disabled') + '>' + (armed.std ? 'ללחוץ שוב כדי לשמור' : 'שמירת הג\'טים כסטנדרט ל-' + esc(model.name || model.code) + (system ? ' ' + esc(system) : '')) + '</button>' : '');
+      $('skStdNote').textContent = std && std.items ? 'יש תבנית שמורה: ' + std.items.length + " ג'טים" + (std.byName ? ', נשמרה על ידי ' + std.byName : '') + (std.at ? ' ב-' + new Date(std.at).toLocaleDateString('he-IL') : '') + '. הזמנה חדשה של הדגם הזה נפתחת איתה.' : "שמירה כסטנדרט: כל הזמנה חדשה של הדגם וברמה הזו תיפתח עם הג'טים האלה.";
+    }
+    $('skStdBox').addEventListener('change', function (ev) {
+      if (ev.target.id !== 'skPrev' || readOnly || ev.target.value === '') return; var p = opt.prev[+ev.target.value]; if (!p) return;
+      putJets(toRight(jetsOf(p.data), p.data.side)); touch();
+    });
+    $('skStdBox').addEventListener('click', function (ev) {
+      var b = ev.target.closest('#skStdSave'); if (!b || b.disabled || readOnly) return;
+      if (!arm('std')) return;
+      var items = toRight(jetsOf(S), S.side); b.disabled = true; b.textContent = 'שומר…';
+      Promise.resolve(opt.onSaveStd(items)).then(function (rec) { opt.std = rec || { items: items }; renderAll(); var n = $('skStdNote'); n.textContent = 'נשמר כסטנדרט. ' + n.textContent; })
+        .catch(function () { renderAll(); $('skStdNote').textContent = 'השמירה כסטנדרט לא הצליחה. בדקו את החיבור ונסו שוב.'; });
+    });
     function touch() { dirty = true; renderAll(); }
     function arm(key) { if (armed[key]) { armed[key] = false; return true; } armed[key] = true; setTimeout(function () { if (armed[key]) { armed[key] = false; renderAll(); } }, 3500); renderAll(); return false; }
     function place(it, x, y) {
