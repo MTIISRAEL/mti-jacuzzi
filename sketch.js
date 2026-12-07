@@ -58,6 +58,13 @@ window.Sketch = (function () {
   };
   var MOTOR_SKU = { 'WPPE120': '40480', 'JA120': '40120', 'JA150': '40150', 'JA200': '40200', 'WP-300-I': '40300', 'WP-300-II': '40320' };
 
+  // Tub walls where a 3" jet cannot be fitted (technical limit), per model. Each wall = [x1, y1, x2, y2] as fractions of
+  // W × H on the right-handed picture; a left-handed tub mirrors them. A jet belongs to the wall nearest to it.
+  // MTI-29 / MTI-53: only the wide end (opposite the drain) takes a 3" jet.
+  var WALLS3 = {
+    'MTI-29': { ok: [[1, 0, 1, 1]], no: [[0, 0, 1, 0], [0, 0, 0, 0.53], [0, 0.53, 1, 1]] },
+    'MTI-53': { ok: [[1, 0, 1, 1]], no: [[0, 0, 1, 0], [0, 0, 0, 0.46], [0, 0.46, 0.58, 1], [0.58, 1, 1, 1]] }
+  };
   // Standard jet layouts, measured from the catalog renders. Only MTI-114 has them so far.
   var TEMPLATES = {
     'MTI-114': {
@@ -136,6 +143,16 @@ window.Sketch = (function () {
 
     // Jets come in two sizes, 2" and 3". Drawings saved before sizes existed count as 3".
     function jsize(it) { return it.size === 2 ? 2 : 3; }
+    // 3" jet limits for this model (WALLS3): true when a 3" jet at (x, y) would sit on a wall that cannot take one
+    var W3 = SPA ? null : WALLS3[model.base || model.code] || null;
+    function segs(list) { var L = S.side === 'L'; return list.map(function (g) { return L ? [W - g[0] * W, g[1] * H, W - g[2] * W, g[3] * H] : [g[0] * W, g[1] * H, g[2] * W, g[3] * H]; }); }
+    function segDist(x, y, g) { var dx = g[2] - g[0], dy = g[3] - g[1], l = dx * dx + dy * dy, t = l ? clamp(((x - g[0]) * dx + (y - g[1]) * dy) / l, 0, 1) : 0; return Math.hypot(x - g[0] - t * dx, y - g[1] - t * dy); }
+    function no3At(x, y) {
+      if (!W3) return false;
+      var bad = Math.min.apply(null, segs(W3.no).map(function (g) { return segDist(x, y, g); })), ok = Math.min.apply(null, segs(W3.ok).map(function (g) { return segDist(x, y, g); }));
+      return bad < ok;
+    }
+    function bad3(it) { return it.type === 'jet' && jsize(it) === 3 && no3At(it.x, it.y); }
     function nameOf(it) { return it.type === 'jet' ? "ג'ט " + jsize(it) + '"' : it.type === 'light' && it.size === 5 ? 'פנס 5"' : TYPES[it.type].name; }
     function status(it) {
       if (!it.std) return 'added';
@@ -244,6 +261,8 @@ window.Sketch = (function () {
         o += '<g data-ghost="' + it.id + '" transform="' + tf({ type: it.type, x: it.std.x, y: it.std.y, side: it.std.side }) + '"' + (readOnly ? '' : ' style="cursor:pointer"') + '>' +
           '<circle r="6.5" fill="transparent"/><circle r="3.4" fill="none" stroke="var(--bad)" stroke-width=".7" stroke-dasharray="1.4 1"/><path d="M-1.9 -1.9L1.9 1.9M1.9 -1.9L-1.9 1.9" stroke="var(--bad)" stroke-width=".8"/></g>';
       });
+      if (W3 && !readOnly && !PRINT && !opt.customer) // the walls that cannot take a 3" jet: a thin dashed red line just inside the rim
+        o += '<g pointer-events="none">' + segs(W3.no).map(function (g) { return '<line x1="' + g[0].toFixed(1) + '" y1="' + g[1].toFixed(1) + '" x2="' + g[2].toFixed(1) + '" y2="' + g[3].toFixed(1) + '" stroke="#d62828" stroke-width=".9" stroke-dasharray="2.4 1.6" opacity=".7"/>'; }).join('') + '</g>';
       S.items.slice().sort(function (a, b) { return (b.type === 'motor') - (a.type === 'motor') || (b.type === 'service') - (a.type === 'service'); })
         .forEach(function (it) {
           if (opt.customer) { // no change marks, no jet sizes; jets, the service opening, and the light / regulators / buttons when they were placed
@@ -273,7 +292,7 @@ window.Sketch = (function () {
         '<button class="btn" type="button" data-n="0,1" aria-label="למטה">↓</button><button class="btn" type="button" data-n="1,0" aria-label="ימינה">→</button></div>' +
         (it.type === 'pillow' ? '<button class="btn" type="button" data-act="rot">סיבוב 90°</button>' : '') +
         (it.type === 'light' ? '<button class="btn" type="button" data-act="lsize">' + (it.size === 5 ? 'החלף לפנס רגיל' : 'החלף לפנס 5"') + '</button>' : '') +
-        (it.type === 'jet' ? '<button class="btn" type="button" data-act="size">החלף ל-' + (jsize(it) === 2 ? 3 : 2) + '"</button>' : '') +
+        (it.type === 'jet' ? '<button class="btn" type="button" data-act="size"' + (jsize(it) === 2 && no3At(it.x, it.y) ? ' disabled title="אי אפשר ג\'ט 3&quot; על הדופן הזו"' : '') + '>החלף ל-' + (jsize(it) === 2 ? 3 : 2) + '"</button>' : '') +
         (st === 'moved' ? '<button class="btn" type="button" data-act="back">החזר למקום</button>' : '') + '<button class="btn danger" type="button" data-act="del">הסר</button></div>');
     }
     function counts(items) { var c = {}; items.forEach(function (i) { c[i.type] = (c[i.type] || 0) + 1; }); return c; }
@@ -288,6 +307,8 @@ window.Sketch = (function () {
       if (model.sides && !S.side) out.push(['bad', 'לא נבחר כיוון האמבטיה: ימין או שמאל.']);
       if (!S.motor) out.push(['bad', 'לא נבחר סוג מנוע.']);
       if (!svc.length) out.push(['bad', 'אין פתח שירות בשרטוט.']);
+      var b3 = S.items.filter(bad3).length; // from a copied layout, an older drawing or a side switch
+      if (b3) out.push(['bad', b3 + ' ג\'ט 3" על דופן שאי אפשר לשים בה ג\'ט 3" (הקו האדום המקווקו). להחליף ל-2" או להזיז לדופן הרחבה.']);
       // two motors need two service openings, one for each
       if (S.motor2 && svc.length < 2) out.push(['bad', 'יש 2 מנועים: צריך 2 פתחי שירות בשרטוט.']);
       svc.forEach(function (s) { if (S.walls[s.side]) out.push(['ok', 'פתח השירות בצד ה' + SIDES[s.side] + ', בתוך הקיר: הגישה למנוע מהצד השני של הקיר.']); });
@@ -400,7 +421,7 @@ window.Sketch = (function () {
       var it = find(g.getAttribute('data-id')); if (!it) return;
       if (readOnly) { selId = it.id; renderAll(); return; }
       var p = pt(ev);
-      drag = { it: it, g: g, dx: it.x - p.x, dy: it.y - p.y, moved: false, sx: ev.clientX, sy: ev.clientY, pid: ev.pointerId };
+      drag = { it: it, g: g, dx: it.x - p.x, dy: it.y - p.y, moved: false, sx: ev.clientX, sy: ev.clientY, pid: ev.pointerId, ox: it.x, oy: it.y };
       try { svg.setPointerCapture(ev.pointerId); } catch (e) {}
       ev.preventDefault();
     });
@@ -409,7 +430,10 @@ window.Sketch = (function () {
       if (!drag.moved && Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < 4) return;
       drag.moved = true; var p = pt(ev); place(drag.it, p.x + drag.dx, p.y + drag.dy); drag.g.setAttribute('transform', tf(drag.it));
     });
-    function endDrag(ev) { if (!drag || ev.pointerId !== drag.pid) return; selId = drag.it.id; var m = drag.moved; drag = null; if (m) dirty = true; renderAll(); }
+    function endDrag(ev) { if (!drag || ev.pointerId !== drag.pid) return; selId = drag.it.id; var m = drag.moved, it = drag.it, warn = false;
+      if (m && bad3(it)) { it.x = drag.ox; it.y = drag.oy; warn = true; } // a 3" jet cannot go on that wall: back where it was
+      drag = null; if (m) dirty = true; renderAll(); if (warn) flash3(); }
+    function flash3() { var n = $('skNote'); n.hidden = false; n.textContent = 'בדגם הזה אי אפשר לשים ג\'ט 3" על הדופן הזו (מסומנת בקו אדום מקווקו). אפשר להחליף אותו ל-2" או להזיז לדופן הרחבה.'; clearTimeout(flash3.t); flash3.t = setTimeout(function () { renderAll(); }, 6000); }
     svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
     svg.addEventListener('click', function (ev) {
       if (readOnly) return;
@@ -429,13 +453,13 @@ window.Sketch = (function () {
       var it = find(selId); if (!it) return;
       var mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
       if (ev.key === 'Delete' || ev.key === 'Backspace') { removeItem(it); ev.preventDefault(); touch(); }
-      else if (mv) { place(it, it.x + mv[0], it.y + mv[1]); ev.preventDefault(); touch(); }
+      else if (mv) { var kx = it.x, ky = it.y; place(it, it.x + mv[0], it.y + mv[1]); ev.preventDefault(); if (bad3(it)) { it.x = kx; it.y = ky; renderAll(); flash3(); } else touch(); }
     }
     document.addEventListener('keydown', onKey);
     $('skSel').addEventListener('click', function (ev) {
       var b = ev.target.closest('button'), it = find(selId); if (!b || !it || readOnly) return;
-      if (b.dataset.n) { var d = b.dataset.n.split(','); place(it, it.x + (+d[0]), it.y + (+d[1])); }
-      else if (b.dataset.act === 'size') { it.size = jsize(it) === 2 ? 3 : 2; }
+      if (b.dataset.n) { var d = b.dataset.n.split(','), nx = it.x, ny = it.y; place(it, it.x + (+d[0]), it.y + (+d[1])); if (bad3(it)) { it.x = nx; it.y = ny; renderAll(); flash3(); return; } }
+      else if (b.dataset.act === 'size') { if (jsize(it) === 2 && no3At(it.x, it.y)) { flash3(); return; } it.size = jsize(it) === 2 ? 3 : 2; }
       else if (b.dataset.act === 'lsize') { if (it.size === 5) delete it.size; else it.size = 5; }
       else if (b.dataset.act === 'rot') { it.rot = it.rot ? 0 : 90; place(it, it.x, it.y); }
       else if (b.dataset.act === 'back') { it.x = it.std.x; it.y = it.std.y; if (it.std.side) it.side = it.std.side; if (it.std.size) it.size = it.std.size; }
@@ -457,6 +481,7 @@ window.Sketch = (function () {
       else if (t === 'mled') place(it, W * 0.15 + (n % 6) * W * 0.14, n < 6 ? H * 0.22 : H * 0.78);
       else if (TYPES[t].spa) { var na = S.items.filter(function (i) { return !i.std; }).length; place(it, W * 0.2 + (na % 8) * W * 0.08, TYPES[t].w ? 8 : H * 0.4 + Math.floor(na / 8) % 4 * 14); } // spread new parts so they do not land on each other
       else if (t === 'reg' || t === 'btn') place(it, W * (t === 'reg' ? 0.14 : 0.36) + n * 13, 3.6);
+      else if (t === 'jet' && it.size === 3 && W3) place(it, S.side === 'L' ? 8 : W - 8, H * 0.3 + (n % 4) * 10); // only the wide end takes a 3" jet here
       else place(it, W * 0.4 + (n % 6) * 8, H / 2);
       S.items.push(it); selId = it.id; touch();
     });
