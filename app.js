@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261207-122022';
+  var APP_VERSION = '20261208-204353';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -30,6 +30,8 @@
   var S_STAGES = [
     { k: 'draft',     n: 'טיוטת מכירה',          loc: 'a1',   who: 'משרד',          roles: ['office'],                t: 2, done: 'המפרט מוכן, לבדיקה טכנית' },
     { k: 'tech',      n: 'בדיקה טכנית',          loc: 'a1',   who: 'קובי',          roles: [],                        t: 2, done: 'הבדיקה הטכנית אושרה' },
+    // a sold spa waits here until the customer asks for delivery: no clock, no lateness; only then the production chain starts
+    { k: 'waitReq',   n: 'ממתין לבקשת אספקה',    loc: 'a1',   who: 'משרד',          roles: ['office'],                t: 0, wait: true, done: 'הלקוח ביקש אספקה' },
     { k: 'kitList',   n: 'הכנת קיט',             loc: 'a1',   who: 'משרד',          roles: ['office'],                t: 1, done: 'רשימת הקיט הועברה לליקוט' },
     { k: 'picking',   n: 'ליקוט',                loc: 'a1',   who: 'מחסן אשדוד',    roles: ['warehouse'],             t: 1, done: 'הליקוט הסתיים' },
     { k: 'kitSent',   n: 'קיט נשלח לברקן',       loc: 'a1',   who: 'מחסן אשדוד',    roles: ['warehouse'],             t: 1, done: 'הקיט נשלח לברקן' },
@@ -152,9 +154,9 @@
   function addWork(from, n) { var d = new Date(from.getFullYear(), from.getMonth(), from.getDate()), g = 0; while (n > 0 && g++ < 400) { d.setDate(d.getDate() + 1); if (isWork(d)) n--; } while (!isWork(d) && g++ < 400) d.setDate(d.getDate() + 1); return d; }
   function info(o, now) {
     var i = IDX[o.stage], unknown = i == null; if (unknown) i = 0; // a stage this screen does not know: it is running an older version
-    var s = unknown ? { k: o.stage, n: 'שלב חדש, צריך לרענן את הדף', loc: 'a1', who: '', roles: [], t: 99, done: '' } : STAGES[i], el = workDays(o.stageAt, now), late = s.k !== 'delivered' && el > s.t, rem = Math.max(0, s.t - el);
+    var s = unknown ? { k: o.stage, n: 'שלב חדש, צריך לרענן את הדף', loc: 'a1', who: '', roles: [], t: 99, done: '' } : STAGES[i], el = workDays(o.stageAt, now), late = s.k !== 'delivered' && !s.wait && el > s.t, rem = Math.max(0, s.t - el);
     for (var j = i + 1; j < STAGES.length; j++) if (!skips(STAGES[j], o)) rem += STAGES[j].t;
-    return { i: i, s: s, loc: locOf(s, o), el: el, late: late, over: el - s.t, eta: addWork(now, rem), hold: !!(o.hold && o.hold.reason), unknown: unknown };
+    return { i: i, s: s, wait: !!s.wait, loc: locOf(s, o), el: el, late: late, over: el - s.t, eta: addWork(now, rem), hold: !!(o.hold && o.hold.reason), unknown: unknown };
   }
   function dayWord(n) { return n === 0 ? 'מהיום' : n === 1 ? 'יום עבודה אחד' : n + ' ימי עבודה'; }
 
@@ -315,8 +317,8 @@
   function visible(now) {
     var q = st.q.trim().toLowerCase();
     return st.orders.filter(function (o) {
-      var del = o.stage === 'delivered';
-      if (st.tab === 'open' ? del : !del) return false;
+      var del = o.stage === 'delivered', wt = !!(STAGES[IDX[o.stage]] || {}).wait;
+      if (st.tab === 'done' ? !del : st.tab === 'wait' ? !wt : (del || wt)) return false;
       if (st.loc && locOf(STAGES[IDX[o.stage] || 0], o) !== st.loc) return false;
       if (st.agent && (o.agent || '') !== st.agent) return false;
       if (st.stageF && o.stage !== st.stageF) return false;
@@ -352,9 +354,11 @@
     sel.hidden = me.role === 'agent' || !keys.length;
     sel.innerHTML = '<option value="">כל הסוכנים</option>' + keys.map(function (a) { return '<option value="' + esc(a) + '">' + esc(a) + '</option>'; }).join('');
     if (keys.indexOf(st.agent) < 0) st.agent = ''; sel.value = st.agent;
-    var nDel = st.orders.filter(function (o) { return o.stage === 'delivered'; }).length;
+    var nDel = st.orders.filter(function (o) { return o.stage === 'delivered'; }).length, nWait = st.orders.filter(function (o) { return !!(STAGES[IDX[o.stage]] || {}).wait; }).length;
+    if (st.tab === 'wait' && !STAGES.some(function (x) { return x.wait; })) st.tab = 'open';
     $('tabs').innerHTML =
-      '<button class="btn small' + (st.tab === 'open' ? ' primary' : '') + '" type="button" data-tab="open">פתוחות (' + (st.orders.length - nDel) + ')</button>' +
+      '<button class="btn small' + (st.tab === 'open' ? ' primary' : '') + '" type="button" data-tab="open">פתוחות (' + (st.orders.length - nDel - nWait) + ')</button>' +
+      (STAGES.some(function (x) { return x.wait; }) ? '<button class="btn small' + (st.tab === 'wait' ? ' primary' : '') + '" type="button" data-tab="wait">נמכרו, ממתינים לבקשת אספקה (' + nWait + ')</button>' : '') +
       '<button class="btn small' + (st.tab === 'done' ? ' primary' : '') + '" type="button" data-tab="done">' + (st.kind === 'spa' ? 'סופקו' : 'יצאו לאספקה') + ' (' + nDel + ')</button>' +
       (st.loc || st.stageF ? '<button class="btn small" type="button" data-loc-clear="1">הצג הכול</button>' : '');
   }
@@ -383,7 +387,8 @@
     if (ca && ca.status === 'changes') chips += '<span class="chip hold">הלקוח ביקש שינוי</span>';
     else if (o.stage === 'approval' && o.approvalSentAt) chips += '<span class="chip">נשלח ללקוח</span>';
     chips += rcvChip(o) + urgentChips(o);
-    var eta = del ? (kindOf(o) === 'spa' ? 'סופק ב-' : 'יצא לאספקה ב-') + fmt(o.stageAt) : f.hold ? 'אספקה צפויה: לא ידוע עד שהעיכוב יוסר'
+    if (o.deliveryReq && o.deliveryReq.date && !del) chips += '<span class="chip">הלקוח ביקש אספקה ל-' + esc(dmy(o.deliveryReq.date)) + '</span>';
+    var eta = del ? (kindOf(o) === 'spa' ? 'סופק ב-' : 'יצא לאספקה ב-') + fmt(o.stageAt) : f.hold ? 'אספקה צפויה: לא ידוע עד שהעיכוב יוסר' : f.wait ? 'נמכר לפני ' + dayWord(f.el) + ' · הייצור מתחיל כשהלקוח מבקש אספקה'
       : 'בשלב הזה ' + dayWord(f.el) + ' · אספקה צפויה יום ' + DAYS[f.eta.getDay()] + "' " + pad(f.eta.getDate()) + '/' + pad(f.eta.getMonth() + 1);
     var meta = (kindOf(o) === 'spa' ? [mname(o.model), o.equipName, o.acrylic ? 'אקריל ' + pick(SPA.acrylics, o.acrylic) : '', o.cabinet ? 'חיפוי ' + pick(SPA.cabinets, o.cabinet) : '']
       : [omodel(o), o.system, o.panel ? 'כולל פאנל' : '']).concat([o.agent ? 'סוכן: ' + o.agent : '']).filter(Boolean).map(esc).join(' · ');
@@ -1120,10 +1125,10 @@
     else if (d.open) { st.openId = st.openId === d.open ? null : d.open; st.holdFor = null; render(); if (WIDE) $('side').scrollTop = 0; }
     else if (d.sketch && (o = find(d.sketch))) { if (o.sketch || canDraw(o)) openSketch(o); }
     else if (d.next && (o = find(d.next))) { var nx = nextStage(o), cur = STAGES[IDX[o.stage]]; if (nx && canAct(cur)) (function (o, nx, cur) {
-      var extra = o.stage === TR.kitStage ? '<div class="who">' + (kindOf(o) === 'spa' ? 'רשימת הקיט תינעל ותעבור למחסן כמו שהיא עכשיו.' : 'רשימת הקיט תינעל כמו שהיא עכשיו.') + '</div>' : nx.k === 'delivered' ? '<div class="who">ההזמנה תעבור לרשימת "' + (kindOf(o) === 'spa' ? 'סופקו' : 'יצאו לאספקה') + '" ולא תופיע יותר במעקב.</div>' : '';
+      var reqStep = cur.wait, extra = reqStep ? '<label class="f">תאריך שהלקוח ביקש לאספקה (לא חובה)<input type="date" id="reqDate"></label><div class="who">מהרגע הזה מתחילה שרשרת הייצור וספירת הזמן.</div>' : o.stage === TR.kitStage ? '<div class="who">' + (kindOf(o) === 'spa' ? 'רשימת הקיט תינעל ותעבור למחסן כמו שהיא עכשיו.' : 'רשימת הקיט תינעל כמו שהיא עכשיו.') + '</div>' : nx.k === 'delivered' ? '<div class="who">ההזמנה תעבור לרשימת "' + (kindOf(o) === 'spa' ? 'סופקו' : 'יצאו לאספקה') + '" ולא תופיע יותר במעקב.</div>' : '';
       ask(cur.done + '?', orderLine(o) + stepLine(cur.n, nx.n) + '<div class="who">מי ממשיך: ' + esc(nx.who || '—') + '</div>' + extra, 'כן, ' + cur.done).then(function (ok) { if (!ok) return;
         // the return trip is marked by button for now (no sticker printer in Barkan): keep the "on the truck" list right too
-        var ex = o.stage === TR.kitStage ? { kitList: kitNow(o).map(function (x) { return { n: x.n, q: x.q, sku: x.sku || '', done: false }; }) } : null;
+        var ex = reqStep ? { deliveryReq: { at: new Date().toISOString(), date: (ask.vals.reqDate || ''), by: me.email, byName: me.name || me.email } } : o.stage === TR.kitStage ? { kitList: kitNow(o).map(function (x) { return { n: x.n, q: x.q, sku: x.sku || '', done: false }; }) } : null;
         if (kindOf(o) === 'jacuzzi' && nx.k === 'toAshdod') ex = { tubLoc: locMark('truckA') };
         if (kindOf(o) === 'jacuzzi' && o.stage === 'toAshdod') ex = { tubLoc: locMark('ashdod') };
         write(o.id, function () { return move(o, nx.k, null, ex); }); });
@@ -1183,7 +1188,7 @@
   });
   $('q').addEventListener('input', function () { st.q = this.value; renderList(new Date()); });
   $('agentSel').addEventListener('change', function () { st.agent = this.value; render(); });
-  $('stageSel').addEventListener('change', function () { var v = this.value; if (v.indexOf('loc:') === 0) { st.loc = v.slice(4); st.stageF = ''; } else { st.stageF = v; st.loc = ''; } if (v) st.tab = 'open'; render(); });
+  $('stageSel').addEventListener('change', function () { var v = this.value; if (v.indexOf('loc:') === 0) { st.loc = v.slice(4); st.stageF = ''; } else { st.stageF = v; st.loc = ''; } if (v) st.tab = (STAGES[IDX[v]] || {}).wait ? 'wait' : 'open'; render(); });
   $('newBtn').addEventListener('click', function () { st.form = !st.form || !!st.editId; st.editId = null; st.usersOpen = false; $('form').innerHTML = ''; render(); if (st.form) $('nCust').focus(); });
   $('usersBtn').addEventListener('click', function () { st.usersOpen = !st.usersOpen; st.form = false; st.usersDirty = true; render(); });
   $('form').addEventListener('input', function (ev) {
