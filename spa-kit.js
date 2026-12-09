@@ -108,8 +108,25 @@ window.SpaKit = (function () {
     if (ser) { var other = lines.filter(function (l) { return SLOT[l.sku] && SLOT[l.sku][0] !== ser; }); if (other.length) w.push('ג\'טים מסדרה אחרת מ-' + SER[ser].n + ': ' + other.map(function (l) { return l.n; }).join(', ') + '.'); }
     return w;
   }
+  // kit groups, in the order the list is shown and printed (Meir, 9/12/2026): computer, motors, jets, lighting, everything else
+  var GROUPS = ['מחשב', 'מנועים', 'ג\'טים', 'תאורה', 'כל השאר'];
+  var G_PC = ['49143', '49147', '49169'], G_MOTOR = ['43085', '43086'], G_LIGHT = ['48548', '48556', '48660', '48665', '48666', '48667', '48670', '48671'];
+  function groupOf(l) {
+    var s = String(l.sku || ''), n = String(l.n || '');
+    if (/^(59|60)\d{3}$/.test(s) || G_PC.indexOf(s) > -1 || (!s && /מחשב|פנל|WIFI/i.test(n))) return 0;
+    if (/^40\d{3}$/.test(s) || G_MOTOR.indexOf(s) > -1 || (!s && /מנוע|בלאוור/.test(n))) return 1;
+    if (SLOT[s] || (s !== '49216' && /ג'ט/.test(nameOf(s) || n))) return 2;
+    if (G_LIGHT.indexOf(s) > -1 || (!s && /פנס|מיני לד|תאורה/.test(n))) return 3;
+    return 4;
+  }
+  // [{ name, items: [{ l, i }] }]: i is the line's place in the list as saved, for editing
+  function grouped(lines) {
+    var out = GROUPS.map(function (g) { return { name: g, items: [] }; });
+    lines.forEach(function (l, i) { out[groupOf(l)].items.push({ l: l, i: i }); });
+    return out.filter(function (g) { return g.items.length; });
+  }
   // the item list for the "add" field: "12345 · name"
   function catalog() { return Object.keys(ITEMS).sort().map(function (k) { return k + ' · ' + ITEMS[k]; }); }
-  return { gen: gen, ozoneStd: ozoneStd, swap: swap, warn: warn, defaultBase: defaultBase, bases: bases, baseLabel: baseLabel, seriesOf: seriesOf, catalog: catalog, nameOf: nameOf,
+  return { gen: gen, grouped: grouped, groupOf: groupOf, ozoneStd: ozoneStd, swap: swap, warn: warn, defaultBase: defaultBase, bases: bases, baseLabel: baseLabel, seriesOf: seriesOf, catalog: catalog, nameOf: nameOf,
     SER: SER, SER_ORDER: SER_ORDER, BASE: BASE };
 })();

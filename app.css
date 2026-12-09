@@ -406,3 +406,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .spakit .chg.add { color: var(--ok, #1d7a3a); }
 .skwarn { margin: 0; padding: 8px 12px; list-style: none; border-radius: 10px; background: rgba(214, 140, 0, .1); font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .skwarn li::before { content: '⚠ '; }
+/* spa kit: group headings (computer, motors, jets, lighting, everything else) */
+.kitlist li.kgrp { border-bottom: 0; padding: 10px 0 2px; font-weight: 700; font-size: 14px; color: var(--muted); letter-spacing: .02em; }
+.kitlist li.kgrp:first-child { padding-top: 2px; }
+@media print { #printArea .p-grp th { text-align: right; font-size: 11pt; background: #f2f2f2 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

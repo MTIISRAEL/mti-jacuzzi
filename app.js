@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261209-125912';
+  var APP_VERSION = '20261209-130155';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -724,10 +724,10 @@
     h += '<div class="row"><label for="skb-' + id + '">קיט בסיס</label><select id="skb-' + id + '" data-skbase="' + id + '"' + (edit ? '' : ' disabled') + '><option value="">בלי קיט בסיס</option>' +
       SpaKit.bases(o).map(function (b) { return '<option value="' + esc(b.k) + '"' + (b.k === key ? ' selected' : '') + '>' + esc(b.n) + '</option>'; }).join('') + '</select></div>';
     if (cur.length) h += '<div class="row serrow"><span>סדרת ג\'טים:</span>' + SpaKit.SER_ORDER.map(function (s) { return '<button class="btn small' + (s === ser ? ' primary' : '') + '" type="button" data-skser="' + id + '" data-s="' + s + '"' + (edit ? '' : ' disabled') + '>' + esc(SpaKit.SER[s].n) + '</button>'; }).join('') + '</div>';
-    h += '<ul class="kitlist">' + cur.map(function (l, i) {
-      var k = l.sku || l.n, mark = pq[k] == null ? '<span class="chg add">נוסף</span>' : pq[k] !== cq[k] ? '<span class="chg">בהצעה: ' + pq[k] + '</span>' : '';
+    h += '<ul class="kitlist">' + SpaKit.grouped(cur).map(function (g) { return '<li class="kgrp">' + esc(g.name) + '</li>' + g.items.map(function (it) {
+      var l = it.l, i = it.i, k = l.sku || l.n, mark = pq[k] == null ? '<span class="chg add">נוסף</span>' : pq[k] !== cq[k] ? '<span class="chg">בהצעה: ' + pq[k] + '</span>' : '';
       return '<li>' + (edit ? '<input class="qty" type="number" min="0" inputmode="numeric" value="' + esc(l.q) + '" data-skq="' + id + '" data-i="' + i + '" aria-label="כמות">' : '<span class="q">' + esc(l.q) + '</span>') +
-        '<span class="n">' + esc(l.n) + skuHtml(l) + mark + '</span>' + (edit ? '<button class="btn small danger" type="button" data-skdel="' + id + '" data-i="' + i + '" aria-label="הסרה">✕</button>' : '') + '</li>'; }).join('') + '</ul>';
+        '<span class="n">' + esc(l.n) + skuHtml(l) + mark + '</span>' + (edit ? '<button class="btn small danger" type="button" data-skdel="' + id + '" data-i="' + i + '" aria-label="הסרה">✕</button>' : '') + '</li>'; }).join(''); }).join('') + '</ul>';
     var gone = prop.filter(function (l) { return cq[l.sku || l.n] == null; });
     if (gone.length) h += '<div class="st">הוסרו מההצעה: ' + gone.map(function (l) { return esc(l.n) + (edit ? ' <button class="btn small" type="button" data-skback="' + id + '" data-k="' + esc(l.sku || l.n) + '">החזר</button>' : ''); }).join(' · ') + '</div>';
     if (edit) h += '<div class="row"><input id="ska-' + id + '" list="spaItems" placeholder="הוספת פריט: מק&quot;ט או שם" aria-label="הוספת פריט" autocomplete="off"><input id="skaq-' + id + '" class="qty" inputmode="numeric" value="1" aria-label="כמות"><button class="btn small" type="button" data-skadd="' + id + '">הוספה</button></div>';
@@ -768,6 +768,7 @@
   function kitNow(o) { var d = kitDraft(o); return d.length || !(o.kitList && o.kitList.length) ? d : o.kitList; }
   function kitDraft(o) { var l = kitBase(o); return l.concat((o.kitExtra || []).map(function (x, i) { return { n: x.n, q: x.q, sku: x.sku || '', extra: i }; })); }
   function skuHtml(x) { return x.sku ? '<span class="sku">מק"ט ' + esc(x.sku) + '</span>' : ''; }
+  function kitLi(x) { return '<li><span class="q">' + esc(x.q) + '</span><span class="n">' + esc(x.n) + skuHtml(x) + '</span></li>'; }
   function kitHtml(o, f) {
     var id = esc(o.id), k = f.s.k, h = '';
     if (kindOf(o) === 'spa' && IDX[k] <= IDX[TR.kitStage] && me.role !== 'agent') return spaKitHtml(o);
@@ -784,7 +785,7 @@
       var prep = k === TR.kitFrom && kindOf(o) === 'spa';
       h += '<div class="kitbox' + (prep ? '' : ' kitsent') + '"><strong>' + (prep ? 'רשימת הקיט להכנה' : 'הקיט שנשלח') + '</strong>' +
         (prep ? '' : '<details class="kitmore"><summary>' + o.kitList.length + ' פריטים, להצגה</summary>') +
-        '<ul class="kitlist">' + o.kitList.map(function (x) { return '<li><span class="q">' + esc(x.q) + '</span><span class="n">' + esc(x.n) + skuHtml(x) + '</span></li>'; }).join('') + '</ul>' +
+        '<ul class="kitlist">' + (kindOf(o) === 'spa' ? SpaKit.grouped(o.kitList).map(function (g) { return '<li class="kgrp">' + esc(g.name) + '</li>' + g.items.map(function (it) { return kitLi(it.l); }).join(''); }).join('') : o.kitList.map(kitLi).join('')) + '</ul>' +
         (prep ? '' : '</details>') +
         '<div class="row"><button class="btn" type="button" data-kitprint="' + id + '">הורדת PDF / הדפסה</button></div></div>';
     }
@@ -1071,7 +1072,8 @@
     $('printArea').innerHTML = '<div class="p-head"><div><div class="p-brand">MTI</div><h1>הזמנת קיט ל' + (kindOf(o) === 'spa' ? 'ספא' : 'ג\'קוזי') + '</h1></div><div class="p-date">' + date + '</div></div>' +
       '<div class="p-facts">' + facts.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b></div>'; }).join('') + '</div>' +
       '<table class="p-kit"><thead><tr><th class="c">#</th><th>מק"ט</th><th>פריט</th><th class="c">כמות</th></tr></thead><tbody>' +
-      lines.map(function (x, i) { return '<tr><td class="c">' + (i + 1) + '</td><td class="p-sku">' + esc(x.sku || '') + '</td><td>' + esc(x.n) + '</td><td class="c q">' + esc(x.q) + '</td></tr>'; }).join('') + '</tbody></table>' +
+      (function () { var nr = 0, row = function (x) { return '<tr><td class="c">' + (++nr) + '</td><td class="p-sku">' + esc(x.sku || '') + '</td><td>' + esc(x.n) + '</td><td class="c q">' + esc(x.q) + '</td></tr>'; };
+        return kindOf(o) === 'spa' ? SpaKit.grouped(lines).map(function (g) { return '<tr class="p-grp"><th colspan="4">' + esc(g.name) + '</th></tr>' + g.items.map(function (it) { return row(it.l); }).join(''); }) : lines.map(row); })().join('') + '</tbody></table>' +
       (o.notes ? '<p class="p-notes"><b>הערות להזמנה:</b> ' + esc(o.notes) + '</p>' : '') + (sk.notes ? '<p class="p-notes"><b>הערות למאבזר:</b> ' + esc(sk.notes) + '</p>' : '') +
       '<div class="p-sign"><div>הוכן על ידי: ____________________</div><div>תאריך: ______________</div><div>חתימה: ______________</div></div>';
     var t = document.title; document.title = 'קיט ' + (o.tubNum || '') + ' ' + titleOf(o);
