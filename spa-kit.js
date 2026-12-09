@@ -28,6 +28,8 @@ window.SpaKit = (function () {
     var e = String(o.equipName || '');
     return /טיטניום/.test(e) ? 'טיטניום' : /גולד/.test(e) ? 'גולד' : /דואל|דוא"מ/.test(e) ? 'דוא"מ' : /אורבן/.test(e) ? 'אורבן' : /סילבר/.test(e) ? 'סילבר' : /איזי/.test(e) ? 'איזי' : '';
   }
+  // ozone comes with every spa except the Urban and Silver levels (Meir, 9/12/2026); there it is an upgrade ticked in the order
+  function ozoneStd(o) { var l = level(o); return l !== 'אורבן' && l !== 'סילבר'; }
   // the template for this order: same model and level; a swim spa (one level) takes its model's most used template
   function defaultBase(o) {
     var k = o.model + '|' + level(o); if (BASE[k]) return k;
@@ -71,7 +73,7 @@ window.SpaKit = (function () {
     if (!qty(lines, '48670')) add(lines, '48670', 1);                                   // the 5" light, always
     if (FLOAT_SKIM.indexOf(o.model) > -1 && !qty(lines, '49000')) { add(lines, '49000', 1); add(lines, '49091', 1); }
     if (qty(lines, '49115') && !has(lines, CIRC)) add(lines, size(o) && size(o) <= 230 ? '40490' : '40075', 1); // a 1.5" suction needs its filter motor
-    if (o.ozone) { add(lines, '49215', 1); add(lines, '49216', 1); add(lines, '43582', 1); }
+    if (o.ozone || ozoneStd(o)) { add(lines, '49215', 1); add(lines, '49216', 1); add(lines, '43582', 1); }
     if (o.uv) add(lines, '49214', 1);
     if (o.wifi) add(lines, '60008', 1);
     if (o.waterfall) { add(lines, '48530', 1); add(lines, '48546', 2); add(lines, qty(lines, '48545') ? '48545' : '48547', 1); } // its own ON/OFF tap, in the colour of the others
@@ -102,6 +104,6 @@ window.SpaKit = (function () {
   }
   // the item list for the "add" field: "12345 · name"
   function catalog() { return Object.keys(ITEMS).sort().map(function (k) { return k + ' · ' + ITEMS[k]; }); }
-  return { gen: gen, swap: swap, warn: warn, defaultBase: defaultBase, bases: bases, baseLabel: baseLabel, seriesOf: seriesOf, catalog: catalog, nameOf: nameOf,
+  return { gen: gen, ozoneStd: ozoneStd, swap: swap, warn: warn, defaultBase: defaultBase, bases: bases, baseLabel: baseLabel, seriesOf: seriesOf, catalog: catalog, nameOf: nameOf,
     SER: SER, SER_ORDER: SER_ORDER, BASE: BASE };
 })();
