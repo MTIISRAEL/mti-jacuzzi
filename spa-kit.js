@@ -108,11 +108,13 @@ window.SpaKit = (function () {
     if (ser) { var other = lines.filter(function (l) { return SLOT[l.sku] && SLOT[l.sku][0] !== ser; }); if (other.length) w.push('ג\'טים מסדרה אחרת מ-' + SER[ser].n + ': ' + other.map(function (l) { return l.n; }).join(', ') + '.'); }
     return w;
   }
-  // kit groups, in the order the list is shown and printed (Meir, 9/12/2026): computer, motors, jets, lighting, everything else
-  var GROUPS = ['מחשב', 'מנועים', 'ג\'טים', 'תאורה', 'כל השאר'];
+  // kit groups, in the order the list is shown and printed (Meir, 9/12/2026): computer, motors, jets, lighting, everything else, and purification last
+  var GROUPS = ['מחשב', 'מנועים', 'ג\'טים', 'תאורה', 'כל השאר', 'טיהור'];
+  var G_PURE = ['49214', '49215', '49216', '43582']; // UV; ozone with its jet and venturi tee
   var G_PC = ['49143', '49147', '49169'], G_MOTOR = ['43085', '43086'], G_LIGHT = ['48548', '48556', '48660', '48665', '48666', '48667', '48670', '48671'];
   function groupOf(l) {
     var s = String(l.sku || ''), n = String(l.n || '');
+    if (G_PURE.indexOf(s) > -1 || (!s && /אוזון|UV/i.test(n))) return 5;
     if (/^(59|60)\d{3}$/.test(s) || G_PC.indexOf(s) > -1 || (!s && /מחשב|פנל|WIFI/i.test(n))) return 0;
     if (/^40\d{3}$/.test(s) || G_MOTOR.indexOf(s) > -1 || (!s && /מנוע|בלאוור/.test(n))) return 1;
     if (SLOT[s] || (s !== '49216' && /ג'ט/.test(nameOf(s) || n))) return 2;
