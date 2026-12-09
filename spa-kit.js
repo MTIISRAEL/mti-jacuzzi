@@ -1,0 +1,107 @@
+// Spa kit: the proposal for a spa order, built from the kit templates (spa-kits.js) and the order's choices,
+// with the rules Meir and Kobi set (December 2026). The proposal is only a starting point: Kobi (technical check)
+// and the office (kit stage) change it freely; the app keeps their list on the order.
+window.SpaKit = (function () {
+  var K = window.MTI_SPA_KITS || { items: {}, base: {} }, ITEMS = K.items, BASE = K.base;
+  var SPA = window.MTI_SPA || { models: [] }, MODEL = {}; SPA.models.forEach(function (m) { MODEL[m.id] = m; });
+
+  // jet series: slot → item number. j = adjustable, r = rotating; the number is the size in inches.
+  var SER = {
+    haloG: { n: 'Halo גרפיט', j2: '90002', j3: '90103', r3: '90011', j4: '90206', r5: '90016' },
+    halo:  { n: 'Halo רגיל', j2: '90000', j3: '90100', r2: '90007', r3: '90008', j4: '90200' },
+    leaf:  { n: 'LEAF', j2: '90017', j3: '90018', j5: '90024' },
+    lw:    { n: 'LW', j2: '49620', j3: '49630', r2: '49632', r3: '49622', j4: '49640', r4: '49642', j5: '49650', r5: '49652' },
+    ml:    { n: 'ML אפור בהיר', j2: '41185', j3: '41186', j4: '41187', j5: '41188' }
+  };
+  var SER_ORDER = ['haloG', 'halo', 'leaf', 'lw', 'ml'];
+  var SLOT = { '49634': ['lw', 'r3'] }; // LW 3" double rotating
+  SER_ORDER.forEach(function (s) { Object.keys(SER[s]).forEach(function (k) { if (k !== 'n') SLOT[SER[s][k]] = [s, k]; }); });
+  // light grey accessories that go with ML: dark item → light item (the double window skimmer 49016 replaces 49012 and its front 49014)
+  var ML_ACC = { '49660': '49510', '48547': '48545', '49012': '49016' };
+  var CIRC = ['40490', '40075', '40475'];            // filter (circulation) motors: WTC50, JA75, WPPE75
+  var WP = ['40230', '40240', '40250', '40260', '40300', '40320', '40410']; // WP series pumps: each takes a 2" suction
+  var FLOAT_SKIM = ['30101', '30250'];               // Polaris and Junior always get the floating skimmer
+
+  function nameOf(sku) { return ITEMS[sku] || ''; }
+  function size(o) { var m = MODEL[o.model], n = m ? (String(m.dims).match(/\d+/g) || []).map(Number) : []; return n.length ? Math.max.apply(null, n) : 0; }
+  function level(o) {
+    var e = String(o.equipName || '');
+    return /טיטניום/.test(e) ? 'טיטניום' : /גולד/.test(e) ? 'גולד' : /דואל|דוא"מ/.test(e) ? 'דוא"מ' : /אורבן/.test(e) ? 'אורבן' : /סילבר/.test(e) ? 'סילבר' : /איזי/.test(e) ? 'איזי' : '';
+  }
+  // the template for this order: same model and level; a swim spa (one level) takes its model's most used template
+  function defaultBase(o) {
+    var k = o.model + '|' + level(o); if (BASE[k]) return k;
+    var m = MODEL[o.model]; if (!m) return '';
+    var own = Object.keys(BASE).filter(function (x) { return x.split('|')[0] === o.model; }).sort(function (a, b) { return BASE[b].n - BASE[a].n; });
+    return m.swim && own.length ? own[0] : '';
+  }
+  function baseLabel(k) { var p = k.split('|'), m = MODEL[p[0]]; return (m ? m.name.split(' MTI')[0] : p[0]) + ' ' + p[1]; }
+  // all templates, this model first
+  function bases(o) {
+    return Object.keys(BASE).sort(function (a, b) { var am = a.split('|')[0] === o.model, bm = b.split('|')[0] === o.model; return (bm - am) || baseLabel(a).localeCompare(baseLabel(b), 'he'); })
+      .map(function (k) { return { k: k, n: baseLabel(k) + ' · ' + BASE[k].n + ' קיטים · אחרון ' + BASE[k].src.replace(/^ · /, '') }; });
+  }
+  function qty(lines, sku) { return lines.reduce(function (s, l) { return s + (l.sku === sku ? +l.q || 0 : 0); }, 0); }
+  function has(lines, list) { return lines.some(function (l) { return list.indexOf(l.sku) > -1 && +l.q > 0; }); }
+  function add(lines, sku, q, n) { var l = sku && lines.find(function (x) { return x.sku === sku; }); if (l) l.q = (+l.q || 0) + q; else lines.push({ sku: sku, q: q, n: n || nameOf(sku) }); }
+  function seriesOf(lines) {
+    var c = {}; lines.forEach(function (l) { var s = SLOT[l.sku]; if (s) c[s[0]] = (c[s[0]] || 0) + (+l.q || 0); });
+    return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0] || '';
+  }
+  // swap the jets (and the colour of the matching accessories) to another series; slots the series lacks stay as they are
+  function swap(lines, to) {
+    var S = SER[to], out = [], miss = [];
+    if (!S) return { lines: lines, miss: miss };
+    lines.forEach(function (l) {
+      var s = SLOT[l.sku], sku = l.sku, n = l.n;
+      if (s && s[0] !== to) { if (S[s[1]]) { sku = S[s[1]]; n = nameOf(sku); } else miss.push(l.n); }
+      if (to === 'ml' && ML_ACC[sku]) { sku = ML_ACC[sku]; n = nameOf(sku); }
+      else if (to !== 'ml') Object.keys(ML_ACC).forEach(function (d) { if (ML_ACC[d] === sku) { sku = d; n = nameOf(d); } });
+      if (to === 'ml' && sku === '49014') return; // the light skimmer comes with its own front
+      add(out, sku, +l.q || 0, n);
+    });
+    if (to !== 'ml' && qty(out, '49012') && !qty(out, '49014')) add(out, '49014', qty(out, '49012'));
+    return { lines: out, miss: miss };
+  }
+  // the proposal: template + rules + what the order says
+  function gen(o, key, series) {
+    var b = BASE[key], lines = [];
+    if (b) b.lines.forEach(function (l) { add(lines, l[0], l[1], l[2]); });
+    if (!lines.length) return lines;
+    if (!qty(lines, '48670')) add(lines, '48670', 1);                                   // the 5" light, always
+    if (FLOAT_SKIM.indexOf(o.model) > -1 && !qty(lines, '49000')) { add(lines, '49000', 1); add(lines, '49091', 1); }
+    if (qty(lines, '49115') && !has(lines, CIRC)) add(lines, size(o) && size(o) <= 230 ? '40490' : '40075', 1); // a 1.5" suction needs its filter motor
+    if (o.ozone) { add(lines, '49215', 1); add(lines, '49216', 1); add(lines, '43582', 1); }
+    if (o.uv) add(lines, '49214', 1);
+    if (o.wifi) add(lines, '60008', 1);
+    if (o.waterfall) { add(lines, '48530', 1); add(lines, '48546', 2); add(lines, qty(lines, '48545') ? '48545' : '48547', 1); } // its own ON/OFF tap, in the colour of the others
+    if (o.blower && !qty(lines, '40400')) { add(lines, '40400', 1); add(lines, '49304', 1); add(lines, '49305', 13); }
+    if (o.cabinet && o.cabinet !== 'none') add(lines, '49520', 1);                       // drain tap: only with cladding
+    if (series) lines = swap(lines, series).lines;
+    return lines;
+  }
+  // things to look at; none of them blocks: Kobi decides
+  function warn(o, lines, key) {
+    var w = [], jets = 0, rot = 0;
+    if (!key) w.push('אין קיט בסיס לדגם וברמה האלה. בוחרים קיט בסיס מהרשימה, או בונים ידנית.');
+    lines.forEach(function (l) { var s = SLOT[l.sku]; if (!s) return; jets += +l.q || 0; if (s[1][0] === 'r') rot += +l.q || 0; });
+    if (jets && (rot / jets < 0.2 || rot / jets > 0.3)) w.push('ג\'טים מסתובבים: ' + rot + ' מתוך ' + jets + ' (' + Math.round(rot / jets * 100) + '%). הכלל: 20%–30%.');
+    var circ = has(lines, CIRC), s15 = qty(lines, '49115');
+    if (s15 && !circ) w.push('יש יניקה 1.5" בלי מנוע סינון.');
+    if (circ && !s15) w.push('יש מנוע סינון בלי יניקה 1.5".');
+    var wp = WP.reduce(function (s, k) { return s + qty(lines, k); }, 0), s2 = qty(lines, '49135') + qty(lines, '49130');
+    if (wp > s2) w.push(wp + ' מנועי WP אבל ' + s2 + ' יניקות 2". לכל מנוע WP צריך יניקה 2".');
+    if (o.cabinet === 'none' && qty(lines, '49520')) w.push('ברז ניקוז בלי חיפוי.');
+    if (o.cabinet && o.cabinet !== 'none' && !qty(lines, '49520')) w.push('יש חיפוי ואין ברז ניקוז.');
+    if (FLOAT_SKIM.indexOf(o.model) > -1 && !qty(lines, '49000')) w.push('בדגם הזה צריך סקימר מצוף.');
+    if (qty(lines, '48541') && !(qty(lines, '48547') + qty(lines, '48545'))) w.push('יש מזרקות ואין ברז ON/OFF.');
+    if (!has(lines, ['49215', '49214'])) w.push('אין טיהור: לא אוזון ולא UV.');
+    var ser = seriesOf(lines);
+    if (ser) { var other = lines.filter(function (l) { return SLOT[l.sku] && SLOT[l.sku][0] !== ser; }); if (other.length) w.push('ג\'טים מסדרה אחרת מ-' + SER[ser].n + ': ' + other.map(function (l) { return l.n; }).join(', ') + '.'); }
+    return w;
+  }
+  // the item list for the "add" field: "12345 · name"
+  function catalog() { return Object.keys(ITEMS).sort().map(function (k) { return k + ' · ' + ITEMS[k]; }); }
+  return { gen: gen, swap: swap, warn: warn, defaultBase: defaultBase, bases: bases, baseLabel: baseLabel, seriesOf: seriesOf, catalog: catalog, nameOf: nameOf,
+    SER: SER, SER_ORDER: SER_ORDER, BASE: BASE };
+})();

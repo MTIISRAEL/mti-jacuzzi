@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261209-090347';
+  var APP_VERSION = '20261209-123718';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -96,6 +96,8 @@
   var MODELS = window.MTI_MODELS || [], MODEL = {}; MODELS.forEach(function (m) { MODEL[m.code] = m; });
   // what to show for a stored model code: the model name, plus the size when the model comes in more than one
   var SPA = window.MTI_SPA || { models: [] }, SPA_MODEL = {}; SPA.models.forEach(function (m) { SPA_MODEL[m.id] = m; });
+  // the item list for the spa kit's "add" field (spa-kit.js), once per page
+  if (window.SpaKit && document.body && !document.getElementById('spaItems')) { var dl = document.createElement('datalist'); dl.id = 'spaItems'; dl.innerHTML = SpaKit.catalog().map(function (x) { return '<option value="' + x.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">'; }).join(''); document.body.appendChild(dl); }
   function pick(list, id) { var x = (list || []).find(function (p) { return p[0] === id; }); return x ? x[1] : ''; }
   // the drawing model of a spa: size from the catalog dimensions, the top view from img/spa when there is one
   var SPA_IMG = ['30101', '30200', '30250', '30330', '30401', '30440', '30501', '30570', '30740', '30801', '31101', '31201', '32000', '32034', '32100', '33000', '34300', '34500', '361301'];
@@ -508,6 +510,7 @@
         fSel('nDelivery', 'מסירה', SPA.delivery, v('delivery'), 'בחירה') + fSel('nController', 'בקר', SPA.controllers, v('controller'), 'בחירה') +
         fSel('nJetColor', 'גוון ג\'טים', SPA.jetColors, v('jetColor'), 'בחירה') + fSel('nLights', 'תאורה בצדדים', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], v('lightSides') ? String(v('lightSides')) : '', 'ללא') +
         '<div class="wide chkrow">' + fChk('nTouch4', 'Spa Touch 4 (WiFi)', v('touch4')) + fChk('nOzone', 'אוזון', v('ozone')) + fChk('nUv', 'UV', v('uv')) + '</div>' +
+        '<div class="wide chkrow"><span class="lbl">שדרוגים</span>' + fChk('nWifi', 'מודול WIFI', v('wifi')) + fChk('nWaterfall', 'מפל נוסף', v('waterfall')) + fChk('nBlower', 'בלאוור', v('blower')) + '</div>' +
         '<div class="wide chkrow"><span class="lbl">ספקי ג\'טים</span>' + SPA.jetSuppliers.map(function (n, k) { return fChk('nSup' + k, n, (v('jetSup') || []).indexOf(n) > -1); }).join('') + '</div>' +
         '<div class="wide chkrow"><span class="lbl">אביזרים</span>' + SPA.accessories.map(function (a, k) { return fChk('nAcc' + k, a[1], (v('acc') || []).indexOf(a[0]) > -1); }).join('') + '</div>';
     } else {
@@ -699,24 +702,50 @@
   function move(o, key, note, extra) { var ev = event(key, note), u = { stage: key, stageAt: ev.at, hold: null, history: (o.history || []).concat([ev]) }; if (extra) Object.keys(extra).forEach(function (k) { u[k] = extra[k]; }); return col.doc(o.id).update(u); }
   // Kit order: what the warehouse has to pick. Until the office hands it over it follows the drawing plus lines the
   // office added by hand; at hand-over it is frozen into o.kitList, where the warehouse ticks each line.
-  // the spa kit for now: the equipment level by its item number, plus the options that were ordered (exact lists to follow)
+  // the spa kit: the list Kobi / the office saved on the order, else the live proposal (template + rules + the order's choices; spa-kit.js)
   function kitBase(o) {
     if (kindOf(o) !== 'spa') return Sketch.kitOf(o.sketch).concat(addonLines(o, true));
-    var m = SPA_MODEL[o.model], out = [], c = pick(SPA.controllers, o.controller);
-    if (m) out.push({ n: 'איבזור ' + (o.equipName || '') + ' · ' + m.name, q: 1, sku: o.equip || '' });
-    if (c) out.push({ n: 'בקר ' + c, q: 1, sku: '' });
-    if (o.touch4) out.push({ n: 'פאנל Spa Touch 4 (WiFi)', q: 1, sku: '' });
-    if (o.ozone) out.push({ n: 'אוזון', q: 1, sku: '' });
-    if (o.uv) out.push({ n: 'UV', q: 1, sku: '' });
-    if (o.lightSides) out.push({ n: 'תאורה בצדדים', q: o.lightSides, sku: '' });
-    (o.acc || []).forEach(function (a) { var l = pick(SPA.accessories, a); if (l) out.push({ n: l, q: 1, sku: '' }); });
-    return out;
+    return spaKitCur(o).map(function (l) { return { n: l.n, q: l.q, sku: l.sku || '' }; });
   }
+  function spaBaseKey(o) { return o.spaKit && o.spaKit.base != null ? o.spaKit.base : SpaKit.defaultBase(o); }
+  function spaProposal(o) { return SpaKit.gen(o, spaBaseKey(o), o.spaKit ? o.spaKit.series : ''); }
+  function spaKitCur(o) { return o.spaKit && o.spaKit.lines ? o.spaKit.lines : spaProposal(o); }
+  // the spa kit editor: Kobi in the technical check, the office until the kit goes to picking. Every change is saved at once.
+  function spaKitHtml(o) {
+    var id = esc(o.id), edit = isOffice(), cur = spaKitCur(o), prop = spaProposal(o), key = spaBaseKey(o), ser = SpaKit.seriesOf(cur), mine = !!(o.spaKit && o.spaKit.lines);
+    var pq = {}; prop.forEach(function (l) { var k = l.sku || l.n; pq[k] = (pq[k] || 0) + (+l.q || 0); });
+    var cq = {}; cur.forEach(function (l) { var k = l.sku || l.n; cq[k] = (cq[k] || 0) + (+l.q || 0); });
+    var h = '<div class="kitbox spakit"><strong>קיט ספא</strong>';
+    h += '<div class="row"><label for="skb-' + id + '">קיט בסיס</label><select id="skb-' + id + '" data-skbase="' + id + '"' + (edit ? '' : ' disabled') + '><option value="">בלי קיט בסיס</option>' +
+      SpaKit.bases(o).map(function (b) { return '<option value="' + esc(b.k) + '"' + (b.k === key ? ' selected' : '') + '>' + esc(b.n) + '</option>'; }).join('') + '</select></div>';
+    if (cur.length) h += '<div class="row serrow"><span>סדרת ג\'טים:</span>' + SpaKit.SER_ORDER.map(function (s) { return '<button class="btn small' + (s === ser ? ' primary' : '') + '" type="button" data-skser="' + id + '" data-s="' + s + '"' + (edit ? '' : ' disabled') + '>' + esc(SpaKit.SER[s].n) + '</button>'; }).join('') + '</div>';
+    h += '<ul class="kitlist">' + cur.map(function (l, i) {
+      var k = l.sku || l.n, mark = pq[k] == null ? '<span class="chg add">נוסף</span>' : pq[k] !== cq[k] ? '<span class="chg">בהצעה: ' + pq[k] + '</span>' : '';
+      return '<li>' + (edit ? '<input class="qty" type="number" min="0" inputmode="numeric" value="' + esc(l.q) + '" data-skq="' + id + '" data-i="' + i + '" aria-label="כמות">' : '<span class="q">' + esc(l.q) + '</span>') +
+        '<span class="n">' + esc(l.n) + skuHtml(l) + mark + '</span>' + (edit ? '<button class="btn small danger" type="button" data-skdel="' + id + '" data-i="' + i + '" aria-label="הסרה">✕</button>' : '') + '</li>'; }).join('') + '</ul>';
+    var gone = prop.filter(function (l) { return cq[l.sku || l.n] == null; });
+    if (gone.length) h += '<div class="st">הוסרו מההצעה: ' + gone.map(function (l) { return esc(l.n) + (edit ? ' <button class="btn small" type="button" data-skback="' + id + '" data-k="' + esc(l.sku || l.n) + '">החזר</button>' : ''); }).join(' · ') + '</div>';
+    if (edit) h += '<div class="row"><input id="ska-' + id + '" list="spaItems" placeholder="הוספת פריט: מק&quot;ט או שם" aria-label="הוספת פריט" autocomplete="off"><input id="skaq-' + id + '" class="qty" inputmode="numeric" value="1" aria-label="כמות"><button class="btn small" type="button" data-skadd="' + id + '">הוספה</button></div>';
+    var w = SpaKit.warn(o, cur, key);
+    if (w.length) h += '<ul class="skwarn">' + w.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    h += '<div class="who">' + (key ? 'ההצעה לפי ' + esc(SpaKit.baseLabel(key)) + ' (קיט אחרון ' + esc(SpaKit.BASE[key].src.replace(/^ · /, '')) + ') ולפי הבחירות בהזמנה.' : 'אין קיט בסיס.') +
+      (mine ? ' שונה ידנית' + (o.spaKit.byName ? ' על ידי ' + esc(o.spaKit.byName) : '') + (o.spaKit.at ? ' · ' + fmt(o.spaKit.at) : '') + '.' : '') + '</div>';
+    if (edit && mine) h += '<div class="row"><button class="btn small" type="button" data-skreset="' + id + '">' + (st.armReset === o.id ? 'ללחוץ שוב: חזרה להצעה' : 'חזרה להצעה (מוחק את השינויים)') + '</button></div>';
+    if (cur.length) h += '<div class="row"><button class="btn" type="button" data-kitprint="' + id + '">הורדת PDF / הדפסה</button></div>';
+    return h + '</div>';
+  }
+  function saveSpaKit(o, lines, base, series) {
+    var k = { base: base != null ? base : spaBaseKey(o), series: series != null ? series : (o.spaKit && o.spaKit.series) || '', lines: lines.map(function (l) { return { sku: l.sku || '', n: l.n, q: +l.q || 0 }; }).filter(function (l) { return l.q > 0; }),
+      at: new Date().toISOString(), by: me.email, byName: me.name || me.email };
+    write(o.id, function () { return col.doc(o.id).update({ spaKit: k, kitExtra: [] }); });
+  }
+  function spaCurCopy(o) { return spaKitCur(o).concat((o.spaKit ? [] : (o.kitExtra || []))).map(function (l) { return { sku: l.sku || '', n: l.n, q: +l.q || 0 }; }); }
   function spaSpec(o) {
     var rows = [['דגם', mname(o.model)], ['איבזור', o.equipName], ['צבע אקריל', pick(SPA.acrylics, o.acrylic)], ['חיפוי', pick(SPA.cabinets, o.cabinet)], ['חשמל', pick(SPA.phases, o.phase)],
       ['התקנה', pick(SPA.installs, o.install)], ['מקור הקליפה', pick(SPA.shells, o.shell)], ['מקום האיבזור', pick(SPA.equipLocs, o.equipLoc)], ['מסירה', pick(SPA.delivery, o.delivery)],
       ['בקר', pick(SPA.controllers, o.controller) + (o.touch4 ? ' + Spa Touch 4' : '')], ['חיטוי', [o.ozone ? 'אוזון' : '', o.uv ? 'UV' : ''].filter(Boolean).join(', ')],
       ['ג\'טים', [pick(SPA.jetColors, o.jetColor), (o.jetSup || []).join(', ')].filter(Boolean).join(' · ')], ['תאורה בצדדים', o.lightSides ? String(o.lightSides) : ''],
+      ['שדרוגים', [o.wifi ? 'מודול WIFI' : '', o.waterfall ? 'מפל נוסף' : '', o.blower ? 'בלאוור' : ''].filter(Boolean).join(', ')],
       ['אביזרים', (o.acc || []).map(function (a) { return pick(SPA.accessories, a); }).filter(Boolean).join(', ')], ['כתובת', o.address], ['טלפון', o.phone]];
     return '<dl class="spec">' + rows.filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>';
   }
@@ -726,6 +755,7 @@
   function skuHtml(x) { return x.sku ? '<span class="sku">מק"ט ' + esc(x.sku) + '</span>' : ''; }
   function kitHtml(o, f) {
     var id = esc(o.id), k = f.s.k, h = '';
+    if (kindOf(o) === 'spa' && IDX[k] <= IDX[TR.kitStage] && me.role !== 'agent') return spaKitHtml(o);
     if (k === TR.kitStage && isOffice()) {
       var lines = kitNow(o);
       h += '<div class="kitbox"><strong>הזמנת קיט למחסנאי</strong>' + (o.sketch || kindOf(o) === 'spa' ? '' : '<div class="st">אין שרטוט שמור, אז הרשימה לא נגזרת אוטומטית. מוסיפים פריטים ידנית.</div>') +
@@ -1107,6 +1137,16 @@
 
   $('sketchView').addEventListener('click', function (ev) { if (ev.target.closest('#skExtra')) onAct(ev); });
   $('list').addEventListener('click', onAct); $('side').addEventListener('click', onAct); $('alerts').addEventListener('click', onAct);
+  // spa kit: a quantity typed in, or another base template chosen
+  function onKitChange(ev) {
+    var t = ev.target, o;
+    if (t.dataset.skq && (o = find(t.dataset.skq))) { var l = spaCurCopy(o), i = +t.dataset.i, v = Math.max(0, parseInt(t.value, 10) || 0); if (!l[i] || l[i].q === v) return; l[i].q = v; saveSpaKit(o, l); }
+    else if (t.dataset.skbase && (o = find(t.dataset.skbase))) { var b = t.value, ser = o.spaKit ? o.spaKit.series : '';
+      var go = function () { saveSpaKit(o, SpaKit.gen(o, b, ser), b, ser); };
+      if (o.spaKit && o.spaKit.lines) ask('להחליף את קיט הבסיס?', orderLine(o) + '<p>הרשימה תיבנה מחדש לפי ' + esc(b ? SpaKit.baseLabel(b) : 'ריק') + '. השינויים הידניים יימחקו.</p>', 'כן, להחליף').then(function (ok) { if (ok) go(); else render(); });
+      else go(); }
+  }
+  $('list').addEventListener('change', onKitChange); $('side').addEventListener('change', onKitChange);
   function onAct(ev) {
     var a = ev.target.closest('a[data-send]'), o;
     if (a && (o = find(a.dataset.send))) { // the link itself opens WhatsApp / SMS / mail; here we only record that it was sent
@@ -1134,6 +1174,14 @@
         write(o.id, function () { return move(o, nx.k, null, ex); }); });
     })(o, nx, cur); }
     else if (d.kitadd && (o = find(d.kitadd))) { var kn = $('kn-' + o.id).value.trim().slice(0, 80), kq = parseInt($('kq-' + o.id).value, 10) || 1, ks = $('ks-' + o.id).value.trim().slice(0, 20); if (!kn) return; document.activeElement && document.activeElement.blur(); write(o.id, function () { return col.doc(o.id).update({ kitExtra: (o.kitExtra || []).concat([{ n: kn, q: kq, sku: ks }]) }); }); }
+    else if (d.skdel && (o = find(d.skdel))) { var l1 = spaCurCopy(o); l1.splice(+d.i, 1); saveSpaKit(o, l1); }
+    else if (d.skadd && (o = find(d.skadd))) { var raw = $('ska-' + o.id).value.trim(), aq = parseInt($('skaq-' + o.id).value, 10) || 1; if (!raw) return;
+      var mm = /^(\d{4,6})\b/.exec(raw), sku = mm ? mm[1] : '', nm = sku ? (SpaKit.nameOf(sku) || raw.replace(/^\d+\s*·?\s*/, '') || sku) : raw.slice(0, 80);
+      var l2 = spaCurCopy(o), ex = sku && l2.find(function (l) { return l.sku === sku; }); if (ex) ex.q += aq; else l2.push({ sku: sku, n: nm, q: aq }); document.activeElement && document.activeElement.blur(); saveSpaKit(o, l2); }
+    else if (d.skser && (o = find(d.skser))) { saveSpaKit(o, SpaKit.swap(spaCurCopy(o), d.s).lines, null, d.s); }
+    else if (d.skback && (o = find(d.skback))) { var pl = spaProposal(o).find(function (l) { return (l.sku || l.n) === d.k; }); if (!pl) return; var l3 = spaCurCopy(o); l3.push({ sku: pl.sku, n: pl.n, q: pl.q }); saveSpaKit(o, l3); }
+    else if (d.skreset && (o = find(d.skreset))) { if (st.armReset !== o.id) { st.armReset = o.id; render(); setTimeout(function () { if (st.armReset === o.id) { st.armReset = null; render(); } }, 3500); return; }
+      st.armReset = null; write(o.id, function () { return col.doc(o.id).update({ spaKit: null }); }); }
     else if (d.kitdel && (o = find(d.kitdel))) { var ke = (o.kitExtra || []).slice(); ke.splice(+d.i, 1); write(o.id, function () { return col.doc(o.id).update({ kitExtra: ke }); }); }
     else if (d.rcv && (o = find(d.rcv))) (function (o, part, stock) {
       var other = part === 'rcvTub' ? 'rcvKit' : 'rcvTub', what = part === 'rcvTub' ? 'האמבטיה' : 'הקיט', both = !!o[other] && o.stage === 'toBarkan';
@@ -1211,7 +1259,7 @@
       var m = SPA_MODEL[d.model], en = val('nEquip'), eq = m && m.equip.find(function (e) { return e[1] === en; });
       Object.assign(d, { kind: 'spa', address: val('nAddr'), equipName: en, equip: eq ? eq[0] : '', acrylic: val('nAcrylic'), cabinet: val('nCabinet'), phase: val('nPhase'), install: val('nInstall'),
         shell: val('nShell'), equipLoc: val('nEquipLoc'), delivery: val('nDelivery'), controller: val('nController'), jetColor: val('nJetColor'), lightSides: parseInt(val('nLights'), 10) || 0,
-        touch4: on('nTouch4'), ozone: on('nOzone'), uv: on('nUv'),
+        touch4: on('nTouch4'), ozone: on('nOzone'), uv: on('nUv'), wifi: on('nWifi'), waterfall: on('nWaterfall'), blower: on('nBlower'),
         jetSup: SPA.jetSuppliers.filter(function (n, k) { return on('nSup' + k); }), acc: SPA.accessories.filter(function (a, k) { return on('nAcc' + k); }).map(function (a) { return a[0]; }) });
     } else Object.assign(d, { system: val('nSys'), custEmail: val('nEmail'), panel: on('nPanel'),
       tap: val('nTap'), tapFin: val('nTapFin'), pillow: val('nPillow'), pillowColor: val('nPillowColor'), pillowQty: Math.max(1, Math.min(4, parseInt(val('nPillowQty'), 10) || 1)), waste: val('nWaste') });
