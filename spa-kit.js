@@ -20,6 +20,8 @@ window.SpaKit = (function () {
   var ML_ACC = { '49660': '49510', '48547': '48545', '49012': '49016' };
   var CIRC = ['40490', '40075', '40475'];            // filter (circulation) motors: WTC50, JA75, WPPE75
   var WP = ['40230', '40240', '40250', '40260', '40300', '40320', '40410']; // WP series pumps: each takes a 2" suction
+  var TWO = ['40240', '40260', '40320'];             // two-speed pumps: the low speed circulates, so never with a filter motor or a 1.5" suction (Meir, 9/12/2026)
+  var P15 = ['40120', '40480', '40485'];             // small pumps on a 1.5" suction (JA120, WPPE120, WPPE100)
   var FLOAT_SKIM = ['30101', '30250'];               // Polaris and Junior always get the floating skimmer
 
   function nameOf(sku) { return ITEMS[sku] || ''; }
@@ -72,7 +74,8 @@ window.SpaKit = (function () {
     if (!lines.length) return lines;
     if (!qty(lines, '48670')) add(lines, '48670', 1);                                   // the 5" light, always
     if (FLOAT_SKIM.indexOf(o.model) > -1 && !qty(lines, '49000')) { add(lines, '49000', 1); add(lines, '49091', 1); }
-    if (qty(lines, '49115') && !has(lines, CIRC)) add(lines, size(o) && size(o) <= 230 ? '40490' : '40075', 1); // a 1.5" suction needs its filter motor
+    if (has(lines, TWO)) { var p15 = has(lines, P15); lines = lines.filter(function (l) { return CIRC.indexOf(l.sku) < 0 && (p15 || l.sku !== '49115'); }); } // two-speed = it is the circulation
+    else if (qty(lines, '49115') && !has(lines, CIRC)) add(lines, size(o) && size(o) <= 230 ? '40490' : '40075', 1); // a 1.5" suction needs its filter motor
     if (o.ozone || ozoneStd(o)) { add(lines, '49215', 1); add(lines, '49216', 1); add(lines, '43582', 1); }
     if (o.uv) add(lines, '49214', 1);
     if (o.wifi) add(lines, '60008', 1);
@@ -89,8 +92,11 @@ window.SpaKit = (function () {
     lines.forEach(function (l) { var s = SLOT[l.sku]; if (!s) return; jets += +l.q || 0; if (s[1][0] === 'r') rot += +l.q || 0; });
     if (jets && (rot / jets < 0.2 || rot / jets > 0.3)) w.push('ג\'טים מסתובבים: ' + rot + ' מתוך ' + jets + ' (' + Math.round(rot / jets * 100) + '%). הכלל: 20%–30%.');
     var circ = has(lines, CIRC), s15 = qty(lines, '49115');
-    if (s15 && !circ) w.push('יש יניקה 1.5" בלי מנוע סינון.');
+    if (has(lines, TWO) && (circ || (s15 && !has(lines, P15)))) w.push('יש מנוע 2 מהירויות יחד עם ' + (circ ? 'מנוע סינון' : 'יניקה 1.5"') + '. זה או זה: במנוע 2 מהירויות המהירות הנמוכה היא הסרקולציה.');
+    else {
+    if (s15 && !circ && !has(lines, P15)) w.push('יש יניקה 1.5" בלי מנוע סינון.');
     if (circ && !s15) w.push('יש מנוע סינון בלי יניקה 1.5".');
+    }
     var wp = WP.reduce(function (s, k) { return s + qty(lines, k); }, 0), s2 = qty(lines, '49135') + qty(lines, '49130');
     if (wp > s2) w.push(wp + ' מנועי WP אבל ' + s2 + ' יניקות 2". לכל מנוע WP צריך יניקה 2".');
     if (o.cabinet === 'none' && qty(lines, '49520')) w.push('ברז ניקוז בלי חיפוי.');
