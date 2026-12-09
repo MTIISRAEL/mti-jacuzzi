@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261209-124635';
+  var APP_VERSION = '20261209-124749';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -432,7 +432,7 @@
         else if (canAct(f.s)) {
           var blockTxt = '';
           if (f.s.k === TR.kitStage && !kitNow(o).length) blockTxt = 'הרשימה ריקה. מוסיפים לפחות פריט אחד.';
-          if (f.s.k === 'tech' && (!o.shell || !o.equipLoc || !o.install)) blockTxt = 'לפני האישור בוחרים סוג התקנה, מקור קליפה ומקום איבזור (בעריכת פרטי ההזמנה).';
+          if (f.s.k === 'tech' && (!o.equipLoc || !o.install)) blockTxt = 'לפני האישור בוחרים סוג התקנה ומקום איבזור (בעריכת פרטי ההזמנה).';
           if (f.s.k === 'approval' && MODEL[o.model]) { if (!o.sketch) blockTxt = 'אי אפשר לאשר לפני שיש שרטוט.'; else if (o.sketchBlocking) blockTxt = 'בשרטוט יש בעיה מסומנת באדום. צריך לתקן לפני אישור.'; }
           h += '<button class="btn primary big" type="button" data-next="' + id + '"' + (busy || (blockTxt ? ' disabled' : '')) + '>' + f.s.done + (f.s.k === 'inspect' && o.panel ? ' (כולל פאנל)' : '') + '</button>';
           if (blockTxt) h += '<div class="who">' + blockTxt + '</div>';
@@ -506,7 +506,7 @@
         '<label for="nEquip">איבזור<select id="nEquip">' + equipOpts(v('model'), v('equipName')) + '</select></label>' +
         fSel('nAcrylic', 'צבע אקריל', SPA.acrylics.map(function (a) { return [a[0], a[1] + ' · ' + a[0]]; }), v('acrylic'), 'בחירה') + fSel('nCabinet', 'חיפוי', SPA.cabinets, v('cabinet'), 'בחירה') +
         fSel('nPhase', 'חיבור חשמל', SPA.phases, v('phase'), 'בחירה') + fSel('nInstall', 'סוג התקנה', SPA.installs, v('install'), 'בחירה') +
-        fSel('nShell', 'מקור הקליפה (קובי)', SPA.shells, v('shell'), 'עוד לא נקבע') + fSel('nEquipLoc', 'מקום האיבזור (קובי)', SPA.equipLocs, v('equipLoc'), 'עוד לא נקבע') +
+        fSel('nEquipLoc', 'מקום האיבזור (קובי)', SPA.equipLocs, v('equipLoc'), 'עוד לא נקבע') +
         fSel('nDelivery', 'מסירה', SPA.delivery, v('delivery'), 'בחירה') + fSel('nController', 'בקר', SPA.controllers, v('controller'), 'בחירה') +
         fSel('nJetColor', 'גוון ג\'טים', SPA.jetColors, v('jetColor'), 'בחירה') + fSel('nLights', 'תאורה בצדדים', [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], v('lightSides') ? String(v('lightSides')) : '', 'ללא') +
         '<div class="wide chkrow">' + fChk('nTouch4', 'Spa Touch 4 (WiFi)', v('touch4')) + fChk('nOzone', 'אוזון', v('ozone')) + fChk('nUv', 'UV', v('uv')) + '</div>' +
@@ -742,7 +742,7 @@
   function spaCurCopy(o) { return spaKitCur(o).concat((o.spaKit ? [] : (o.kitExtra || []))).map(function (l) { return { sku: l.sku || '', n: l.n, q: +l.q || 0 }; }); }
   function spaSpec(o) {
     var rows = [['דגם', mname(o.model)], ['איבזור', o.equipName], ['צבע אקריל', pick(SPA.acrylics, o.acrylic)], ['חיפוי', pick(SPA.cabinets, o.cabinet)], ['חשמל', pick(SPA.phases, o.phase)],
-      ['התקנה', pick(SPA.installs, o.install)], ['מקור הקליפה', pick(SPA.shells, o.shell)], ['מקום האיבזור', pick(SPA.equipLocs, o.equipLoc)], ['מסירה', pick(SPA.delivery, o.delivery)],
+      ['התקנה', pick(SPA.installs, o.install)], ['מקום האיבזור', pick(SPA.equipLocs, o.equipLoc)], ['מסירה', pick(SPA.delivery, o.delivery)],
       ['בקר', pick(SPA.controllers, o.controller) + (o.touch4 ? ' + Spa Touch 4' : '')], ['חיטוי', [o.ozone ? 'אוזון' : '', o.uv ? 'UV' : ''].filter(Boolean).join(', ')],
       ['ג\'טים', [pick(SPA.jetColors, o.jetColor), (o.jetSup || []).join(', ')].filter(Boolean).join(' · ')], ['תאורה בצדדים', o.lightSides ? String(o.lightSides) : ''],
       ['שדרוגים', [o.wifi ? 'מודול WIFI' : '', o.waterfall ? 'מפל נוסף' : '', o.blower ? 'בלאוור' : ''].filter(Boolean).join(', ')],
@@ -1259,7 +1259,7 @@
       var m = SPA_MODEL[d.model], en = val('nEquip'), eq = m && m.equip.find(function (e) { return e[1] === en; });
       delete d.agent; delete d.agentEmail; // spa orders have no agent and no address: editing leaves any old values as they were
       Object.assign(d, { kind: 'spa', equipName: en, equip: eq ? eq[0] : '', acrylic: val('nAcrylic'), cabinet: val('nCabinet'), phase: val('nPhase'), install: val('nInstall'),
-        shell: val('nShell'), equipLoc: val('nEquipLoc'), delivery: val('nDelivery'), controller: val('nController'), jetColor: val('nJetColor'), lightSides: parseInt(val('nLights'), 10) || 0,
+        equipLoc: val('nEquipLoc'), delivery: val('nDelivery'), controller: val('nController'), jetColor: val('nJetColor'), lightSides: parseInt(val('nLights'), 10) || 0,
         touch4: on('nTouch4'), ozone: on('nOzone'), uv: on('nUv'), wifi: on('nWifi'), waterfall: on('nWaterfall'), blower: on('nBlower'),
         jetSup: SPA.jetSuppliers.filter(function (n, k) { return on('nSup' + k); }), acc: SPA.accessories.filter(function (a, k) { return on('nAcc' + k); }).map(function (a) { return a[0]; }) });
     } else Object.assign(d, { system: val('nSys'), custEmail: val('nEmail'), panel: on('nPanel'),
