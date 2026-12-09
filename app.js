@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261209-125253';
+  var APP_VERSION = '20261209-125357';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -510,10 +510,9 @@
         fSel('nPhase', 'חיבור חשמל', SPA.phases, v('phase'), 'בחירה') +
         
         fSel('nDelivery', 'מסירה', SPA.delivery, v('delivery'), 'בחירה') + fSel('nController', 'בקר', SPA.controllers, v('controller'), 'בחירה') +
-        fSel('nJetColor', 'גוון ג\'טים', SPA.jetColors, v('jetColor'), 'בחירה') + fSel('nLights', 'תאורה בצדדים', [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return [String(n), String(n)]; }), v('lightSides') ? String(v('lightSides')) : '', 'ללא') +
+        fSel('nJetSer', 'ג\'טים (גוון וסדרה)', jetSerOpts(), o ? jetSer(o) : '', 'בחירה') + fSel('nLights', 'תאורה בצדדים', [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return [String(n), String(n)]; }), v('lightSides') ? String(v('lightSides')) : '', 'ללא') +
         '<div class="wide chkrow">' + fChk('nTouch4', 'Spa Touch 4 (WiFi)', v('touch4')) + '<span id="ozWrap">' + ozoneChk(v('equipName'), v('ozone')) + '</span>' + fChk('nUv', 'UV', v('uv')) + '</div>' +
         '<div class="wide chkrow"><span class="lbl">שדרוגים</span>' + fChk('nWifi', 'מודול WIFI', v('wifi')) + fChk('nWaterfall', 'מפל נוסף', v('waterfall')) + fChk('nBlower', 'בלאוור', v('blower')) + '</div>' +
-        '<div class="wide chkrow"><span class="lbl">ספקי ג\'טים</span>' + SPA.jetSuppliers.map(function (n, k) { return fChk('nSup' + k, n, (v('jetSup') || []).indexOf(n) > -1); }).join('') + '</div>' +
         '<div class="wide chkrow"><span class="lbl">אביזרים</span>' + SPA.accessories.map(function (a, k) { return fChk('nAcc' + k, a[1], (v('acc') || []).indexOf(a[0]) > -1); }).join('') + '</div>';
     } else {
       h += fInp('nNum', 'מס\' הזמנה באינטגרל', v('num'), ' inputmode="numeric"') +
@@ -710,7 +709,11 @@
     return spaKitCur(o).map(function (l) { return { n: l.n, q: l.q, sku: l.sku || '' }; });
   }
   function spaBaseKey(o) { return o.spaKit && o.spaKit.base != null ? o.spaKit.base : SpaKit.defaultBase(o); }
-  function spaProposal(o) { return SpaKit.gen(o, spaBaseKey(o), o.spaKit ? o.spaKit.series : ''); }
+  // jets: one choice of colour and series together; light means ML only (Meir, 9/12/2026). Older orders kept a colour (+ suppliers): light still reads as ML
+  function jetSer(o) { return o.jetSeries || (o.jetColor === 'light' ? 'ml' : ''); }
+  function jetSerName(o) { var k = jetSer(o); return k ? (k === 'ml' ? 'בהירים · ' : '') + SpaKit.SER[k].n : [pick(SPA.jetColors, o.jetColor), (o.jetSup || []).join(', ')].filter(Boolean).join(' · '); }
+  function jetSerOpts() { return ['ml'].concat(SpaKit.SER_ORDER.filter(function (k) { return k !== 'ml'; })).map(function (k) { return [k, (k === 'ml' ? 'בהירים · ' : '') + SpaKit.SER[k].n]; }); }
+  function spaProposal(o) { return SpaKit.gen(o, spaBaseKey(o), (o.spaKit && o.spaKit.series) || jetSer(o)); }
   function spaKitCur(o) { return o.spaKit && o.spaKit.lines ? o.spaKit.lines : spaProposal(o); }
   // the spa kit editor: Kobi in the technical check, the office until the kit goes to picking. Every change is saved at once.
   function spaKitHtml(o) {
@@ -756,7 +759,7 @@
     var rows = [['דגם', mname(o.model)], ['איבזור', o.equipName], ['צבע אקריל', pick(SPA.acrylics, o.acrylic)], ['חיפוי', pick(SPA.cabinets, o.cabinet)], ['חשמל', pick(SPA.phases, o.phase)],
       ['מסירה', pick(SPA.delivery, o.delivery)],
       ['בקר', pick(SPA.controllers, o.controller) + (o.touch4 ? ' + Spa Touch 4' : '')], ['חיטוי', [o.ozone || (window.SpaKit && SpaKit.ozoneStd(o)) ? 'אוזון' : '', o.uv ? 'UV' : ''].filter(Boolean).join(', ')],
-      ['ג\'טים', [pick(SPA.jetColors, o.jetColor), (o.jetSup || []).join(', ')].filter(Boolean).join(' · ')], ['תאורה בצדדים', o.lightSides ? String(o.lightSides) : ''],
+      ['ג\'טים', jetSerName(o)], ['תאורה בצדדים', o.lightSides ? String(o.lightSides) : ''],
       ['שדרוגים', [o.wifi ? 'מודול WIFI' : '', o.waterfall ? 'מפל נוסף' : '', o.blower ? 'בלאוור' : ''].filter(Boolean).join(', ')],
       ['אביזרים', (o.acc || []).map(function (a) { return pick(SPA.accessories, a); }).filter(Boolean).join(', ')], ['טלפון', o.phone]];
     return '<dl class="spec">' + rows.filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>';
@@ -795,7 +798,7 @@
     var svg = tmp.querySelector('#skSvg').outerHTML.replace('id="skSvg"', '');
     tmp.querySelector('#skClose').click(); tmp.remove();
     var parts = spa ? Sketch.spaCounts(sk) : Sketch.kitOf(sk).filter(function (x) { return /^ג'ט|^מנוע|^פנס|^יניקה|^ברז|^מזלף|^מערכת מיני לד/.test(x.n); }).concat(addonLines(o));
-    var facts = spa ? [['דגם', mname(o.model)], ['איבזור', o.equipName], ['גוון ג\'טים', pick(SPA.jetColors, o.jetColor)], ['בקר', pick(SPA.controllers, o.controller)], ['התקנה', pick(SPA.installs, o.install)]].filter(function (f) { return f[1]; }) : [['דגם', mname(o.model) + ' · ' + model.dims], ['מערכת', o.system], ['כיוון', !model.sides ? '' : sk.side === 'R' ? 'ימין' : sk.side === 'L' ? 'שמאל' : ''], ['פנס', sk.light === true ? 'יש' : 'אין'], ['גימור ג\'טים', sk.series === 'prime' ? 'ניקל · PRIME' : sk.finish === 'white' ? 'לבן' : 'גרפיט'], ['פאנל', o.panel ? 'כן' : '']].filter(function (f) { return f[1]; });
+    var facts = spa ? [['דגם', mname(o.model)], ['איבזור', o.equipName], ['ג\'טים', jetSerName(o)], ['בקר', pick(SPA.controllers, o.controller)], ['התקנה', pick(SPA.installs, o.install)]].filter(function (f) { return f[1]; }) : [['דגם', mname(o.model) + ' · ' + model.dims], ['מערכת', o.system], ['כיוון', !model.sides ? '' : sk.side === 'R' ? 'ימין' : sk.side === 'L' ? 'שמאל' : ''], ['פנס', sk.light === true ? 'יש' : 'אין'], ['גימור ג\'טים', sk.series === 'prime' ? 'ניקל · PRIME' : sk.finish === 'white' ? 'לבן' : 'גרפיט'], ['פאנל', o.panel ? 'כן' : '']].filter(function (f) { return f[1]; });
     $('printArea').innerHTML = '<div class="p-page"><div class="p-head"><div><div class="p-brand">MTI</div><h1>סקיצה לאיבזור</h1></div><div class="p-serial"><span>' + (spa ? 'ספא מס\'' : 'ג\'קוזי מס\'') + '</span><b>' + esc(o.tubNum || '') + '</b></div></div>' +
       '<div class="p-facts">' + facts.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b></div>'; }).join('') + '</div>' +
       '<div class="p-sketch">' + svg + '</div>' + (spa ? '' : '<div class="p-legend' + (sk.finish === 'white' ? ' wh' : '') + '"><span><i class="lg j3"></i>ג\'ט 3"</span><span><i class="lg j2"></i>ג\'ט 2"</span><span><b>' + (sk.series === 'prime' ? 'ג\'טים ניקל (PRIME)' : sk.finish === 'white' ? 'ג\'טים לבנים' : 'ג\'טים גרפיט') + '</b></span></div>') +
@@ -1273,9 +1276,9 @@
       var m = SPA_MODEL[d.model], en = val('nEquip'), eq = m && m.equip.find(function (e) { return e[1] === en; });
       delete d.agent; delete d.agentEmail; // spa orders have no agent and no address: editing leaves any old values as they were
       Object.assign(d, { kind: 'spa', equipName: en, equip: eq ? eq[0] : '', acrylic: val('nAcrylic'), cabinet: val('nCabinet'), phase: val('nPhase'), 
-        delivery: val('nDelivery'), controller: val('nController'), jetColor: val('nJetColor'), lightSides: parseInt(val('nLights'), 10) || 0,
+        delivery: val('nDelivery'), controller: val('nController'), jetSeries: val('nJetSer'), lightSides: parseInt(val('nLights'), 10) || 0,
         touch4: on('nTouch4'), ozone: on('nOzone') || !!(window.SpaKit && SpaKit.ozoneStd({ equipName: en })), uv: on('nUv'), wifi: on('nWifi'), waterfall: on('nWaterfall'), blower: on('nBlower'),
-        jetSup: SPA.jetSuppliers.filter(function (n, k) { return on('nSup' + k); }), acc: SPA.accessories.filter(function (a, k) { return on('nAcc' + k); }).map(function (a) { return a[0]; }) });
+        acc: SPA.accessories.filter(function (a, k) { return on('nAcc' + k); }).map(function (a) { return a[0]; }) });
     } else Object.assign(d, { system: val('nSys'), custEmail: val('nEmail'), panel: on('nPanel'),
       tap: val('nTap'), tapFin: val('nTapFin'), pillow: val('nPillow'), pillowColor: val('nPillowColor'), pillowQty: Math.max(1, Math.min(4, parseInt(val('nPillowQty'), 10) || 1)), waste: val('nWaste') });
     return d;
