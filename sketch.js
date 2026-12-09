@@ -135,7 +135,7 @@ window.Sketch = (function () {
       $('skMotorRow').hidden = true; $('skFinish').hidden = true; $('skIssues').hidden = true;
       $('skKit').closest('.panel').querySelector('h2').textContent = 'פריטים בשרטוט';
     }
-    if (opt.customer) { // the customer sees only the drawing: walls, service opening and jet layout
+    if (opt.customer) { // the customer sees only the drawing: walls, service opening, faucet and jet layout
       $('skChanges').closest('.panel').hidden = true; host.querySelector('.legend').hidden = true;
       host.querySelector('.head').hidden = true; $('skIssues').hidden = true; $('skFinish').hidden = true; $('skMotorRow').hidden = true;
       $('skKit').closest('.panel').hidden = true; $('skNotes').closest('.panel').hidden = true;
@@ -265,8 +265,8 @@ window.Sketch = (function () {
         o += '<g pointer-events="none">' + segs(W3.no).map(function (g) { return '<line x1="' + g[0].toFixed(1) + '" y1="' + g[1].toFixed(1) + '" x2="' + g[2].toFixed(1) + '" y2="' + g[3].toFixed(1) + '" stroke="#d62828" stroke-width=".9" stroke-dasharray="2.4 1.6" opacity=".7"/>'; }).join('') + '</g>';
       S.items.slice().sort(function (a, b) { return (b.type === 'motor') - (a.type === 'motor') || (b.type === 'service') - (a.type === 'service'); })
         .forEach(function (it) {
-          if (opt.customer) { // no change marks, no jet sizes; jets, the service opening, and the light / regulators / buttons when they were placed
-            if (it.type === 'jet' || it.type === 'service' || TYPES[it.type].tag) o += '<g transform="' + tf(it) + '">' + symbol(it.type === 'jet' ? { type: 'jet', size: 3 } : it) + '</g>';
+          if (opt.customer) { // no change marks, no jet sizes; jets, the service opening, faucet / hand shower, and the light / regulators / buttons when they were placed
+            if (it.type === 'jet' || it.type === 'service' || it.type === 'faucet' || it.type === 'shower' || TYPES[it.type].tag) o += '<g transform="' + tf(it) + '">' + symbol(it.type === 'jet' ? { type: 'jet', size: 3 } : it) + '</g>';
             return;
           }
           o += '<g class="it" data-id="' + it.id + '" transform="' + tf(it) + '">' + hit(it) + ringFor(it) + symbol(it) + '</g>';
