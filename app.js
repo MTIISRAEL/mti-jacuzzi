@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261210-103802';
+  var APP_VERSION = '20261210-104058';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -62,11 +62,16 @@
     jacuzzi: { stages: J_STAGES, locs: J_LOCS, kitStage: 'kit', kitFrom: 'toBarkan', kitTo: 'fitting', word: "ג'קוזי" },
     spa:     { stages: S_STAGES, locs: S_LOCS, kitStage: 'kitList', kitFrom: 'picking', kitTo: 'equip', word: 'ספא' }
   };
+  // shower enclosures: stages, places and the rest in shower.js (window.MTI_SHOWER)
+  var SH = window.MTI_SHOWER || null;
+  if (SH) TRACK.shower = { stages: SH.stages, locs: SH.locs, kitStage: null, kitFrom: null, kitTo: null, word: 'מקלחון' };
   var TR, STAGES, IDX, LOCS;
   function useTrack(k) { TR = TRACK[k] || TRACK.jacuzzi; STAGES = TR.stages; LOCS = TR.locs; IDX = {}; STAGES.forEach(function (s, i) { IDX[s.k] = i; }); }
   useTrack('jacuzzi');
   var LOCC = { a1: 'var(--ashdod)', a2: 'var(--back)', bk: 'var(--barkan)', road: 'var(--road)', done: 'var(--ok)' };
-  var ROLES = { admin: 'מנהל', office: 'משרד', warehouse: 'מחסן אשדוד', barkan: 'מנהל ברקן', driver: 'נהג', agent: 'סוכן' };
+  if (SH) Object.keys(SH.locc).forEach(function (k) { LOCC[k] = SH.locc[k]; });
+  // measurer: Eli, who measures and installs showers; sees and updates the shower tab only
+  var ROLES = { admin: 'מנהל', office: 'משרד', warehouse: 'מחסן אשדוד', barkan: 'מנהל ברקן', driver: 'נהג', agent: 'סוכן', measurer: 'מודד מקלחונים' };
   // Field agents by name. An agent who should sign in and see only their own orders is also added under Users
   // with the role 'agent' and exactly the same name; new orders are then linked to that account.
   var AGENTS = ['רונן', 'מתן', 'יניב', 'אסתר'];
@@ -111,7 +116,9 @@
   function sideOf(o) { var m = kindOf(o) === 'jacuzzi' && MODEL[o.model]; if (!m || !m.sides) return ''; var sd = o.sketch && o.sketch.side; return sd === 'R' ? 'ימין' : sd === 'L' ? 'שמאל' : 'צד לא נבחר'; }
   function sideTxt(o) { var sd = sideOf(o); return !sd ? '' : sd === 'צד לא נבחר' ? sd : 'צד ' + sd; }
   function omodel(o) { var sd = sideTxt(o); return mname(o.model) + (sd ? ' · ' + sd : ''); }
-  function kindOf(o) { return o && o.kind === 'spa' ? 'spa' : 'jacuzzi'; }
+  function kindOf(o) { return o && (o.kind === 'spa' || o.kind === 'shower') ? o.kind : 'jacuzzi'; }
+  // the word for the finished list: spa delivered, shower installed, jacuzzi out for delivery
+  function doneWord(k) { return k === 'spa' ? 'סופקו' : k === 'shower' ? 'הורכבו' : 'יצאו לאספקה'; }
   // stations a given order skips, and where an order stands (fitting in Ashdod counts as Ashdod)
   function skips(s, o) { return kindOf(o) === 'spa' && ((s.k === 'cladding' && o.install && o.install !== 'above') || (s.k === 'kitSent' && o.equipLoc === 'ashdod')); }
   function nextStage(o) { for (var j = IDX[o.stage] + 1; j < STAGES.length; j++) if (!skips(STAGES[j], o)) return STAGES[j]; return null; }
@@ -131,11 +138,13 @@
 
   function $(id) { return document.getElementById(id); }
   // two trackers on one site: home jacuzzi and spa. The choice is remembered on this computer only.
-  try { st.kind = localStorage.getItem('mtiKind') === 'spa' ? 'spa' : 'jacuzzi'; } catch (e) { st.kind = 'jacuzzi'; }
+  try { st.kind = localStorage.getItem('mtiKind'); } catch (e) { st.kind = ''; }
+  if (!TRACK[st.kind]) st.kind = 'jacuzzi';
   function pickOrders() { st.orders = st.all.filter(function (o) { return kindOf(o) === st.kind; }); }
   function applyKind() {
+    if (me && me.role === 'measurer') st.kind = 'shower'; // Eli sees showers only
     useTrack(st.kind); pickOrders();
-    document.querySelectorAll('.kind').forEach(function (b) { var on = b.dataset.kind === st.kind; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    document.querySelectorAll('.kind').forEach(function (b) { var on = b.dataset.kind === st.kind; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.hidden = !TRACK[b.dataset.kind] || (!!me && me.role === 'measurer' && b.dataset.kind !== 'shower'); });
   }
   document.querySelector('.kinds').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-kind]'); if (!b || b.dataset.kind === st.kind) return;
@@ -324,7 +333,7 @@
       if (st.loc && locOf(STAGES[IDX[o.stage] || 0], o) !== st.loc) return false;
       if (st.agent && (o.agent || '') !== st.agent) return false;
       if (st.stageF && o.stage !== st.stageF) return false;
-      if (q && [o.customer, o.num, o.tubNum, o.model, o.agent, o.store].join(' ').toLowerCase().indexOf(q) < 0) return false;
+      if (q && [o.customer, o.num, o.tubNum, o.model, o.agent, o.store, o.city, o.address, o.phone].join(' ').toLowerCase().indexOf(q) < 0) return false;
       return true;
     }).map(function (o) { return { o: o, f: info(o, now) }; }).sort(function (a, b) {
       if (st.tab !== 'open') return String(b.o.stageAt).localeCompare(String(a.o.stageAt));
@@ -361,7 +370,7 @@
     $('tabs').innerHTML =
       '<button class="btn small' + (st.tab === 'open' ? ' primary' : '') + '" type="button" data-tab="open">פתוחות (' + (st.orders.length - nDel - nWait) + ')</button>' +
       (STAGES.some(function (x) { return x.wait; }) ? '<button class="btn small' + (st.tab === 'wait' ? ' primary' : '') + '" type="button" data-tab="wait">נמכרו, ממתינים לבקשת אספקה (' + nWait + ')</button>' : '') +
-      '<button class="btn small' + (st.tab === 'done' ? ' primary' : '') + '" type="button" data-tab="done">' + (st.kind === 'spa' ? 'סופקו' : 'יצאו לאספקה') + ' (' + nDel + ')</button>' +
+      '<button class="btn small' + (st.tab === 'done' ? ' primary' : '') + '" type="button" data-tab="done">' + doneWord(st.kind) + ' (' + nDel + ')</button>' +
       (st.loc || st.stageF ? '<button class="btn small" type="button" data-loc-clear="1">הצג הכול</button>' : '');
   }
   // where the tub is at a stage: a1 still in Ashdod, bk in Barkan, a2 back in Ashdod; a truck ride counts as its destination
@@ -390,9 +399,11 @@
     else if (o.stage === 'approval' && o.approvalSentAt) chips += '<span class="chip">נשלח ללקוח</span>';
     chips += rcvChip(o) + urgentChips(o);
     if (o.deliveryReq && o.deliveryReq.date && !del) chips += '<span class="chip">הלקוח ביקש אספקה ל-' + esc(dmy(o.deliveryReq.date)) + '</span>';
-    var eta = del ? (kindOf(o) === 'spa' ? 'סופק ב-' : 'יצא לאספקה ב-') + fmt(o.stageAt) : f.hold ? 'אספקה צפויה: לא ידוע עד שהעיכוב יוסר' : f.wait ? 'נמכר לפני ' + dayWord(f.el) + ' · הייצור מתחיל כשהלקוח מבקש אספקה'
+    if (kindOf(o) === 'shower') chips += SH.chips(o);
+    var eta = kindOf(o) === 'shower' ? (del ? 'הורכב ב-' + fmt(o.stageAt) : f.hold ? 'הרכבה צפויה: לא ידוע עד שהעיכוב יוסר' : 'בשלב הזה ' + dayWord(f.el) + ' · הרכבה צפויה יום ' + DAYS[f.eta.getDay()] + "' " + pad(f.eta.getDate()) + '/' + pad(f.eta.getMonth() + 1))
+      : del ? (kindOf(o) === 'spa' ? 'סופק ב-' : 'יצא לאספקה ב-') + fmt(o.stageAt) : f.hold ? 'אספקה צפויה: לא ידוע עד שהעיכוב יוסר' : f.wait ? 'נמכר לפני ' + dayWord(f.el) + ' · הייצור מתחיל כשהלקוח מבקש אספקה'
       : 'בשלב הזה ' + dayWord(f.el) + ' · אספקה צפויה יום ' + DAYS[f.eta.getDay()] + "' " + pad(f.eta.getDate()) + '/' + pad(f.eta.getMonth() + 1);
-    var meta = (kindOf(o) === 'spa' ? [mname(o.model), o.equipName, o.acrylic ? 'אקריל ' + pick(SPA.acrylics, o.acrylic) : '', o.cabinet ? 'חיפוי ' + pick(SPA.cabinets, o.cabinet) : '']
+    var meta = (kindOf(o) === 'shower' ? SH.metaOf(o) : kindOf(o) === 'spa' ? [mname(o.model), o.equipName, o.acrylic ? 'אקריל ' + pick(SPA.acrylics, o.acrylic) : '', o.cabinet ? 'חיפוי ' + pick(SPA.cabinets, o.cabinet) : '']
       : [omodel(o), o.system, o.panel ? 'כולל פאנל' : '', o.agent ? 'סוכן: ' + o.agent : '']).filter(Boolean).map(esc).join(' · ');
     return '<div class="c-top"><span class="c-cust">' + esc(titleOf(o)) + '</span><span class="c-num">' + [o.tubNum ? serLbl(o) + ' ' + esc(o.tubNum) : '', o.num ? 'הזמנה ' + esc(o.num) : ''].filter(Boolean).join(' · ') + '</span></div>' +
       (meta ? '<div class="c-meta">' + meta + '</div>' : '') + '<div class="c-stage">' + chips + '</div>' + (del ? '' : stepsBar(o)) + '<div class="c-eta">' + eta + '</div>';
@@ -411,10 +422,11 @@
     var id = esc(o.id), busy = st.busy[o.id] ? ' disabled' : '', del = o.stage === 'delivered', h = '<div class="detail">';
     if (o.notes) h += '<div class="notes">' + esc(o.notes) + '</div>';
     if (kindOf(o) === 'spa') h += spaSpec(o) + laterHtml(o);
+    else if (kindOf(o) === 'shower') h += SH.specHtml(o) + serviceHtml(o);
     else { var al = addonLines(o).map(function (x) { return x.n + (x.q > 1 ? ' ×' + x.q : ''); }); if (o.waste && o.waste !== 'chrome') al.push('אביק ' + pick(ADD.waste, o.waste)); if (al.length) h += '<dl class="spec"><dt>תוספות</dt><dd>' + al.map(esc).join('<br>') + '</dd></dl>'; }
     if (isOffice() && !del) h += '<button class="btn" type="button" data-edit="' + id + '">עריכת פרטי ההזמנה</button>';
     h += urgentHtml(o);
-    if (canWrite()) h += '<div class="row tubrow"><label for="tn-' + id + '">' + (kindOf(o) === 'spa' ? 'ספא מס\'' : 'מספר סידורי') + '</label><input id="tn-' + id + '" inputmode="numeric" maxlength="' + (kindOf(o) === 'spa' ? 8 : 4) + '" autocomplete="off" value="' + esc(o.tubNum || '') + '"><button class="btn small" type="button" data-savetub="' + id + '">שמור</button></div>';
+    if (canWrite() && kindOf(o) !== 'shower') h += '<div class="row tubrow"><label for="tn-' + id + '">' + (kindOf(o) === 'spa' ? 'ספא מס\'' : 'מספר סידורי') + '</label><input id="tn-' + id + '" inputmode="numeric" maxlength="' + (kindOf(o) === 'spa' ? 8 : 4) + '" autocomplete="off" value="' + esc(o.tubNum || '') + '"><button class="btn small" type="button" data-savetub="' + id + '">שמור</button></div>';
     if (drawModel(o)) h += '<button class="btn" type="button" data-sketch="' + id + '">' + (o.sketch ? (canDraw(o) ? 'עריכת השרטוט' : 'צפייה בשרטוט') : (canDraw(o) ? 'יצירת שרטוט' : 'אין עדיין שרטוט')) + '</button>';
     if (drawModel(o) && o.sketch && me.role !== 'agent') h += '<button class="btn" type="button" data-skprint="' + id + '">הדפסת סקיצה למאבזר</button>';
     if (kindOf(o) === 'jacuzzi' && canWrite() && me.role !== 'driver' && !del) h += '<div class="row stkrow"><span>מדבקות QR:</span><button class="btn small" type="button" data-stk="' + id + '" data-parts="tub,kit">אמבטיה + קיט (4)</button><button class="btn small" type="button" data-stk="' + id + '" data-parts="tub">רק אמבטיה</button><button class="btn small" type="button" data-stk="' + id + '" data-parts="kit">רק קיט (3)</button></div>';
@@ -446,7 +458,7 @@
           if (f.s.k === 'inspect') h += '<button class="btn danger" type="button" data-fail="' + id + '"' + busy + '>' + 'הבדיקה נכשלה, חוזר לברקן' + '</button>';
         }
         if (st.holdFor === o.id) {
-          h += '<div class="holdbox"><strong>מה מעכב?</strong><div class="row">' + HOLDS.map(function (r) { return '<button class="btn small" type="button" data-hold="' + id + '" data-reason="' + r + '">' + r + '</button>'; }).join('') + '</div>' +
+          h += '<div class="holdbox"><strong>מה מעכב?</strong><div class="row">' + (kindOf(o) === 'shower' ? SH.holds : HOLDS).map(function (r) { return '<button class="btn small" type="button" data-hold="' + id + '" data-reason="' + r + '">' + r + '</button>'; }).join('') + '</div>' +
             '<div class="row" style="flex-wrap:nowrap"><input id="holdTxt" placeholder="סיבה אחרת" autocomplete="off" aria-label="סיבה אחרת"><button class="btn small" type="button" data-hold="' + id + '">שמור</button></div></div>';
         } else h += '<button class="btn" type="button" data-holdopen="' + id + '"' + busy + '>דיווח על עיכוב</button>';
       }
@@ -501,7 +513,8 @@
     if (o && o.agent && names.indexOf(o.agent) < 0) names.push(o.agent);
     var agentSel = fSel('nAgent', 'סוכן', names.map(function (n) { return [n, n]; }), v('agent'), 'ללא סוכן');
     var h = '<h2>' + (o ? 'עריכת פרטי ההזמנה · ' + esc(titleOf(o)) : 'הזמנה חדשה · ' + TR.word) + '</h2><div class="grid">';
-    if (st.kind === 'spa') {
+    if (st.kind === 'shower') h += SH.formHtml(o, v, { fInp: fInp, fSel: fSel }, agentSel);
+    else if (st.kind === 'spa') {
       h += fInp('nNum', 'מס\' הזמנה באינטגרל', v('num'), ' inputmode="numeric"') + (o ? '' : fInp('nTub', 'ספא מס\'', '', ' inputmode="numeric" maxlength="8"')) +
         fInp('nCust', 'לקוח/ה', v('customer')) + fInp('nStore', 'חנות (לא חובה)', v('store')) + fInp('nPhone', 'טלפון הלקוח', v('phone'), ' inputmode="tel" dir="ltr"') +
         fSel('nModel', 'דגם', SPA.models.map(function (m) { return [m.id, m.name + ' · ' + m.dims + (m.swim ? ' · בריכת זרמים' : '')]; }), v('model'), 'בחירת דגם') +
@@ -573,8 +586,8 @@
     if (a && ($('list').contains(a) || $('side').contains(a) || $('usersPanel').contains(a) || ($('sketchView').querySelector('#skExtra') || $('list')).contains(a)) && (a.tagName === 'INPUT')) { pending = true; return; }
     pending = false;
     var now = new Date();
-    $('newBtn').hidden = !isOffice(); $('usersBtn').hidden = !isAdmin(); $('scanBtn').hidden = me.role === 'agent'; $('loadListBtn').hidden = !isOffice(); $('shipBtn').hidden = !isOffice() || st.kind !== 'jacuzzi'; $('scanBtn').className = 'btn ' + (me.role === 'driver' || me.role === 'barkan' ? 'primary' : 'small'); applyKind();
-    $('banner').hidden = me.role !== 'agent'; if (me.role === 'agent') $('banner').textContent = 'תצוגה בלבד: כאן רואים איפה כל ' + TR.word + ' של הלקוחות שלך ומתי הוא צפוי לרדת.';
+    $('newBtn').hidden = !isOffice(); $('usersBtn').hidden = !isAdmin(); $('scanBtn').hidden = me.role === 'agent' || st.kind === 'shower'; $('loadListBtn').hidden = !isOffice() || st.kind === 'shower'; $('shipBtn').hidden = !isOffice() || st.kind !== 'jacuzzi'; $('scanBtn').className = 'btn ' + (me.role === 'driver' || me.role === 'barkan' ? 'primary' : 'small'); applyKind();
+    $('banner').hidden = me.role !== 'agent'; if (me.role === 'agent') $('banner').textContent = 'תצוגה בלבד: כאן רואים איפה כל ' + TR.word + ' של הלקוחות שלך ומתי הוא צפוי ' + (st.kind === 'shower' ? 'להיות מורכב.' : 'לרדת.');
     renderTiles(now); renderFilters(); renderForm(); renderUsers(); renderAlerts(); renderShip(); renderList(now); renderSide(now); refreshSketchSend();
     $('foot').textContent = st.loaded ? 'ימי עבודה: א\'–ה\'. חריגה מסומנת כשהזמנה נשארת בשלב יותר מהזמן שהוקצב לו.' : '';
   }
@@ -668,8 +681,23 @@
   }
   // the browser tab shows how many answers wait, e.g. "(2) MTI"
   function setTitleCount(n) { var base = document.title.replace(/^\(\d+\) /, ''); document.title = (n ? '(' + n + ') ' : '') + base; }
+  // Shower service calls: opened on an installed shower, listed on top until someone marks the service done.
+  function serviceHtml(o) {
+    var sv = o.service, id = esc(o.id), busy = st.busy[o.id] ? ' disabled' : '', h = '';
+    if (sv && sv.open) h += '<div class="alert"><strong>קריאת שירות פתוחה</strong><div>' + esc(sv.note) + '</div><div class="who">' + fmt(sv.at) + (sv.byName ? ' · ' + esc(sv.byName) : '') + '</div>' +
+      (canWrite() ? '<div class="row"><button class="btn small primary" type="button" data-svcdone="' + id + '"' + busy + '>השירות בוצע</button></div>' : '') + '</div>';
+    else if (o.stage === 'delivered' && canWrite()) h += '<button class="btn" type="button" data-svcopen="' + id + '"' + busy + '>פתיחת קריאת שירות</button>';
+    if (sv && !sv.open && sv.doneAt) h += '<div class="who">שירות אחרון: ' + esc(sv.note) + ' · בוצע ' + fmt(sv.doneAt) + (sv.doneName ? ' · ' + esc(sv.doneName) : '') + '</div>';
+    return h;
+  }
+  function serviceBox() {
+    if (!me || me.role === 'agent' || st.kind !== 'shower') return '';
+    var list = st.orders.filter(function (o) { return o.service && o.service.open; }); if (!list.length) return '';
+    return '<div class="alert"><strong>קריאות שירות פתוחות (' + list.length + ')</strong><ul>' + list.map(function (o) {
+      return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc(titleOf(o)) + (o.city ? ' · ' + esc(o.city) : '') + '</button> <span class="who">' + esc(o.service.note) + ' · ' + fmt(o.service.at) + '</span></li>'; }).join('') + '</ul></div>';
+  }
   function renderAlerts() {
-    var box = $('alerts'), list = canSend() && st.kind === 'jacuzzi' ? st.orders.filter(missOpen) : [], tr = truckHtml(), ur = apBox() + urgentBox();
+    var box = $('alerts'), list = canSend() && st.kind === 'jacuzzi' ? st.orders.filter(missOpen) : [], tr = truckHtml(), ur = apBox() + urgentBox() + serviceBox();
     box.hidden = !list.length && !tr && !ur; if (!list.length) { box.innerHTML = ur + tr; return; }
     var todo = list.filter(function (o) { return !tubSent(o); }), sent = list.filter(tubSent);
     function line(o) { return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc(titleOf(o)) + (o.tubNum ? ' · סידורי ' + esc(o.tubNum) : '') + ' · ' + esc(omodel(o)) + '</button> <span class="who">' + (tubSent(o) ? 'עלתה למשאית ' + fmt(o.tubMissing.sentAt) : 'מ-' + fmt((o.tubMissing && o.tubMissing.at) || (o.rcvKit && o.rcvKit.at) || o.stageAt)) + '</span>' + (tubSent(o) ? '' : ' <span class="who">· תעבור כשהנהג יסרוק את המדבקה</span>') + '</li>'; }
@@ -1181,15 +1209,26 @@
     else if (d.savecontact && (o = find(d.savecontact))) { var P = d.pfx || '', pv = $(P + 'ph-' + o.id).value.trim(), em = $(P + 'em-' + o.id).value.trim(); document.activeElement && document.activeElement.blur(); write(o.id, function () { return col.doc(o.id).update({ phone: pv, custEmail: em }); }); }
     else if (d.copy && (o = find(d.copy))) { var link = custLink(o); (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { b.textContent = 'הקישור הועתק'; }, function () { b.outerHTML = '<input readonly dir="ltr" value="' + esc(link) + '" onfocus="this.select()">'; }); }
     else if (d.edit && (o = find(d.edit))) { st.editId = o.id; st.form = false; st.usersOpen = false; $('form').innerHTML = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-    else if (d.open) { st.openId = st.openId === d.open ? null : d.open; st.holdFor = null; render(); if (WIDE) $('side').scrollTop = 0; }
+    else if (d.open) { st.openId = st.openId === d.open ? null : d.open; st.holdFor = null; var oo = st.openId && find(st.openId); if (oo && oo.stage === 'delivered') st.tab = 'done'; render(); if (WIDE) $('side').scrollTop = 0; }
+    else if (d.svcopen && (o = find(d.svcopen))) (function (o) {
+      ask('פתיחת קריאת שירות', orderLine(o) + '<label class="f">מה צריך לתקן?<textarea id="svcNote" rows="3"></textarea></label>', 'פתיחת קריאה').then(function (ok) {
+        var note = ((ask.vals || {}).svcNote || '').trim().slice(0, 300); if (!ok || !note) return;
+        write(o.id, function () { var ev4 = event('delivered', 'נפתחה קריאת שירות: ' + note); return col.doc(o.id).update({ service: { open: true, note: note, at: ev4.at, by: me.email, byName: me.name || me.email }, history: (o.history || []).concat([ev4]) }); }); });
+    })(o);
+    else if (d.svcdone && (o = find(d.svcdone))) (function (o) {
+      ask('השירות בוצע?', orderLine(o) + '<p>' + esc(o.service.note) + '</p>', 'כן, בוצע').then(function (ok) { if (!ok) return;
+        write(o.id, function () { var ev5 = event('delivered', 'השירות בוצע: ' + o.service.note); return col.doc(o.id).update({ service: Object.assign({}, o.service, { open: false, doneAt: ev5.at, doneName: me.name || me.email }), history: (o.history || []).concat([ev5]) }); }); });
+    })(o);
     else if (d.sketch && (o = find(d.sketch))) { if (o.sketch || canDraw(o)) openSketch(o); }
     else if (d.next && (o = find(d.next))) { var nx = nextStage(o), cur = STAGES[IDX[o.stage]]; if (nx && canAct(cur)) (function (o, nx, cur) {
-      var reqStep = cur.wait, extra = reqStep ? '<label class="f">תאריך שהלקוח ביקש לאספקה (לא חובה)<input type="date" id="reqDate"></label><div class="who">מהרגע הזה מתחילה שרשרת הייצור וספירת הזמן.</div>' : o.stage === TR.kitStage ? '<div class="who">' + (kindOf(o) === 'spa' ? 'רשימת הקיט תינעל ותעבור למחסן כמו שהיא עכשיו.' : 'רשימת הקיט תינעל כמו שהיא עכשיו.') + '</div>' : nx.k === 'delivered' ? '<div class="who">ההזמנה תעבור לרשימת "' + (kindOf(o) === 'spa' ? 'סופקו' : 'יצאו לאספקה') + '" ולא תופיע יותר במעקב.</div>' : '';
+      var reqStep = cur.wait, extra = reqStep ? '<label class="f">תאריך שהלקוח ביקש לאספקה (לא חובה)<input type="date" id="reqDate"></label><div class="who">מהרגע הזה מתחילה שרשרת הייצור וספירת הזמן.</div>' : o.stage === TR.kitStage ? '<div class="who">' + (kindOf(o) === 'spa' ? 'רשימת הקיט תינעל ותעבור למחסן כמו שהיא עכשיו.' : 'רשימת הקיט תינעל כמו שהיא עכשיו.') + '</div>' : nx.k === 'delivered' ? '<div class="who">ההזמנה תעבור לרשימת "' + doneWord(kindOf(o)) + '" ולא תופיע יותר במעקב.</div>' : '';
+      if (kindOf(o) === 'shower') extra = SH.stepFields(cur.k, o, st.orders) + extra;
       ask(cur.done + '?', orderLine(o) + stepLine(cur.n, nx.n) + '<div class="who">מי ממשיך: ' + esc(nx.who || '—') + '</div>' + extra, 'כן, ' + cur.done).then(function (ok) { if (!ok) return;
         // the return trip is marked by button for now (no sticker printer in Barkan): keep the "on the truck" list right too
         var ex = reqStep ? { deliveryReq: { at: new Date().toISOString(), date: (ask.vals.reqDate || ''), by: me.email, byName: me.name || me.email } } : o.stage === TR.kitStage ? { kitList: kitNow(o).map(function (x) { return { n: x.n, q: x.q, sku: x.sku || '', done: false }; }) } : null;
         if (kindOf(o) === 'jacuzzi' && nx.k === 'toAshdod') ex = { tubLoc: locMark('truckA') };
         if (kindOf(o) === 'jacuzzi' && o.stage === 'toAshdod') ex = { tubLoc: locMark('ashdod') };
+        if (kindOf(o) === 'shower') ex = SH.stepSave(cur.k, ask.vals, o);
         write(o.id, function () { return move(o, nx.k, null, ex); }); });
     })(o, nx, cur); }
     else if (d.kitadd && (o = find(d.kitadd))) { var kn = $('kn-' + o.id).value.trim().slice(0, 80), kq = parseInt($('kq-' + o.id).value, 10) || 1, ks = $('ks-' + o.id).value.trim().slice(0, 20); if (!kn) return; document.activeElement && document.activeElement.blur(); write(o.id, function () { return col.doc(o.id).update({ kitExtra: (o.kitExtra || []).concat([{ n: kn, q: kq, sku: ks }]) }); }); }
@@ -1276,7 +1315,8 @@
     var val = function (id) { var el = $(id); return el ? el.value.trim() : ''; }, on = function (id) { var el = $(id); return !!(el && el.checked); };
     var agentName = val('nAgent'), ag = users.find(function (u) { return u.role === 'agent' && u.name === agentName; });
     var d = { num: val('nNum'), customer: val('nCust'), store: val('nStore'), model: val('nModel'), phone: val('nPhone'), notes: val('nNotes'), agent: agentName, agentEmail: ag ? ag.email : '' };
-    if (st.kind === 'spa') {
+    if (st.kind === 'shower') Object.assign(d, SH.formValues(val, st.editId ? find(st.editId) : null)), delete d.model;
+    else if (st.kind === 'spa') {
       var m = SPA_MODEL[d.model], en = val('nEquip'), eq = m && m.equip.find(function (e) { return e[1] === en; });
       delete d.agent; delete d.agentEmail; // spa orders have no agent and no address: editing leaves any old values as they were
       Object.assign(d, { kind: 'spa', equipName: en, equip: eq ? eq[0] : '', acrylic: val('nAcrylic'), cabinet: val('nCabinet'), phase: val('nPhase'), 
@@ -1289,6 +1329,7 @@
   }
   $('form').addEventListener('click', async function (ev) {
     var pb = ev.target.closest('.pick button[data-val]');
+    if (SH && SH.rowsClick(ev)) return;
     if (pb) { var row = pb.closest('.pick'); $(row.dataset.for).value = pb.dataset.val; row.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === pb); }); return; }
     if (ev.target.id === 'nCancel') { st.form = false; st.editId = null; render(); return; }
     if (ev.target.id !== 'nSave') return;
@@ -1302,9 +1343,10 @@
         if (st.kind === 'jacuzzi' && o.sketch && d.model !== o.model) { if (o.approvalToken) apCol.doc(o.approvalToken).delete().catch(function () {}); Object.assign(d, { sketch: null, sketchBlocking: false, approvalToken: newToken(), approvalSentAt: null }); }
         await col.doc(o.id).update(d);
       } else {
-        var ev0 = event(st.kind === 'spa' ? 'draft' : 'drawing');
+        var ev0 = event(st.kind === 'spa' ? 'draft' : st.kind === 'shower' ? STAGES[0].k : 'drawing');
         var order = Object.assign(d, { stage: ev0.s, stageAt: ev0.at, hold: null, history: [ev0], createdAt: ev0.at });
         if (st.kind === 'spa') { order.tubNum = tub; await col.add(order); }
+        else if (st.kind === 'shower') await col.add(order); // no serial number: the order / purchase number identifies a shower
         else {
           order.approvalToken = newToken();
           var tn = $('nTub'), manual = tn && tn.dataset.manual ? tn.value.trim() : '';

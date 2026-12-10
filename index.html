@@ -10,7 +10,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png?v=1">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Rubik:wght@500;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261210-103802">
+<link rel="stylesheet" href="app.css?v=20261210-104058">
+<link rel="stylesheet" href="shower.css?v=20261210-104058">
 </head>
 <body>
 
@@ -42,7 +43,7 @@
 
 <div class="wrap" id="appView" hidden>
   <div class="head">
-    <div><h1 class="kinds" role="tablist" aria-label="מה עוקבים"><button class="kind on" type="button" role="tab" aria-selected="true" data-kind="jacuzzi">מעקב ג'קוזי</button><button class="kind" type="button" role="tab" aria-selected="false" data-kind="spa">מעקב ספא</button></h1><div class="sub" id="whoami"></div></div>
+    <div><h1 class="kinds" role="tablist" aria-label="מה עוקבים"><button class="kind on" type="button" role="tab" aria-selected="true" data-kind="jacuzzi">מעקב ג'קוזי</button><button class="kind" type="button" role="tab" aria-selected="false" data-kind="spa">מעקב ספא</button><button class="kind" type="button" role="tab" aria-selected="false" data-kind="shower">מעקב מקלחונים</button></h1><div class="sub" id="whoami"></div></div>
     <div class="row">
       <button class="btn primary" id="newBtn" type="button" hidden>+ הזמנה חדשה</button>
       <button class="btn small" id="scanBtn" type="button" hidden>סריקת מדבקה</button>
@@ -64,7 +65,7 @@
   <div class="board2">
   <div class="maincol">
   <div class="filters">
-    <input id="q" type="search" placeholder="חיפוש: לקוח, מס' הזמנה, מס' סידורי, דגם" autocomplete="off" aria-label="חיפוש">
+    <input id="q" type="search" placeholder="חיפוש: לקוח, מס' הזמנה, מס' סידורי, דגם, עיר" autocomplete="off" aria-label="חיפוש">
     <select id="stageSel" aria-label="שלב"><option value="">כל השלבים</option></select>
     <select id="agentSel" aria-label="סוכן"><option value="">כל הסוכנים</option></select>
   </div>
@@ -92,13 +93,14 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261210-103802"></script>
-<script src="models.js?v=20261210-103802"></script>
-<script src="spa-data.js?v=20261210-103802"></script>
-<script src="spa-kits.js?v=20261210-103802"></script>
-<script src="spa-kit.js?v=20261210-103802"></script>
-<script src="qr.js?v=20261210-103802"></script>
-<script src="sketch.js?v=20261210-103802"></script>
-<script src="app.js?v=20261210-103802"></script>
+<script src="firebase-config.js?v=20261210-104058"></script>
+<script src="models.js?v=20261210-104058"></script>
+<script src="spa-data.js?v=20261210-104058"></script>
+<script src="spa-kits.js?v=20261210-104058"></script>
+<script src="spa-kit.js?v=20261210-104058"></script>
+<script src="qr.js?v=20261210-104058"></script>
+<script src="sketch.js?v=20261210-104058"></script>
+<script src="shower.js?v=20261210-104058"></script>
+<script src="app.js?v=20261210-104058"></script>
 </body>
 </html>

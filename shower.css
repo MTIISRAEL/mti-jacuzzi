@@ -1,0 +1,12 @@
+/* MTI shower enclosures (מקלחונים): the order form's list of showers and the card's list. Loaded after app.css. */
+.form .shbox { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.form .shbox h3 { margin: 0; font-size: 15px; }
+#shRows { display: flex; flex-direction: column; gap: 8px; }
+.shrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 10px; align-items: end; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.shrow .sh-struct { grid-column: span 2; }
+.shrow > .btn { justify-self: start; }
+.form .shrow label.chk { min-height: 44px; }
+@media (max-width: 560px) { .shrow .sh-struct { grid-column: 1 / -1; } }
+.shlist { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.shlist li span { color: var(--muted); margin-inline-start: 6px; }
+.shlist li b { font-weight: 600; }
