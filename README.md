@@ -5,6 +5,8 @@
 
 אתר סטטי: אין בנייה ואין שרת. הקבצים מתארחים כמו שהם (GitHub Pages), והכניסה והנתונים ב-Firebase, בפרויקט `mti-orders`.
 
+כתובת האתר: **https://app.mti-israel.co.il** (מ-10/12/2026). הקובץ `CNAME` במאגר קובע אותה ל-GitHub Pages; בניהול ה-DNS של mti-israel.co.il (Dnscloud) יש רשומת CNAME ‏`app` ← `mtiisrael.github.io` (DNS only, בלי פרוקסי). הכתובת הישנה mtiisrael.github.io/mti-jacuzzi מפנה אליה לבד, כולל מדבקות QR וקישורי אישור ישנים.
+
 ## עדכון האתר
 
 לפני כל commit שמשנה את האתר מריצים `python3 tools/bump.py`. הוא מטביע מספר גרסה חדש ב-`app.js`, בקישורי הקבצים שב-`index.html` ו-`s.html`, וב-`version.json`. מסך שנשאר פתוח בודק את `version.json` כל כמה דקות ומתרענן לבד כשאין הקלדה או שרטוט פתוח; אחרת מוצג פס עם כפתור רענון. מסך בגרסה ישנה שפוגש שלב שהוא לא מכיר לא מציג כפתורי קידום.
@@ -28,7 +30,7 @@
 
 - Authentication: כניסה עם Google מופעלת.
 - Firestore: בסיס נתונים באזור `me-west1` (תל אביב), במצב Production, עם הכללים שב-`firestore.rules`.
-- כדי שהכניסה תעבוד מכתובת האתר, צריך להוסיף את הדומיין שלו ב-Authentication → Settings → Authorized domains.
+- כדי שהכניסה תעבוד מכתובת האתר, צריך להוסיף את הדומיין שלו ב-Authentication → Settings → Authorized domains (`app.mti-israel.co.il`).
 
 ## משתמשים ותפקידים
 
