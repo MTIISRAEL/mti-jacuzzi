@@ -49,7 +49,7 @@
       var m = o.measure || {};
       if (o.stage === 'wMeasure' && m.date) {
         var desc = [o.phone, (o.showers || []).map(function (s) { return SH.shText(s); }).filter(Boolean).join('\n'), m.notes,
-          m.collect === 'none' ? 'בלי דמי מדידה' : m.fee ? 'דמי מדידה ' + m.fee + ' ש"ח (אלי גובה)' : '', o.num ? 'רכש ' + o.num : '', 'נקבע במערכת המעקב: ' + link(o)].filter(Boolean).join('\n');
+          m.collect === 'none' ? 'בלי דמי מדידה' : m.fee ? 'דמי מדידה ' + m.fee + ' ש"ח (המודד גובה)' : '', o.num ? 'רכש ' + o.num : '', 'נקבע במערכת המעקב: ' + link(o)].filter(Boolean).join('\n');
         out.push({ key: o.id + ':m', kind: 'measure', o: o, ev: Object.assign({ summary: title('measure', o), location: [o.address, o.city].filter(Boolean).join(', '), description: desc }, when(m.date, m.time)), cal: m.cal,
           save: function (cal) { return x.col.doc(o.id).update({ measure: Object.assign({}, o.measure, { cal: cal }) }); },
           moved: function (d, t, cal) { return x.col.doc(o.id).update({ measure: Object.assign({}, o.measure, { date: d, time: t, cal: cal }) }); }, date: m.date, time: m.time || '' });
@@ -125,12 +125,12 @@
       state.busy = false; state.msg = '';
       if (!todo.length) { c().ask('ייבוא מהיומן', '<p>אין ביומן פגישות "מדידה" מהיום והלאה שעוד לא במערכת.</p>', 'סגירה'); c().render(); return; }
       var rows = todo.map(function (e) { var p = parse(e); return '<li><b>' + esc((p.date ? p.date.split('-').reverse().slice(0, 2).join('/') : '') + ' ' + p.time) + '</b> ' + esc(e.summary) + '</li>'; }).join('');
-      var ok = await c().ask('ייבוא ' + todo.length + ' מדידות מהיומן', '<p>כל פגישה תיפתח כהזמנת מקלחון בשלב "ממתין למדידה", ותופיע אצל אלי. בפגישה ביומן לא ישתנה דבר.</p><ul class="ship-sum">' + rows + '</ul>', 'ייבוא');
+      var ok = await c().ask('ייבוא ' + todo.length + ' מדידות מהיומן', '<p>כל פגישה תיפתח כהזמנת מקלחון בשלב "ממתין למדידה", ותופיע אצל המודד. בפגישה ביומן לא ישתנה דבר.</p><ul class="ship-sum">' + rows + '</ul>', 'ייבוא');
       if (!ok) return;
       state.busy = true; var x = c(), me = x.me(), n = 0;
       for (var i = 0; i < todo.length; i++) {
         var e = todo[i], p = parse(e), at = new Date().toISOString(), ev = { s: 'wMeasure', at: at, by: me.email, byName: me.name || me.email, note: 'יובא מהיומן' };
-        var m = { date: p.date, time: p.time, fee: p.fee, collect: p.collect, notes: p.notes }, o = { kind: 'shower', store: p.store, customer: p.customer, city: p.city, address: p.address, phone: p.phone, num: p.num, measurer: 'אלי', thick: '8', showers: [],
+        var m = { date: p.date, time: p.time, fee: p.fee, collect: p.collect, notes: p.notes }, o = { kind: 'shower', store: p.store, customer: p.customer, city: p.city, address: p.address, phone: p.phone, num: p.num, measurer: '', thick: '8', showers: [],
           stage: 'wMeasure', stageAt: at, createdAt: at, hold: null, history: [ev], agent: '', agentEmail: '', notes: '' };
         // remember the event, with the signature of what we would write, so the office's own text in the calendar is left as it is
         var tmp = Object.assign({ id: 'x' }, o, { measure: m }), it = null; x.st.all.push(tmp); it = items().filter(function (q) { return q.o === tmp; })[0]; x.st.all.pop();

@@ -26,118 +26,214 @@
   // a select that keeps an old value that is no longer in the list, so editing an old order does not lose it
   function keepOpts(list, cur, empty) { cur = canon(cur); var l = list.slice(); if (cur && l.indexOf(cur) < 0) l.push(cur); return '<option value="">' + empty + '</option>' + l.map(function (v) { return '<option' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join(''); }
   function pairOpts(list, cur) { return list.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
-  function hasSides(s) { return !!(s && (s.lw || s.bw || s.rw || s.lt || s.bt || s.rt)); }
-  // the size fields of one shower; attr is data-f (the order form) or data-k (Eli's form)
+  // ---------- the structure: a closed list, in MTI Glass Designer's model (Meir, 10/12/2026) ----------
+  // The Designer (read 10/12/2026, see claude/showers/glass-designer.md):
+  // - the back wall is always a wall; left / front / right are each a wall or glass;
+  // - ONE depth (left = right, the Designer forces it) and ONE height; a door is the height − 15;
+  // - a glass side is split into panels, fixed or door (handle right / left), read left to right as seen from outside facing
+  //   that side, and lettered A, B, C… over the left side, then the front, then the right side;
+  // - the red dot is the inner point the glass is planned from, so the measurer and the installer speak the same language:
+  //   X from the left wall ('R', the Designer's "Right") or from the right wall ('L'), Y from the back wall.
+  // Eli picks a structure from this list (no free building: a structure that cannot exist cannot be measured), turns it the
+  // other way round if needed (s.mir), and fills sizes. Sliding is ours: the Designer has none yet (Meir wants it there too).
+  // Each template is written with its glass side / entrance on the LEFT; "mirror" gives the same on the right.
+  // A side without panels is a wall. hr: the handle on the right; hm: a harmonica pair; t 'L': a sliding door (hr: opens right).
+  var TPL = [
+    { k: 'f_ds',   g: 'חזית', n: 'דלת על הקיר + קבוע',            b: [{ t: 'D', hr: true }, { t: 'S' }] },
+    { k: 'f_sd',   g: 'חזית', n: 'קבוע + דלת',                    b: [{ t: 'S' }, { t: 'D', hr: true }] },
+    { k: 'f_d',    g: 'חזית', n: 'דלת בלבד',                      b: [{ t: 'D', hr: true }] },
+    { k: 'f_sds',  g: 'חזית', n: 'קבוע + דלת + קבוע',             b: [{ t: 'S' }, { t: 'D', hr: true }, { t: 'S' }] },
+    { k: 'f_sdds', g: 'חזית', n: 'קבוע + 2 דלתות + קבוע',         b: [{ t: 'S' }, { t: 'D', hr: true }, { t: 'D', hr: false }, { t: 'S' }] },
+    { k: 'f_dd',   g: 'חזית', n: '2 דלתות (נפגשות באמצע)',        b: [{ t: 'D', hr: true }, { t: 'D', hr: false }] },
+    { k: 'f_h',    g: 'חזית', n: 'הרמוניקה (2 דלתות)',            b: [{ t: 'D', hr: false, hm: 1 }, { t: 'D', hr: false, hm: 1 }] },
+    { k: 'f_s',    g: 'חזית', n: 'אמבטיון / דופן קבועה',          b: [{ t: 'S' }] },
+    { k: 'c_sdds', g: 'פינתי', n: 'קבוע + דלת בכל צד (כניסה בפינה)', l: [{ t: 'S' }, { t: 'D', hr: true }], b: [{ t: 'D', hr: false }, { t: 'S' }] },
+    { k: 'c_sds',  g: 'פינתי', n: 'צד קבוע + דלת וקבוע (כניסה בפינה)', l: [{ t: 'S' }], b: [{ t: 'D', hr: false }, { t: 'S' }] },
+    { k: 'c_ssd',  g: 'פינתי', n: 'צד קבוע + קבוע ודלת',          l: [{ t: 'S' }], b: [{ t: 'S' }, { t: 'D', hr: true }] },
+    { k: 'c_sd',   g: 'פינתי', n: 'צד קבוע + דלת',                l: [{ t: 'S' }], b: [{ t: 'D', hr: false }] },
+    { k: 'x_sl',   g: 'הזזה', n: 'קבוע + דלת נגררת',              b: [{ t: 'S' }, { t: 'L', hr: false }], slide: 1 },
+    { k: 'x_cl',   g: 'הזזה', n: 'פינתי: צד קבוע + קבוע ודלת נגררת', l: [{ t: 'S' }], b: [{ t: 'L', hr: true }, { t: 'S' }], slide: 1 }
+  ];
+  // the sliding systems MTI sells (as in the stores' configurator)
+  var SLIDE = ['צינור', 'CNC', 'מסילה מוסתרת'];
+  var PART = { S: 'קבוע', D: 'דלת', L: 'דלת נגררת' };
+  var DIRS = [['R', 'ימין'], ['L', 'שמאל']];
+  function tplOf(s) { for (var i = 0; i < TPL.length; i++) if (TPL[i].k === (s && s.tpl)) return TPL[i]; return null; }
+  function tplName(s) { var t = tplOf(s); return t ? (t.g === 'הזזה' ? 'הזזה' + (t.n.indexOf('פינתי') === 0 ? ' ' : ': ') : t.g + ': ') + t.n + (s.mir ? ' (הפוך)' : '') : ''; }
+  // the other way round: each side's panels reversed (left ↔ right), each handle / sliding direction the other way
+  function flip(list) { return list ? list.slice().reverse().map(function (p) { var q = Object.assign({}, p); if (p.t !== 'S') q.hr = !p.hr; return q; }) : null; }
+  // the panels of this shower, lettered as in the Designer, with their widths worked out:
+  // [{ i, letter, side 'l'|'b'|'r', t, hr, hm, w (mm), manual, h (mm), sl, sd, cw, ch, cy, cd }]
+  var LET = 'ABCDEFGHIJKLMNOP';
+  function sidesOf(s) {
+    var t = tplOf(s); if (!t) return null;
+    var L = t.l ? t.l : null, B = t.b, R = t.r ? t.r : null;
+    if (s.mir) { var nl = flip(R), nr = flip(L); L = nl; R = nr; B = flip(B); }
+    return { l: L, b: B, r: R };
+  }
+  function panels(s) {
+    var sd = sidesOf(s); if (!sd) return [];
+    var d = nums(s.d)[0] || 0, bw = nums(s.bw)[0] || 0, h = nums(s.h)[0] || 0, pv = Array.isArray(s.pv) ? s.pv : [], out = [], i = 0;
+    ['l', 'b', 'r'].forEach(function (k) {
+      var list = sd[k]; if (!list) return;
+      var len = k === 'b' ? bw : d, first = i, fixed = 0, auto = 0;
+      list.forEach(function (p, j) { var w = nums((pv[first + j] || {}).w)[0]; if (w) fixed += w; else auto++; });
+      var each = auto && len ? Math.max(0, Math.round((len - fixed) / auto)) : 0;
+      list.forEach(function (p) {
+        var v = pv[i] || {}, w = nums(v.w)[0];
+        out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: w || each, manual: !!w, h: h ? (p.t === 'S' ? h : h - 15) : 0,
+          sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L' });
+        i++;
+      });
+    });
+    return out;
+  }
+  function sideName(k) { return k === 'l' ? 'צד שמאל' : k === 'r' ? 'צד ימין' : 'חזית'; }
+  function handleText(p) { return p.t === 'D' ? (p.hm ? 'הרמוניקה, ' : '') + 'ידית ' + (p.hr ? 'ימין' : 'שמאל') : p.t === 'L' ? 'נגררת ' + (p.hr ? 'ימינה' : 'שמאלה') : ''; }
+  // one panel in a line: "B · דלת 296 × 1885 · ידית ימין · שיפוע 5 שמאל · חיתוך 326×461 מלמטה 0 שמאל"
+  function panelText(p) {
+    return [p.letter + ' · ' + PART[p.t] + (p.w ? ' ' + p.w + (p.manual ? '' : ' (אוטו׳)') : '') + (p.h ? ' × ' + p.h : ''), handleText(p),
+      p.sl ? 'שיפוע ' + p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '',
+      p.cw || p.ch ? 'חיתוך ' + p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : ''].filter(Boolean).join(' · ');
+  }
+  // the red dot: what Eli wrote, or where it usually is: the inner front corner by the entrance (Meir, 10/12/2026)
+  function dotOf(s) {
+    var sd = sidesOf(s), bw = nums(s.bw)[0] || 0, d = nums(s.d)[0] || 0, dir = 'R';
+    if (sd) {
+      if (sd.l && !sd.r) dir = 'L';            // glass on the left: the corner is on the left, measured from the right wall
+      else if (sd.r && !sd.l) dir = 'R';
+      else { var b = sd.b, k = -1; b.forEach(function (p, j) { if (k < 0 && p.t !== 'S') k = j; }); var mid = (b.length - 1) / 2;
+        // front only: the corner on the door's side (a door on the left half → the left corner, measured from the right wall)
+        dir = k >= 0 && (k < mid || (k === mid && !b[k].hr)) ? 'L' : 'R'; }
+    }
+    var x = nums(s.dx)[0], y = nums(s.dy)[0];
+    return { dir: s.dd || dir, x: x != null ? x : bw, y: y != null ? y : d, auto: x == null && y == null && !s.dd };
+  }
+  function dotText(s) { var p = dotOf(s); return p.x || p.y ? 'X ' + p.x + ' מהקיר ה' + (p.dir === 'L' ? 'ימני' : 'שמאלי') + ' · Y ' + p.y + ' מהקיר האחורי' : ''; }
+  // keeps the side fields of the earlier form (lt/lw…) in step, so the ordered-vs-measured check and old screens still work
+  function syncSides(s) {
+    var sd = sidesOf(s); if (!sd) return s;
+    s.lt = sd.l ? 'זכוכית' : 'קיר'; s.bt = 'זכוכית'; s.rt = sd.r ? 'זכוכית' : 'קיר';
+    s.lw = s.d || ''; s.rw = s.d || ''; s.struct = tplName(s);
+    return s;
+  }
+  function tplOpts(cur) {
+    var h = '<option value="">בחירת מבנה</option>', g = '';
+    TPL.forEach(function (t) { if (t.g !== g) { h += (g ? '</optgroup>' : '') + '<optgroup label="' + esc(t.g === 'הזזה' ? 'הזזה (עוד לא ב-Designer)' : t.g) + '">'; g = t.g; }
+      h += '<option value="' + t.k + '"' + (t.k === cur ? ' selected' : '') + '>' + esc(t.n) + '</option>'; });
+    return h + '</optgroup>';
+  }
+  function hasSides(s) { return !!(s && (s.tpl || s.lw || s.bw || s.rw || s.lt || s.bt || s.rt)); }
+  // the structure and size fields of one shower; attr is data-f (the order form) or data-k (Eli's form)
   function sizeFields(s, attr) {
     s = s || {};
-    return '<div class="shsides">' + SIDES.map(function (x) {
-      return '<div class="shside"><span>' + x[1] + '</span><select ' + attr + '="' + x[0] + 't" aria-label="' + x[1] + ': קיר או זכוכית"><option value="">—</option>' +
-        STYPES.map(function (t) { return '<option' + (s[x[0] + 't'] === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>' +
-        '<input ' + attr + '="' + x[0] + 'w" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="מ&quot;מ" aria-label="' + x[1] + ': אורך במ&quot;מ" value="' + esc(s[x[0] + 'w']) + '"></div>';
-    }).join('') + '<div class="shside hgt"><span>גובה</span><input ' + attr + '="h" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="מ&quot;מ" aria-label="גובה במ&quot;מ" value="' + esc(s.h) + '"></div>' +
-      (s.w && !hasSides(s) ? '<input type="hidden" ' + attr + '="w" value="' + esc(s.w) + '"><div class="who shold">מההזמנה (ס"מ): ' + esc([s.w, s.h].filter(Boolean).join(' × ')) + '</div>' : '') + '</div>';
+    var t = tplOf(s), inp = function (k, label, ph) { return '<label>' + label + '<input ' + attr + '="' + k + '" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="' + (ph || 'מ&quot;מ') + '" value="' + esc(s[k]) + '"></label>'; };
+    return '<label class="sh-struct">מבנה<select ' + attr + '="tpl">' + tplOpts(s.tpl) + '</select></label>' +
+      '<label>כיוון<select ' + attr + '="mir"><option value="">כמו בשם</option><option value="1"' + (s.mir ? ' selected' : '') + '>הפוך (מראה)</option></select></label>' +
+      (t && t.slide ? '<label>מערכת הזזה<select ' + attr + '="sys">' + keepOpts(SLIDE, s.sys, 'בחירה') + '</select></label>' : '') +
+      inp('bw', 'רוחב חזית (מ"מ)') + inp('d', 'עומק (מ"מ)') + inp('h', 'גובה (מ"מ)') +
+      (!t && s.struct ? '<input type="hidden" ' + attr + '="struct" value="' + esc(s.struct) + '"><div class="who shold">מבנה מההזמנה: ' + esc(s.struct) + '</div>' : '') +
+      (s.w && !hasSides(s) ? '<input type="hidden" ' + attr + '="w" value="' + esc(s.w) + '"><div class="who shold">מההזמנה (ס"מ): ' + esc([s.w, s.h].filter(Boolean).join(' × ')) + '</div>' : '');
   }
-  function nums(v) { return (String(v || '').match(/\d+(\.\d+)?/g) || []).map(Number); }
+  function nums(v) { return (String(v == null ? '' : v).match(/-?\d+(\.\d+)?/g) || []).map(Number); }
   function toMM(n) { return n > 0 && n <= 300 ? n * 10 : n; } // an old size written in cm (up to 300) is that × 10 in mm
-  // "שמאל קיר 900 | חזית זכוכית 1200 | ימין קיר 900 | גובה 1900 מ"מ"; an old order without sides: "80/90 × 190 ס"מ"
+  // "רוחב 913 · עומק 806 · גובה 1900 מ"מ"; the earlier side fields; an old order: "80/90 × 190 ס"מ"
   function dimsText(s) {
     if (!s) return '';
+    if (s.tpl || s.d) { var p = [s.bw ? 'רוחב ' + s.bw : '', s.d ? 'עומק ' + s.d : '', s.h ? 'גובה ' + s.h : ''].filter(Boolean); return p.length ? p.join(' · ') + ' מ"מ' : ''; }
     if (hasSides(s)) {
-      var p = SIDES.map(function (x) { var t = s[x[0] + 't'], w = s[x[0] + 'w']; return t || w ? x[1] + ' ' + [t, w].filter(Boolean).join(' ') : ''; }).filter(Boolean);
-      if (s.h) p.push('גובה ' + s.h);
-      return p.join(' | ') + (s.lw || s.bw || s.rw || s.h ? ' מ"מ' : '');
+      var q = SIDES.map(function (x) { var t = s[x[0] + 't'], w = s[x[0] + 'w']; return t || w ? x[1] + ' ' + [t, w].filter(Boolean).join(' ') : ''; }).filter(Boolean);
+      if (s.h) q.push('גובה ' + s.h);
+      return q.join(' | ') + (s.lw || s.bw || s.rw || s.h ? ' מ"מ' : '');
     }
-    return s.w || s.h ? [s.w, s.h].filter(Boolean).join(' × ') + (hasSides(s) ? '' : ' ס"מ') : '';
+    return s.w || s.h ? [s.w, s.h].filter(Boolean).join(' × ') + ' ס"מ' : '';
   }
   // one shower as plain text, in the Designer's order of things
-  function shText(s) { return [s.struct, dimsText(s), canon(s.glass), s.finish ? 'פרזול ' + canon(s.finish) : '', nanoName(s)].filter(Boolean).join(' · '); }
+  function shText(s) { return [s.struct, s.sys ? 'מערכת ' + s.sys : '', dimsText(s), canon(s.glass), s.finish ? 'פרזול ' + canon(s.finish) : '', nanoName(s)].filter(Boolean).join(' · '); }
 
-  // ---------- the top view (מבט על), drawn from what Eli chose, not drawn by hand (Meir, 10/12/2026) ----------
-  // Like the Designer's plan: the back wall at the top, the front at the bottom, left and right as seen standing in front.
-  // A glass side is split into panels, listed left to right as seen from outside facing that side:
-  //   s.lp / s.bp / s.rp = [{ t: 'S' fixed | 'D' hinged door | 'L' sliding door | 'H' folding (harmonica), w: mm ('' = shares what is left,
-  //   as in the Designer), hr: the door's handle on the right / the sliding door opens to the right / the harmonica folds to the right }]
-  // The rain head / mixer (the Designer's red dot): s.hx mm from the left wall, s.hy mm from the back wall.
-  var PART = { S: 'קבוע', D: 'דלת', L: 'דלת הזזה', H: 'הרמוניקה' };
-  // what the right/left choice means for each kind of door
-  var HAND = { D: ['ידית ימין', 'ידית שמאל'], L: ['נפתחת ימינה', 'נפתחת שמאלה'], H: ['נאספת לימין', 'נאספת לשמאל'] };
-  function partsOf(s, k) { return Array.isArray(s && s[k + 'p']) ? s[k + 'p'] : []; }
-  function partLens(parts, L) {
-    var fixed = 0, auto = 0; parts.forEach(function (p) { var w = nums(p.w)[0]; if (w) fixed += w; else auto++; });
-    var each = auto ? Math.max(0, (L - fixed) / auto) : 0;
-    return parts.map(function (p) { return nums(p.w)[0] || each; });
-  }
-  function partsText(s, k) { return partsOf(s, k).map(function (p) { return PART[p.t] + (nums(p.w)[0] ? ' ' + nums(p.w)[0] : '') + (HAND[p.t] ? ' (' + HAND[p.t][p.hr ? 0 : 1] + ')' : ''); }).join(' + '); }
+  // ---------- the top view, drawn like the Designer's (back wall on top, the front at the bottom) ----------
+  // Hatched walls, glass panels with their letters, a door drawn open outwards with its swing, a sliding door with its arrow,
+  // a harmonica as a zigzag, and the red dot with its two measures. The glass is drawn outside the line it is planned from.
   function planSvg(s) {
     s = s || {};
-    var lw = nums(s.lw)[0], bw = nums(s.bw)[0], rw = nums(s.rw)[0];
-    if (!hasSides(s) && !s.hx && !s.hy) return '';
-    var W = bw || 1000, D = Math.max(lw || 0, rw || 0) || 900, S = Math.max(W, D);
-    var gl = S * 0.014, wl = S * 0.03, fs = S / 20, out = [], box = [0, 0, W, D];
+    var sd = sidesOf(s); if (!sd) return '';
+    var ps = panels(s), W = nums(s.bw)[0] || 1000, D = nums(s.d)[0] || 900, S = Math.max(W, D);
+    var gl = S * 0.016, wb = S * 0.05, fs = S / 18, out = [], box = [0, 0, W, D];
     function grow(x, y) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }
-    function line(x1, y1, x2, y2, cls, sw, dash) { grow(x1, y1); grow(x2, y2); out.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" class="' + cls + '" stroke-width="' + sw + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>'); }
-    function text(x, y, t, cls) { grow(x - fs * 2, y - fs); grow(x + fs * 2, y + fs * 0.4); out.push('<text x="' + x + '" y="' + y + '" font-size="' + (cls === 'sm' ? fs * 0.8 : fs) + '" text-anchor="middle" class="' + (cls || '') + '">' + esc(t) + '</text>'); }
+    function line(x1, y1, x2, y2, cls, sw, dash) { grow(x1, y1); grow(x2, y2); out.push('<line x1="' + r(x1) + '" y1="' + r(y1) + '" x2="' + r(x2) + '" y2="' + r(y2) + '" class="' + cls + '" stroke-width="' + r(sw) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>'); }
+    function text(x, y, t, cls, size, rot) { grow(x - (size || fs) * 1.5, y - (size || fs)); grow(x + (size || fs) * 1.5, y + (size || fs) * 0.4);
+      out.push('<text x="' + r(x) + '" y="' + r(y) + '" font-size="' + r(size || fs) + '" text-anchor="middle"' + (cls ? ' class="' + cls + '"' : '') + (rot ? ' transform="rotate(' + rot + ' ' + r(x) + ' ' + r(y) + ')"' : '') + '>' + esc(t) + '</text>'); }
+    function r(n) { return Math.round(n * 10) / 10; }
+    // a wall band, outside the line (x1,y1)-(x2,y2), (nx,ny) pointing out of the shower
     function wall(x1, y1, x2, y2, nx, ny) {
-      line(x1, y1, x2, y2, 'pw', wl);
-      var n = 8, o = wl * 1.6; for (var i = 0; i <= n; i++) { var x = x1 + (x2 - x1) * i / n, y = y1 + (y2 - y1) * i / n; line(x + nx * wl / 2, y + ny * wl / 2, x + nx * o + (x2 - x1) / n * 0.5, y + ny * o + (y2 - y1) / n * 0.5, 'ph', S * 0.004); }
+      var a = [x1, y1], b = [x2, y2], c = [x2 + nx * wb, y2 + ny * wb], d = [x1 + nx * wb, y1 + ny * wb];
+      grow(c[0], c[1]); grow(d[0], d[1]);
+      out.push('<path d="M' + [a, b, c, d].map(function (p) { return r(p[0]) + ' ' + r(p[1]); }).join(' L') + 'Z" class="pwb"/>');
+      var len = Math.hypot(x2 - x1, y2 - y1), n = Math.max(3, Math.round(len / (wb * 0.9)));
+      for (var i = 0; i < n; i++) { var f = (i + 0.5) / n, x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f; line(x - (y2 - y1) / len * 0 + (x2 - x1) / len * wb * -0.35, y + (y2 - y1) / len * wb * -0.35, x + nx * wb + (x2 - x1) / len * wb * 0.35, y + ny * wb + (y2 - y1) / len * wb * 0.35, 'ph', S * 0.003); }
+      line(x1, y1, x2, y2, 'pw', S * 0.006);
     }
-    // a side: start = the outside viewer's left end, end = his right end, (nx, ny) points out of the shower
-    var SD = { b: [0, D, W, D, 0, 1, bw], l: [0, 0, 0, D, -1, 0, lw], r: [W, D, W, 0, 1, 0, rw] };
-    wall(0, 0, W, 0, 0, -1);
-    SIDES.forEach(function (x) {
-      var k = x[0], g = SD[k], t = s[k + 't'], x1 = g[0], y1 = g[1], x2 = g[2], y2 = g[3], nx = g[4], ny = g[5], len = Math.hypot(x2 - x1, y2 - y1);
-      if (t === 'קיר') wall(x1, y1, x2, y2, nx, ny);
-      else if (t === 'זכוכית') {
-        var parts = partsOf(s, k); if (!parts.length) parts = [{ t: 'S' }];
-        var real = g[6] || len, lens = partLens(parts, real), at = 0;
-        parts.forEach(function (p, j) {
-          var f0 = at / real, f1 = Math.min(1, (at + lens[j]) / real); at += lens[j];
-          var ax = x1 + (x2 - x1) * f0, ay = y1 + (y2 - y1) * f0, bx = x1 + (x2 - x1) * f1, by = y1 + (y2 - y1) * f1;
-          if (p.t === 'S' || !PART[p.t]) { line(ax, ay, bx, by, 'pg', gl); return; }
-          var sl = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / sl, uy = (by - ay) / sl;
-          if (p.t === 'L') {
-            // a sliding door: its glass runs outside the opening and past it; the arrow shows which way it opens
-            var o1 = gl * 2.4, sx = p.hr ? -1 : 1, ov = sl * 0.15;
-            line(ax, ay, bx, by, 'pg', gl * 0.35, S * 0.012 + ',' + S * 0.012);
-            line(ax + nx * o1 - ux * ov * (sx < 0 ? 0 : 1), ay + ny * o1 - uy * ov * (sx < 0 ? 0 : 1), bx + nx * o1 + ux * ov * (sx < 0 ? 1 : 0), by + ny * o1 + uy * ov * (sx < 0 ? 1 : 0), 'pd', gl);
-            var d = p.hr ? 1 : -1, mx = (ax + bx) / 2 + nx * o1 * 2.6, my = (ay + by) / 2 + ny * o1 * 2.6, al = sl * 0.22, tx = mx + ux * al * d, ty = my + uy * al * d, hs = S * 0.025;
-            line(mx - ux * al * d, my - uy * al * d, tx, ty, 'pd', S * 0.006);
-            grow(tx, ty); out.push('<path d="M' + tx + ' ' + ty + ' L' + (tx - ux * hs * d + nx * hs * 0.6) + ' ' + (ty - uy * hs * d + ny * hs * 0.6) + ' L' + (tx - ux * hs * d - nx * hs * 0.6) + ' ' + (ty - uy * hs * d - ny * hs * 0.6) + 'Z" class="pd"/>');
-            return;
-          }
-          if (p.t === 'H') {
-            // a harmonica: leaves folding outwards in a zigzag; the dot is where it folds to
-            var n = 4, amp = Math.min(sl * 0.14, S * 0.08), pts = [];
-            for (var q = 0; q <= n; q++) { var f = q / n, a2 = q % 2 ? amp : 0; pts.push((ax + (bx - ax) * f + nx * a2) + ',' + (ay + (by - ay) * f + ny * a2)); grow(ax + (bx - ax) * f + nx * amp, ay + (by - ay) * f + ny * amp); }
-            line(ax, ay, bx, by, 'pg', gl * 0.35, S * 0.012 + ',' + S * 0.012);
-            out.push('<polyline points="' + pts.join(' ') + '" class="pz" stroke-width="' + gl * 0.7 + '"/>');
-            out.push('<circle cx="' + (p.hr ? bx : ax) + '" cy="' + (p.hr ? by : ay) + '" r="' + gl * 1.1 + '" class="pd"/>');
-            return;
-          }
-          // a door: hinge at the left end when the handle is on the right; drawn open outwards, with its swing
-          var hx = p.hr ? ax : bx, hy = p.hr ? ay : by, ex = p.hr ? bx : ax, ey = p.hr ? by : ay, r = Math.hypot(ex - hx, ey - hy), ox = hx + nx * r, oy = hy + ny * r;
-          line(ax, ay, bx, by, 'pg', gl * 0.35, S * 0.012 + ',' + S * 0.012);
-          line(hx, hy, ox, oy, 'pd', gl);
-          grow(ox, oy); out.push('<path d="M' + ex + ' ' + ey + ' A' + r + ' ' + r + ' 0 0 ' + ((ex - hx) * ny - (ey - hy) * nx > 0 ? 1 : 0) + ' ' + ox + ' ' + oy + '" class="pa" stroke-width="' + S * 0.005 + '" stroke-dasharray="' + S * 0.015 + ',' + S * 0.01 + '"/>');
-          out.push('<circle cx="' + hx + '" cy="' + hy + '" r="' + gl * 0.9 + '" class="pd"/>');
-        });
-      } else line(x1, y1, x2, y2, 'po', S * 0.004, S * 0.02 + ',' + S * 0.02);
-      var lbl = x[1] + (g[6] ? ' ' + g[6] : ''), m = fs * 1.6 + (t === 'קיר' ? wl * 1.6 : 0);
-      if (k === 'b') text(W / 2, Math.max(D + m + fs * 0.4, box[3] + fs * 1.6), lbl);
-      else { var lx = k === 'l' ? Math.min(-m, box[0] - fs * 0.8) : Math.max(W + m, box[2] + fs * 0.8), ly = D / 2; out.push('<text x="' + lx + '" y="' + ly + '" font-size="' + fs + '" text-anchor="middle" transform="rotate(' + (k === 'l' ? -90 : 90) + ' ' + lx + ' ' + ly + ')">' + esc(lbl) + '</text>'); grow(lx - fs, ly - fs * 3); grow(lx + fs, ly + fs * 3); }
+    // the sides: start = the outside viewer's left end, end = his right end, (nx, ny) out of the shower
+    var SD = { l: [0, 0, 0, D, -1, 0], b: [0, D, W, D, 0, 1], r: [W, D, W, 0, 1, 0] };
+    wall(-(sd.l ? 0 : wb), 0, W + (sd.r ? 0 : wb), 0, 0, -1);
+    ['l', 'b', 'r'].forEach(function (k) {
+      var g = SD[k], x1 = g[0], y1 = g[1], x2 = g[2], y2 = g[3], nx = g[4], ny = g[5], len = k === 'b' ? W : D;
+      if (!sd[k]) { wall(x1, y1, x2, y2, nx, ny); return; }
+      var mine = ps.filter(function (p) { return p.side === k; }), at = 0, tot = mine.reduce(function (a, p) { return a + (p.w || 0); }, 0) || len;
+      var ux = (x2 - x1) / len, uy = (y2 - y1) / len, o = gl * 0.5;
+      mine.forEach(function (p, j) {
+        var f0 = at / tot, f1 = Math.min(1, (at + (p.w || len / mine.length)) / tot); at += p.w || len / mine.length;
+        var ax = x1 + (x2 - x1) * f0 + nx * o, ay = y1 + (y2 - y1) * f0 + ny * o, bx = x1 + (x2 - x1) * f1 + nx * o, by = y1 + (y2 - y1) * f1 + ny * o, sl = Math.hypot(bx - ax, by - ay) || 1;
+        var gap = Math.min(sl * 0.04, S * 0.01), gx = ux * gap, gy = uy * gap;
+        var lx = (ax + bx) / 2 + nx * (gl + fs * 0.9), ly = (ay + by) / 2 + ny * (gl + fs * 0.9) + (k === 'b' ? fs * 0.35 : fs * 0.35);
+        if (p.t === 'S') { line(ax + gx, ay + gy, bx - gx, by - gy, 'pg', gl); text(k === 'b' ? (ax + bx) / 2 : lx, k === 'b' ? ly : (ay + by) / 2 + fs * 0.35, p.letter, 'plet'); return; }
+        if (p.t === 'L') {
+          var oo = gl * 1.6, ov = sl * 0.18, sgn = p.hr ? 1 : -1;
+          line(ax + gx, ay + gy, bx - gx, by - gy, 'pg', gl * 0.3, S * 0.012 + ',' + S * 0.012);
+          var sx1 = ax + nx * oo - (sgn < 0 ? ux * ov : 0), sy1 = ay + ny * oo - (sgn < 0 ? uy * ov : 0), sx2 = bx + nx * oo + (sgn > 0 ? ux * ov : 0), sy2 = by + ny * oo + (sgn > 0 ? uy * ov : 0);
+          line(sx1, sy1, sx2, sy2, 'pd', gl);
+          var mx = (ax + bx) / 2 + nx * oo * 2.8, my = (ay + by) / 2 + ny * oo * 2.8, al = sl * 0.22, tx = mx + ux * al * sgn, ty = my + uy * al * sgn, hs = S * 0.025;
+          line(mx - ux * al * sgn, my - uy * al * sgn, tx, ty, 'pd', S * 0.006);
+          out.push('<path d="M' + r(tx) + ' ' + r(ty) + ' L' + r(tx - ux * hs * sgn + nx * hs * 0.6) + ' ' + r(ty - uy * hs * sgn + ny * hs * 0.6) + ' L' + r(tx - ux * hs * sgn - nx * hs * 0.6) + ' ' + r(ty - uy * hs * sgn - ny * hs * 0.6) + 'Z" class="pd"/>');
+          text(k === 'b' ? (ax + bx) / 2 : lx + nx * oo * 2, k === 'b' ? ly + oo * 3 : (ay + by) / 2 + fs * 0.35, p.letter, 'plet');
+          return;
+        }
+        // a hinged door: the hinge at the left end when the handle is on the right; drawn open outwards, with its swing
+        var hx = p.hr ? ax + gx : bx - gx, hy = p.hr ? ay + gy : by - gy, ex = p.hr ? bx - gx : ax + gx, ey = p.hr ? by - gy : ay + gy, rr = Math.hypot(ex - hx, ey - hy);
+        var open = p.hm ? 0.5 : 1, ox = hx + (nx * rr) * open + (ex - hx) * (1 - open), oy = hy + (ny * rr) * open + (ey - hy) * (1 - open);
+        line(ax + gx, ay + gy, bx - gx, by - gy, 'pg', gl * 0.3, S * 0.012 + ',' + S * 0.012);
+        if (p.hm) { // a harmonica leaf: half open, as a zigzag with its pair
+          var mx2 = (hx + ex) / 2 + nx * rr * 0.35, my2 = (hy + ey) / 2 + ny * rr * 0.35;
+          out.push('<polyline points="' + r(hx) + ',' + r(hy) + ' ' + r(mx2) + ',' + r(my2) + ' ' + r(ex) + ',' + r(ey) + '" class="pz" stroke-width="' + r(gl) + '"/>'); grow(mx2, my2);
+          text(k === 'b' ? (hx + ex) / 2 : mx2 + nx * fs, k === 'b' ? my2 + fs * 1.2 : (hy + ey) / 2 + fs * 0.35, p.letter, 'plet');
+          return;
+        }
+        line(hx, hy, ox, oy, 'pd', gl);
+        out.push('<path d="M' + r(ex) + ' ' + r(ey) + ' A' + r(rr) + ' ' + r(rr) + ' 0 0 ' + ((ex - hx) * ny - (ey - hy) * nx > 0 ? 1 : 0) + ' ' + r(ox) + ' ' + r(oy) + '" class="pa" stroke-width="' + r(S * 0.004) + '" stroke-dasharray="' + r(S * 0.014) + ',' + r(S * 0.01) + '"/>');
+        out.push('<circle cx="' + r(hx) + '" cy="' + r(hy) + '" r="' + r(gl * 0.8) + '" class="pd"/>');
+        text((hx + ox) / 2 + nx * fs * 0.8 - ny * 0 + (k === 'b' ? (p.hr ? -fs * 0.7 : fs * 0.7) : 0), (hy + oy) / 2 + (k === 'b' ? 0 : (p.hr === (k === 'l') ? fs * 1.2 : -fs * 0.6)), p.letter, 'plet');
+      });
     });
-    text(W / 2, -wl * 1.6 - fs * 0.5, 'קיר אחורי' + (s.h ? ' · גובה ' + s.h : ''), 'sm');
-    var hx = nums(s.hx)[0], hy = nums(s.hy)[0];
-    if (hx != null || hy != null) {
-      var cx = hx != null ? hx : W / 2, cy = hy != null ? hy : fs * 2;
-      if (hx != null) { line(0, cy, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01); text(cx / 2, cy - fs * 0.4, String(hx), 'sm red'); }
-      if (hy != null) { line(cx, 0, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01); out.push('<text x="' + (cx + fs * 0.4) + '" y="' + (cy / 2 + fs * 0.3) + '" font-size="' + fs * 0.8 + '" class="red">' + esc(String(hy)) + '</text>'); }
-      out.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + S * 0.022 + '" class="pr"/>');
+    // sizes: the front width under the front, the depth by a side, the height and thickness on top
+    text(W / 2, box[3] + fs * 1.2, 'רוחב ' + (nums(s.bw)[0] || '?'), '');
+    var dl = sd.l ? W + wb + fs * 1.1 : -wb - fs * 1.1;
+    text(sd.l ? box[2] + fs * 0.9 : box[0] - fs * 0.9, D / 2, 'עומק ' + (nums(s.d)[0] || '?'), '', fs, sd.l ? 90 : -90); void dl;
+    text(W / 2, -wb - fs * 0.5, 'קיר אחורי' + (s.h ? ' · גובה ' + s.h : ''), 'sm', fs * 0.8);
+    // the red dot
+    var dt = dotOf(s);
+    if (dt.x || dt.y) {
+      var cx = dt.dir === 'L' ? W - dt.x : dt.x, cy = dt.y, wx = dt.dir === 'L' ? W : 0;
+      line(wx, cy, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
+      line(cx, 0, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
+      text((wx + cx) / 2, cy - fs * 0.45, 'X ' + dt.x, 'red', fs * 0.75);
+      grow(cx + (dt.dir === 'L' ? fs * 3 : -fs * 3), cy / 2);
+      out.push('<text x="' + r(cx + (dt.dir === 'L' ? fs * 0.3 : -fs * 0.3)) + '" y="' + r(cy / 2) + '" font-size="' + r(fs * 0.75) + '" text-anchor="' + (dt.dir === 'L' ? 'start' : 'end') + '" class="red">Y ' + dt.y + '</text>');
+      out.push('<circle cx="' + r(cx) + '" cy="' + r(cy) + '" r="' + r(S * 0.02) + '" class="pr"/>');
     }
-    var pad = fs * 0.6, vb = [box[0] - pad, box[1] - pad, box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2].map(function (n) { return Math.round(n * 10) / 10; });
+    var pad = fs * 0.5, vb = [box[0] - pad, box[1] - pad, box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2].map(r);
     return '<svg class="shplan" xmlns="http://www.w3.org/2000/svg" viewBox="' + vb.join(' ') + '" role="img" aria-label="מבט על של המקלחון">' + out.join('') + '</svg>';
   }
-  var PLAN_LEGEND = '<div class="shlegend"><span class="lw">קיר</span><span class="lg">זכוכית קבועה</span><span class="ld">דלת: ציר (נפתחת החוצה) / הזזה (החץ: לאן נפתחת) / הרמוניקה (הנקודה: לאן נאספת)</span><span class="lr">ראש גשם / סוללה</span></div>';
+  var PLAN_LEGEND = '<div class="shlegend"><span class="lw">קיר</span><span class="lg">זכוכית קבועה</span><span class="ld">דלת (נפתחת החוצה) / דלת נגררת (החץ) / הרמוניקה</span><span class="lr">הנקודה האדומה: הנקודה הפנימית שממנה מתוכננת הזכוכית</span></div>';
   // structures as the office writes them in the measuring calendar; free text is allowed too
   var STRUCT = ['חזית קבוע ודלת', 'חזית 2 קבועים ודלת', 'חזית קבוע ו-2 דלתות', 'חזית הזזה', 'חזית הזזה מסילה מוסתרת', 'פינתי קבוע ודלת', 'פינתי 2 קבועים 2 דלתות',
     'פינתי 2 דלתות הרמוניקה', 'פינתי קבוע ודלת מתקפלת', 'אמבטיון קבוע ודלת', 'אמבטיון 2 קבועים 2 דלתות', 'דופן קבועה', 'דלת הרמוניקה'];
@@ -147,8 +243,8 @@
   var STAGES = [
     { k: 'wSched',     n: 'תיאום מדידה',      loc: 'm', who: 'משרד',          roles: ['office'],                t: 3, done: 'המדידה נקבעה' },
     // only Eli closes this stage, from the measuring form on the tablet (Meir, 10/12/2026): the office has no button here
-    { k: 'wMeasure',   n: 'ממתין למדידה',     loc: 'm', who: 'אלי (מודד)',     roles: [],                        t: 2, done: 'המדידה בוצעה',
-      hint: 'ממתין לאלי. ההזמנה חוזרת למשרד רק כשאלי ממלא את טופס המדידה בטאבלט ושומר.' },
+    { k: 'wMeasure',   n: 'ממתין למדידה',     loc: 'm', who: 'המודד',           roles: [],                        t: 2, done: 'המדידה בוצעה',
+      hint: 'ממתין למודד. ההזמנה חוזרת למשרד רק כשהמודד ממלא את טופס המדידה בטאבלט ושומר.' },
     // measured, but the customer did not close the deal: the office follows up. Skipped unless the measurer said so.
     { k: 'wNotClosed', n: 'נמדד ולא נסגר',    loc: 'm', who: 'משרד',          roles: ['office'],                t: 0, wait: true, done: 'הלקוח סגר, ממשיכים' },
     // measured, sent to the customer to sign by link (signed on the tablet goes straight on to the glass order)
@@ -175,7 +271,6 @@
     s = s || {};
     return '<div class="shrow">' +
       '<label>חדר<input data-f="room" autocomplete="off" placeholder="למשל: הורים" value="' + esc(s.room) + '"></label>' +
-      '<label class="sh-struct">מבנה<input data-f="struct" list="shStructs" autocomplete="off" placeholder="למשל: פינתי 2 קבועים 2 דלתות" value="' + esc(s.struct) + '"></label>' +
       '<label>צבע פרזול<select data-f="finish">' + keepOpts(FINISH, s.finish, 'בחירה') + '</select></label>' +
       '<label>סוג זכוכית<select data-f="glass">' + keepOpts(GLASS, s.glass, 'בחירה') + '</select></label>' +
       '<label>ציפוי ננו<select data-f="nano">' + pairOpts(NANO, nanoOf(s)) + '</select></label>' +
@@ -185,13 +280,14 @@
   function rowsHtml(list) {
     list = list && list.length ? list : [{}];
     return '<div class="shbox"><h3>המקלחונים בהזמנה</h3><div id="shRows">' + list.map(rowHtml).join('') + '</div>' +
-      '<div class="row"><button class="btn small" type="button" data-shadd="1">+ עוד מקלחון</button><span class="who">מה שידוע עכשיו, במ"מ ולפי צדדים כמו ב-Designer. את המידות המדויקות אלי מוסיף במדידה.</span></div>' +
-      '<datalist id="shStructs">' + STRUCT.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist></div>';
+      '<div class="row"><button class="btn small" type="button" data-shadd="1">+ עוד מקלחון</button><span class="who">מה שידוע עכשיו: מבנה ומידות במ"מ, כמו ב-Designer. את המידות המדויקות המודד מוסיף במדידה.</span></div>' +
+      '</div>';
   }
   function readRows(box) {
     var out = [];
     (box ? box.querySelectorAll('.shrow') : []).forEach(function (r) {
       var s = {}; r.querySelectorAll('[data-f]').forEach(function (el) { var v = el.value.trim().slice(0, 80); if (v) s[el.dataset.f] = v; });
+      if (s.mir) s.mir = true; if (s.tpl) syncSides(s);
       if (Object.keys(s).length) out.push(s);
     });
     return out.slice(0, 30);
@@ -207,7 +303,7 @@
 
   // ---------- the order form (new and edit) ----------
   // h: the form helpers of app.js (fInp, fSel); v(k): the order's current value; agentSel: the agent field, ready made
-  var COLLECT = [['eli', 'אלי גובה מהלקוח'], ['none', 'בלי תשלום']];
+  var COLLECT = [['eli', 'המודד גובה מהלקוח'], ['none', 'בלי תשלום']];
   var PAYWAY = ['מזומן', 'אשראי', 'העברה / ביט', 'לא שילם'];
   function formHtml(o, v, h, agentSel) {
     var m = v('measure') || {}, g = v('glass') || {}, ins = v('inst') || {};
@@ -218,9 +314,9 @@
       h.fSel('nThick', 'עובי זכוכית', THICK, v('thick') || '8') +
       '<div class="shbox"><h3>המדידה</h3><div class="grid">' +
       h.fInp('nMDate', 'תאריך', m.date, ' type="date"') + h.fInp('nMTime', 'שעה', m.time, ' type="time"') +
-      h.fInp('nMeasurer', 'מודד', v('measurer') || 'אלי') +
+      h.fInp('nMeasurer', 'מודד', v('measurer') || '') +
       h.fInp('nFee', 'דמי מדידה (₪)', m.fee != null && m.fee !== '' ? String(m.fee) : '150', ' inputmode="numeric"') + h.fSel('nCollect', 'גבייה', COLLECT, m.collect || 'eli') +
-      '<label class="wide" for="nMNotes">הערות לאלי (חניה, כניסה, מה לבדוק)<textarea id="nMNotes" rows="2">' + esc(m.notes || '') + '</textarea></label></div></div>' +
+      '<label class="wide" for="nMNotes">הערות למודד (חניה, כניסה, מה לבדוק)<textarea id="nMNotes" rows="2">' + esc(m.notes || '') + '</textarea></label></div></div>' +
       rowsHtml(v('showers'));
     // details that are filled in along the way; in a new order they come later, from the stage buttons
     if (o) x += '<div class="shbox"><h3>בהמשך הדרך</h3><div class="grid">' +
@@ -318,20 +414,20 @@
   function feeTxt(m) {
     if (!m) return '';
     if (m.collect === 'none') return 'בלי תשלום';
-    var base = m.fee !== '' && m.fee != null ? m.fee + ' ₪, אלי גובה' : '';
+    var base = m.fee !== '' && m.fee != null ? m.fee + ' ₪, המודד גובה' : '';
     var p = m.paid; if (!p) return base;
     return base + ' · ' + (p.way === 'לא שילם' ? 'לא שולם' : 'נגבה ' + (p.amount != null && p.amount !== '' ? p.amount + ' ₪ ' : '') + p.way);
   }
   function specHtml(o) {
     var g = o.glass || {}, ins = o.inst || {}, m = o.measure || {}, r = o.result || {};
     var rows = [['לקוח', o.customer], ['חנות', o.store], ['טלפון', o.phone], ['כתובת', [o.address, o.city].filter(Boolean).join(', ')],
-      ['מדידה', [when(m), o.measurer].filter(Boolean).join(' · ')], ['דמי מדידה', feeTxt(m)], ['הערות לאלי', m.notes],
+      ['מדידה', [when(m), o.measurer].filter(Boolean).join(' · ')], ['דמי מדידה', feeTxt(m)], ['הערות למודד', m.notes],
       ['עובי זכוכית', o.thick ? o.thick + ' מ"מ' : ''],
       ['זכוכית', [g.supplier, g.ref ? 'הזמנה ' + g.ref : '', g.eta ? 'צפויה ' + dmy(g.eta) : '', g.inAt ? 'התקבלה ' + dmy(g.inAt) : ''].filter(Boolean).join(' · ')],
       ['הרכבה', [ins.date ? dmy(ins.date) : '', ins.who].filter(Boolean).join(' · ')]];
     var h = '<dl class="spec">' + rows.filter(function (x) { return x[1]; }).map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>';
     if (r.notClosed) h += '<div class="alert"><strong>נמדד ולא נסגר</strong>' + (r.notClosedNote ? '<div>' + esc(r.notClosedNote) + '</div>' : '') + '</div>';
-    if (r.changes) h += '<div class="alert' + (r.changesAck ? ' ap-ok' : '') + '"><strong>שינוי מההזמנה (לפי אלי)</strong><div>' + esc(r.changesNote || '') + '</div>' +
+    if (r.changes) h += '<div class="alert' + (r.changesAck ? ' ap-ok' : '') + '"><strong>שינוי מההזמנה (לפי המודד)</strong><div>' + esc(r.changesNote || '') + '</div>' +
       (r.changesAck ? '<div class="who">המשרד עדכן את החנות · ' + esc(r.changesAck.byName || '') + '</div>'
         : (ctx && ctx.isOffice() ? '<div class="row"><button class="btn small primary" type="button" data-wack="' + esc(o.id) + '">עדכנתי את החנות</button></div>' : '')) + '</div>';
     if (http(o.measurePdf)) h += '<a class="btn small" target="_blank" rel="noopener" href="' + esc(http(o.measurePdf)) + '">טופס המדידה הישן (PDF)</a>';
@@ -371,7 +467,7 @@
       lbl('שעה', '<input type="time" id="xMTime" value="' + esc(m.time || '') + '">') +
       lbl('דמי מדידה (₪)', '<input inputmode="numeric" id="xFee" value="' + esc(m.fee != null && m.fee !== '' ? m.fee : 150) + '">') +
       lbl('גבייה', sel('xCollect', COLLECT, m.collect || 'eli')) +
-      lbl('הערות לאלי (חניה, כניסה, מה לבדוק)', '<textarea id="xMNotes" rows="2">' + esc(m.notes || '') + '</textarea>');
+      lbl('הערות למודד (חניה, כניסה, מה לבדוק)', '<textarea id="xMNotes" rows="2">' + esc(m.notes || '') + '</textarea>');
     if (k === 'wMeasure') return (m.collect !== 'none' ? lbl('דמי מדידה' + (m.fee ? ' (' + esc(m.fee) + ' ₪)' : '') + ': איך שולם?', sel('xPayWay', PAYWAY, 'מזומן')) +
         lbl('סכום שנגבה (₪)', '<input inputmode="numeric" id="xPaid" value="' + esc(m.fee || '') + '">') : '') +
       lbl('יש שינוי לעומת ההזמנה?', sel('xChg', [['no', 'לא, הכול כמו בהזמנה'], ['yes', 'כן, יש שינוי']], 'no')) +
@@ -411,6 +507,12 @@
   function attach(c) {
     ctx = c;
     document.addEventListener('click', onClick);
+    // the order form: choosing a structure redraws its row (a sliding structure asks for its system)
+    document.addEventListener('change', function (ev) {
+      var el = ev.target.closest('.shrow [data-f="tpl"]'); if (!el) return;
+      var row = el.closest('.shrow'), x = {}; row.querySelectorAll('[data-f]').forEach(function (f) { if (f.value) x[f.dataset.f] = f.value; });
+      if (x.mir) x.mir = true; delete x.struct; row.outerHTML = rowHtml(x);
+    });
   }
   var tasksCol = function () { return ctx.db.collection('wtasks'); };
   function role() { var m = ctx && ctx.me(); return m ? m.role : ''; }
@@ -468,7 +570,7 @@
   function mineHtml() {
     var list = jobs(), groups = [], cur = null;
     list.forEach(function (j) { var k = j.date || ''; if (!cur || cur.k !== k) { cur = { k: k, items: [] }; groups.push(cur); } cur.items.push(j); });
-    var head = view.mine && role() !== 'measurer' ? '<div class="banner">כך אלי רואה את המסך שלו. <button class="btn small" type="button" data-wview="board">חזרה ללוח</button></div>' : '';
+    var head = view.mine && role() !== 'measurer' ? '<div class="banner">כך המודד רואה את המסך שלו. <button class="btn small" type="button" data-wview="board">חזרה ללוח</button></div>' : '';
     if (!groups.length) return head + '<div class="state">אין כרגע מדידות, שירות או איסופים שמחכים לך.</div>';
     return head + groups.map(function (g) { return '<h2 class="wday' + (g.k && g.k < today() ? ' late' : g.k === today() ? ' today' : '') + '">' + esc(dayName(g.k)) + ' (' + g.items.length + ')</h2>' + g.items.map(jobHtml).join(''); }).join('');
   }
@@ -480,6 +582,8 @@
     extras(on);
     if (!on) { ['tiles', 'tabs', 'foot'].forEach(function (i) { if ($(i)) $(i).hidden = false; }); return false; }
     BOARD.forEach(function (i) { if ($(i)) $(i).hidden = true; });
+    // the measurer's screen shows the role, not a name: whoever measures uses it (Meir, 10/12/2026)
+    if (role() === 'measurer' && $('whoami')) $('whoami').textContent = 'מודד מקלחונים';
     document.body.classList.add('wmine');
     $('list').innerHTML = mineHtml();
     return true;
@@ -493,7 +597,7 @@
     var show = !mineOn && ctx.st.kind === 'shower' && ctx.isOffice();
     box.hidden = !show;
     if (show && !box.innerHTML) box.innerHTML = '<button class="btn small" type="button" data-wnewsvc="1">+ שירות למקלחון ישן</button><button class="btn small" type="button" data-wnewtask="1">+ איסוף</button>' +
-      '<button class="btn small" type="button" data-wview="mine" data-adminonly="1">המסך של אלי</button>';
+      '<button class="btn small" type="button" data-wview="mine" data-adminonly="1">המסך של המודד</button>';
     var a = box.querySelector('[data-adminonly]'); if (a) a.hidden = !ctx.isAdmin();
   }
   // open pickups, and measurements with a change the store has not heard about yet, on top of the office's shower board
@@ -509,7 +613,7 @@
     return h;
   }
   function serviceFields(sv) { sv = sv || {}; return lbl('מה צריך לתקן?', '<textarea id="svcNote" rows="3">' + esc(sv.note || '') + '</textarea>') +
-    lbl('תאריך לאלי (לא חובה)', '<input type="date" id="svcDate" value="' + esc(sv.date || '') + '">') + lbl('שעה', '<input type="time" id="svcTime" value="' + esc(sv.time || '') + '">'); }
+    lbl('תאריך למודד (לא חובה)', '<input type="date" id="svcDate" value="' + esc(sv.date || '') + '">') + lbl('שעה', '<input type="time" id="svcTime" value="' + esc(sv.time || '') + '">'); }
 
   function onClick(ev) {
     var b = ev.target.closest('[data-wview],[data-wnewsvc],[data-wnewtask],[data-wtaskdone],[data-wtaskdel],[data-wproblem],[data-wack],[data-wcancel]');
@@ -529,7 +633,7 @@
       return;
     }
     if (d.wnewtask) {
-      ctx.ask('איסוף לאלי', lbl('מאיפה', '<input id="ntFrom" value="גל מערכות">') + lbl('תאריך', '<input type="date" id="ntDate" value="' + today() + '">') + lbl('שעה (לא חובה)', '<input type="time" id="ntTime">') +
+      ctx.ask('איסוף למודד', lbl('מאיפה', '<input id="ntFrom" value="גל מערכות">') + lbl('תאריך', '<input type="date" id="ntDate" value="' + today() + '">') + lbl('שעה (לא חובה)', '<input type="time" id="ntTime">') +
         lbl('מה לאסוף', '<textarea id="ntItems" rows="4" placeholder="מגנט פינתי קפה&#10;2 בלון קפה"></textarea>'), 'שמירה').then(function (ok) {
         var v = ctx.askVals(); if (!ok) return;
         tasksCol().add({ type: 'pickup', from: (v.ntFrom || '').trim().slice(0, 80), date: v.ntDate || '', time: v.ntTime || '', items: (v.ntItems || '').trim().slice(0, 1000), done: false, at: now, by: me.email, byName: by }).catch(function () { alertMsg('האיסוף לא נשמר. נסו שוב.'); });
@@ -554,7 +658,8 @@
   function alertMsg(s) { var b = document.getElementById('banner'); if (b) { b.hidden = false; b.textContent = s; } }
 
   var SHX = window.MTI_SHOWER = { stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
-    sizeFields: sizeFields, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, partsOf: partsOf, partsText: partsText, PART: PART, HAND: HAND, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND, waitWord: 'נמדדו ולא נסגרו',
+    sizeFields: sizeFields, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
+    TPL: TPL, tplOf: tplOf, tplName: tplName, sideName: sideName, handleText: handleText, panels: panels, panelText: panelText, dotOf: dotOf, dotText: dotText, syncSides: syncSides, DIRS: DIRS, SLIDE: SLIDE, waitWord: 'נמדדו ולא נסגרו',
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,
     attach: attach, onStart: onStart, renderMine: renderMine, alertsHtml: alertsHtml,

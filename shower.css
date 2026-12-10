@@ -113,3 +113,18 @@ body.wmine .board2 { display: block; }
 .p-plan { max-width: 520px; margin: 6px 0; }
 .p-plan .shplan { max-height: 300px; }
 @media print { .shplan { max-height: 300px; } }
+
+/* the structure from the closed list: panels by letter (as in the Designer), the red dot */
+.shplan .pwb { fill: #eef0f2; stroke: none; }
+.shplan text.plet { font-weight: 700; fill: #0b5f8f; }
+.wf-panel { border: 1.5px solid #2f8fd0; border-radius: 10px; padding: 8px 10px; background: #f2f8fd; margin-top: 8px; }
+.wf-panel.door { border-color: #0b5f8f; background: #e7f0f7; }
+.wf-prow { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.wf-prow > span { flex: 1 1 200px; font-size: 15px; align-self: center; }
+.wf-prow label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+.wf-prow input { width: 9em; }
+.wf-let { font-family: var(--display); font-size: 24px; min-width: 1.4em; text-align: center; color: #0b5f8f; align-self: center; }
+.wf-adv { margin-top: 8px; }
+.wf-dot { border: 1.5px solid #e3a6a6; background: #fdf3f3; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.dotmark { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #c62828; vertical-align: middle; }
+#printArea .p-parts td, #printArea .p-parts th { font-size: 10pt; padding: 2pt 4pt; }
