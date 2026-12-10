@@ -85,10 +85,11 @@
     return SH.SIDES.filter(function (x) { return s[x[0] + 't'] === 'זכוכית'; }).map(function (x) {
       var k = x[0], ps = SH.partsOf(s, k);
       return '<div class="wf-parts"><div class="wf-lbl">' + x[1] + ': חלוקת הזכוכית, משמאל לימין במבט מבחוץ</div><div class="wf-plist">' + ps.map(function (p, j) {
-        return '<div class="wf-part' + (p.t === 'D' ? ' door' : '') + '"><b>' + SH.PART[p.t] + '</b><input data-part="' + k + ':' + j + ':w" dir="ltr" inputmode="numeric" placeholder="מ&quot;מ" aria-label="רוחב במ&quot;מ" value="' + esc(p.w || '') + '">' +
-          (p.t === 'D' ? '<select data-part="' + k + ':' + j + ':hr" aria-label="צד הידית"><option value="1"' + (p.hr ? ' selected' : '') + '>ידית ימין</option><option value=""' + (p.hr ? '' : ' selected') + '>ידית שמאל</option></select>' : '') +
+        var hand = SH.HAND[p.t];
+        return '<div class="wf-part' + (hand ? ' door' : '') + '"><b>' + SH.PART[p.t] + '</b><input data-part="' + k + ':' + j + ':w" dir="ltr" inputmode="numeric" placeholder="מ&quot;מ" aria-label="רוחב במ&quot;מ" value="' + esc(p.w || '') + '">' +
+          (hand ? '<select data-part="' + k + ':' + j + ':hr" aria-label="כיוון"><option value="1"' + (p.hr ? ' selected' : '') + '>' + hand[0] + '</option><option value=""' + (p.hr ? '' : ' selected') + '>' + hand[1] + '</option></select>' : '') +
           '<button class="btn small danger" type="button" data-pdel="' + k + ':' + j + '" aria-label="הסרה">✕</button></div>';
-      }).join('') + '<button class="btn small" type="button" data-padd="' + k + ':S">+ קבוע</button><button class="btn small" type="button" data-padd="' + k + ':D">+ דלת</button></div>' +
+      }).join('') + ['S', 'D', 'L', 'H'].map(function (t) { return '<button class="btn small" type="button" data-padd="' + k + ':' + t + '">+ ' + SH.PART[t] + '</button>'; }).join('') + '</div>' +
         (ps.length ? '' : '<div class="who">בלי חלוקה: זכוכית קבועה אחת לכל האורך.</div>') + '</div>';
     }).join('');
   }
@@ -168,7 +169,7 @@
     if (d.wfdel) { var i = +d.wfdel; SH.ctx().ask('להסיר את מקלחון ' + (i + 1) + '?', '', 'כן, להסיר', true).then(function (ok) { if (!ok) return; readFields(); F.showers.splice(i, 1); if (!F.showers.length) F.showers.push({ s: {}, sketch: null, photos: [] }); draw(); }); return; }
     if (d.padd || d.pdel) { readFields(); var sec = b.closest('.wf-sh'), x = F.showers[+sec.dataset.i], a = (d.padd || d.pdel).split(':'), k = a[0] + 'p';
       if (!Array.isArray(x.s[k])) x.s[k] = [];
-      if (d.padd && x.s[k].length < 6) x.s[k].push(a[1] === 'D' ? { t: 'D', w: '', hr: true } : { t: 'S', w: '' });
+      if (d.padd && x.s[k].length < 6) x.s[k].push(SH.HAND[a[1]] ? { t: a[1], w: '', hr: true } : { t: 'S', w: '' });
       if (d.pdel) x.s[k].splice(+a[1], 1);
       draw(); return; }
     if (d.wfpadon) { readFields(); F.showers[+d.wfpadon].padOn = true; draw(); return; }

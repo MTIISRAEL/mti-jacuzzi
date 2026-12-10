@@ -11,8 +11,10 @@
   // Shira and Revital plan the glass for production in MTI Glass Designer; the form speaks its language (Meir, 10/12/2026):
   // its lists (its Hebrew names, read 10/12/2026), sizes in mm, per side as in the Designer: left, front, right, and the height.
   // We only read the Designer's lists; nothing here writes to it.
-  var GLASS = ['שקוף', 'אקסטרא קליר', 'אסיד', 'אסיד אקסטרא קליר', 'אנטיסאן שחור', 'פסים בהתזת חול', 'גרניט', 'פפיטה', 'גלינה', 'גלינה אקסטרה קליר', 'גלינה חומה', 'גלינה אפורה'];
-  var FINISH = ['ניקל', 'ניקל מוברש', 'שחור', 'גרפיט', 'זהב מוברש', 'ברונזה אדומה', 'קפה'];
+  var GLASS = ['שקוף', 'אקסטרא קליר', 'אסיד', 'אסיד אקסטרא קליר', 'אנטיסאן שחור', 'פסים בהתזת חול', 'גרניט', 'פפיטה', 'גלינה', 'גלינה אקסטרה קליר', 'גלינה חומה', 'גלינה אפורה',
+    // not in the Designer, kept at Meir's request (10/12/2026)
+    'אנטי סאן אפור', 'אנטי סאן חום'];
+  var FINISH = ['ניקל', 'ניקל מוברש', 'שחור', 'גרפיט', 'זהב מוברש', 'ברונזה אדומה', 'קפה', 'ניקל מט', 'לבן']; // the last two: not in the Designer, kept at Meir's request
   var THICK = [['8', '8 מ"מ'], ['10', '10 מ"מ'], ['6', '6 מ"מ']];
   var NANO = [['', 'ללא ציפוי ננו'], ['1', 'ננו חד צדדי'], ['2', 'ננו דו צדדי']];
   var SIDES = [['l', 'שמאל'], ['b', 'חזית'], ['r', 'ימין']], STYPES = ['קיר', 'זכוכית'];
@@ -53,16 +55,19 @@
   // ---------- the top view (מבט על), drawn from what Eli chose, not drawn by hand (Meir, 10/12/2026) ----------
   // Like the Designer's plan: the back wall at the top, the front at the bottom, left and right as seen standing in front.
   // A glass side is split into panels, listed left to right as seen from outside facing that side:
-  //   s.lp / s.bp / s.rp = [{ t: 'S' fixed | 'D' door, w: mm ('' = shares what is left, as in the Designer), hr: handle on the right }]
+  //   s.lp / s.bp / s.rp = [{ t: 'S' fixed | 'D' hinged door | 'L' sliding door | 'H' folding (harmonica), w: mm ('' = shares what is left,
+  //   as in the Designer), hr: the door's handle on the right / the sliding door opens to the right / the harmonica folds to the right }]
   // The rain head / mixer (the Designer's red dot): s.hx mm from the left wall, s.hy mm from the back wall.
-  var PART = { S: 'קבוע', D: 'דלת' };
+  var PART = { S: 'קבוע', D: 'דלת', L: 'דלת הזזה', H: 'הרמוניקה' };
+  // what the right/left choice means for each kind of door
+  var HAND = { D: ['ידית ימין', 'ידית שמאל'], L: ['נפתחת ימינה', 'נפתחת שמאלה'], H: ['נאספת לימין', 'נאספת לשמאל'] };
   function partsOf(s, k) { return Array.isArray(s && s[k + 'p']) ? s[k + 'p'] : []; }
   function partLens(parts, L) {
     var fixed = 0, auto = 0; parts.forEach(function (p) { var w = nums(p.w)[0]; if (w) fixed += w; else auto++; });
     var each = auto ? Math.max(0, (L - fixed) / auto) : 0;
     return parts.map(function (p) { return nums(p.w)[0] || each; });
   }
-  function partsText(s, k) { return partsOf(s, k).map(function (p) { return PART[p.t] + (nums(p.w)[0] ? ' ' + nums(p.w)[0] : '') + (p.t === 'D' ? ' (ידית ' + (p.hr ? 'ימין' : 'שמאל') + ')' : ''); }).join(' + '); }
+  function partsText(s, k) { return partsOf(s, k).map(function (p) { return PART[p.t] + (nums(p.w)[0] ? ' ' + nums(p.w)[0] : '') + (HAND[p.t] ? ' (' + HAND[p.t][p.hr ? 0 : 1] + ')' : ''); }).join(' + '); }
   function planSvg(s) {
     s = s || {};
     var lw = nums(s.lw)[0], bw = nums(s.bw)[0], rw = nums(s.rw)[0];
@@ -88,7 +93,27 @@
         parts.forEach(function (p, j) {
           var f0 = at / real, f1 = Math.min(1, (at + lens[j]) / real); at += lens[j];
           var ax = x1 + (x2 - x1) * f0, ay = y1 + (y2 - y1) * f0, bx = x1 + (x2 - x1) * f1, by = y1 + (y2 - y1) * f1;
-          if (p.t !== 'D') { line(ax, ay, bx, by, 'pg', gl); return; }
+          if (p.t === 'S' || !PART[p.t]) { line(ax, ay, bx, by, 'pg', gl); return; }
+          var sl = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / sl, uy = (by - ay) / sl;
+          if (p.t === 'L') {
+            // a sliding door: its glass runs outside the opening and past it; the arrow shows which way it opens
+            var o1 = gl * 2.4, sx = p.hr ? -1 : 1, ov = sl * 0.15;
+            line(ax, ay, bx, by, 'pg', gl * 0.35, S * 0.012 + ',' + S * 0.012);
+            line(ax + nx * o1 - ux * ov * (sx < 0 ? 0 : 1), ay + ny * o1 - uy * ov * (sx < 0 ? 0 : 1), bx + nx * o1 + ux * ov * (sx < 0 ? 1 : 0), by + ny * o1 + uy * ov * (sx < 0 ? 1 : 0), 'pd', gl);
+            var d = p.hr ? 1 : -1, mx = (ax + bx) / 2 + nx * o1 * 2.6, my = (ay + by) / 2 + ny * o1 * 2.6, al = sl * 0.22, tx = mx + ux * al * d, ty = my + uy * al * d, hs = S * 0.025;
+            line(mx - ux * al * d, my - uy * al * d, tx, ty, 'pd', S * 0.006);
+            grow(tx, ty); out.push('<path d="M' + tx + ' ' + ty + ' L' + (tx - ux * hs * d + nx * hs * 0.6) + ' ' + (ty - uy * hs * d + ny * hs * 0.6) + ' L' + (tx - ux * hs * d - nx * hs * 0.6) + ' ' + (ty - uy * hs * d - ny * hs * 0.6) + 'Z" class="pd"/>');
+            return;
+          }
+          if (p.t === 'H') {
+            // a harmonica: leaves folding outwards in a zigzag; the dot is where it folds to
+            var n = 4, amp = Math.min(sl * 0.14, S * 0.08), pts = [];
+            for (var q = 0; q <= n; q++) { var f = q / n, a2 = q % 2 ? amp : 0; pts.push((ax + (bx - ax) * f + nx * a2) + ',' + (ay + (by - ay) * f + ny * a2)); grow(ax + (bx - ax) * f + nx * amp, ay + (by - ay) * f + ny * amp); }
+            line(ax, ay, bx, by, 'pg', gl * 0.35, S * 0.012 + ',' + S * 0.012);
+            out.push('<polyline points="' + pts.join(' ') + '" class="pz" stroke-width="' + gl * 0.7 + '"/>');
+            out.push('<circle cx="' + (p.hr ? bx : ax) + '" cy="' + (p.hr ? by : ay) + '" r="' + gl * 1.1 + '" class="pd"/>');
+            return;
+          }
           // a door: hinge at the left end when the handle is on the right; drawn open outwards, with its swing
           var hx = p.hr ? ax : bx, hy = p.hr ? ay : by, ex = p.hr ? bx : ax, ey = p.hr ? by : ay, r = Math.hypot(ex - hx, ey - hy), ox = hx + nx * r, oy = hy + ny * r;
           line(ax, ay, bx, by, 'pg', gl * 0.35, S * 0.012 + ',' + S * 0.012);
@@ -98,7 +123,7 @@
         });
       } else line(x1, y1, x2, y2, 'po', S * 0.004, S * 0.02 + ',' + S * 0.02);
       var lbl = x[1] + (g[6] ? ' ' + g[6] : ''), m = fs * 1.6 + (t === 'קיר' ? wl * 1.6 : 0);
-      if (k === 'b') text(W / 2, Math.max(D + m, box[3] + fs * 0.3) + fs * 0.4, lbl);
+      if (k === 'b') text(W / 2, Math.max(D + m + fs * 0.4, box[3] + fs * 1.6), lbl);
       else { var lx = k === 'l' ? Math.min(-m, box[0] - fs * 0.8) : Math.max(W + m, box[2] + fs * 0.8), ly = D / 2; out.push('<text x="' + lx + '" y="' + ly + '" font-size="' + fs + '" text-anchor="middle" transform="rotate(' + (k === 'l' ? -90 : 90) + ' ' + lx + ' ' + ly + ')">' + esc(lbl) + '</text>'); grow(lx - fs, ly - fs * 3); grow(lx + fs, ly + fs * 3); }
     });
     text(W / 2, -wl * 1.6 - fs * 0.5, 'קיר אחורי' + (s.h ? ' · גובה ' + s.h : ''), 'sm');
@@ -112,7 +137,7 @@
     var pad = fs * 0.6, vb = [box[0] - pad, box[1] - pad, box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2].map(function (n) { return Math.round(n * 10) / 10; });
     return '<svg class="shplan" xmlns="http://www.w3.org/2000/svg" viewBox="' + vb.join(' ') + '" role="img" aria-label="מבט על של המקלחון">' + out.join('') + '</svg>';
   }
-  var PLAN_LEGEND = '<div class="shlegend"><span class="lw">קיר</span><span class="lg">זכוכית קבועה</span><span class="ld">דלת (נפתחת החוצה)</span><span class="lr">ראש גשם / סוללה</span></div>';
+  var PLAN_LEGEND = '<div class="shlegend"><span class="lw">קיר</span><span class="lg">זכוכית קבועה</span><span class="ld">דלת: ציר (נפתחת החוצה) / הזזה (החץ: לאן נפתחת) / הרמוניקה (הנקודה: לאן נאספת)</span><span class="lr">ראש גשם / סוללה</span></div>';
   // structures as the office writes them in the measuring calendar; free text is allowed too
   var STRUCT = ['חזית קבוע ודלת', 'חזית 2 קבועים ודלת', 'חזית קבוע ו-2 דלתות', 'חזית הזזה', 'חזית הזזה מסילה מוסתרת', 'פינתי קבוע ודלת', 'פינתי 2 קבועים 2 דלתות',
     'פינתי 2 דלתות הרמוניקה', 'פינתי קבוע ודלת מתקפלת', 'אמבטיון קבוע ודלת', 'אמבטיון 2 קבועים 2 דלתות', 'דופן קבועה', 'דלת הרמוניקה'];
@@ -529,7 +554,7 @@
   function alertMsg(s) { var b = document.getElementById('banner'); if (b) { b.hidden = false; b.textContent = s; } }
 
   var SHX = window.MTI_SHOWER = { stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
-    sizeFields: sizeFields, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, partsOf: partsOf, partsText: partsText, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND, waitWord: 'נמדדו ולא נסגרו',
+    sizeFields: sizeFields, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, partsOf: partsOf, partsText: partsText, PART: PART, HAND: HAND, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND, waitWord: 'נמדדו ולא נסגרו',
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,
     attach: attach, onStart: onStart, renderMine: renderMine, alertsHtml: alertsHtml,
