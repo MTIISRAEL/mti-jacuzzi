@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261210-112135';
+  var APP_VERSION = '20261210-113554';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -131,6 +131,7 @@
   var counterRef = db.collection('meta').doc('counters'), FIRST_SERIAL = 9694;
   function pad4(n) { n = String(n); while (n.length < 4) n = '0' + n; return n; }
   var TOKEN = new URLSearchParams(location.search).get('a'), CUST_PAGE = /\/s\.html$/.test(location.pathname);
+  var WTOKEN = new URLSearchParams(location.search).get('w'); // a shower customer signing the measuring form (shower-form.js)
   // never hand out a serial that an existing order already carries (covers orders numbered before the counter existed, or by hand)
   function serialFloor() { var m = FIRST_SERIAL; st.all.filter(function (o) { return kindOf(o) === 'jacuzzi'; }).forEach(function (o) { var n = parseInt(o.tubNum, 10); if (n >= m && n < 100000) m = n + 1; }); return m; }
   function showSerial() { var el = $('nTub'); if (el && st.kind === 'jacuzzi' && !el.dataset.manual) el.value = pad4(Math.max(st.nextSerial, serialFloor())); }
@@ -194,7 +195,7 @@
       var bar = $('updateBar'); if (bar) bar.hidden = false;
     }).catch(function () {});
   }
-  if (!TOKEN && !CUST_PAGE) { setTimeout(checkVersion, 4000); setInterval(checkVersion, 180000); document.addEventListener('visibilitychange', function () { if (!document.hidden) checkVersion(); }); }
+  if (!TOKEN && !CUST_PAGE && !WTOKEN) { setTimeout(checkVersion, 4000); setInterval(checkVersion, 180000); document.addEventListener('visibilitychange', function () { if (!document.hidden) checkVersion(); }); }
 
   // ---------- customer link ----------
   // The customer opens index.html?a=<token> without signing in, sees the drawing and approves it or sends a note.
@@ -244,6 +245,7 @@
     $('cOk').addEventListener('click', function () { answer('approved'); });
     $('cChange').addEventListener('click', function () { answer('changes'); });
   }
+  if (WTOKEN && SH && SH.customerPage) { SH.customerPage(WTOKEN, db); return; }
   if (TOKEN || CUST_PAGE) { customerMode(); return; }
 
   // ---------- sign-in ----------
@@ -440,8 +442,8 @@
       if (f.hold) h += '<button class="btn primary big" type="button" data-unhold="' + id + '"' + busy + '>העיכוב הוסר, ממשיכים</button>';
       else {
         // jacuzzi stages that only a sticker scan closes: no button, just say what moves it on
-        var scanHint = kindOf(o) === 'jacuzzi' && SCAN_HINT[f.s.k];
-        if (scanHint && !(f.s.k === 'toBarkan' && o.rcvTub && o.rcvKit)) h += '<div class="scanhint">📷 ' + scanHint + '</div>';
+        var scanHint = (kindOf(o) === 'jacuzzi' && SCAN_HINT[f.s.k]) || f.s.hint; // a shower measurement closes only from Eli's form
+        if (scanHint && !(f.s.k === 'toBarkan' && o.rcvTub && o.rcvKit)) h += '<div class="scanhint">' + (f.s.hint ? '⏳ ' : '📷 ') + scanHint + '</div>';
         else if (canAct(f.s)) {
           var blockTxt = '';
           if (f.s.k === TR.kitStage && !kitNow(o).length) blockTxt = 'הרשימה ריקה. מוסיפים לפחות פריט אחד.';

@@ -1,0 +1,288 @@
+// MTI showers: Eli's measuring form on the tablet, the customer's signing page (link sent by WhatsApp), and the printed / PDF form.
+// Replaces Eli's Apps Script tool. Loaded after shower.js; uses what app.js lent it (MTI_SHOWER.ctx()).
+// Pictures (sketches, photos, signatures) are kept as small JPEGs in orders/{id}/media/{mid}, one document each.
+(function () {
+  var SH = window.MTI_SHOWER; if (!SH) return;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dmy(d) { if (!d) return ''; var p = String(d).slice(0, 10).split('-'); return p.length === 3 ? +p[2] + '/' + +p[1] + '/' + p[0] : d; }
+  function newToken() { var a = new Uint8Array(16); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); }
+
+  // The contract terms the customer signs on. A first draft from the points in Eli's form (sealing, drilling, site readiness,
+  // 21 working days, 250 NIS cancellation): Meir to go over the wording.
+  var TERMS = [
+    'אטימות: מקלחון זכוכית אינו אטום הרמטית. ייתכנו התזות מים מחוץ לתא, ואין אחריות על נזקי מים שנגרמים מכך.',
+    'קידוח: ההתקנה כוללת קידוח בקירות ובריצוף. החברה אינה אחראית לנזק לצנרת, לחשמל או לחיפוי שמיקומם לא נמסר מראש, ולסדקים באריחים בעת קידוח.',
+    'מוכנות השטח: המדידה נעשית בשטח גמור (ריצוף, חיפוי ואינסטלציה). שינוי בשטח אחרי המדידה באחריות הלקוח, ועלול לחייב מדידה חוזרת בתשלום.',
+    'אספקה: עד 21 ימי עסקים ממועד אישור המדידה.',
+    'ביטול: ביטול ההזמנה אחרי אישור המדידה כרוך בדמי ביטול של 250 ₪.'
+  ];
+  var DECLARE = 'אני מאשר/ת שבדקתי את המידות, סוג הזכוכית, גימור הפרזול וכיוון פתיחת הדלתות כפי שמופיעים כאן, וקראתי את התנאים ואני מסכים/ה להם.';
+  var SIGNERS = [['customer', 'הלקוח'], ['contractor', 'קבלן'], ['designer', 'מעצב / אדריכל'], ['other', 'אחר']];
+  var MAX_PHOTOS = 8;
+
+  // ---------- pictures ----------
+  function media(o) { return SH.ctx().col.doc(o.id).collection('media'); }
+  function shrink(file, max, q) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () { var s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', q)); };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('img')); }; img.src = url;
+    });
+  }
+  // a drawing pad: draw with a finger or a pen; undo and clear; the saved picture is a JPEG on white
+  function Pad(canvas, base) {
+    var g = canvas.getContext('2d'), strokes = [], cur = null, bg = null, self = this;
+    this.dirty = false;
+    function paint() {
+      g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
+      if (bg) g.drawImage(bg, 0, 0, canvas.width, canvas.height);
+      g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111'; g.lineWidth = canvas.width / 220;
+      strokes.forEach(function (st) { g.beginPath(); st.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); if (st.length === 1) g.lineTo(st[0][0] + 0.1, st[0][1]); g.stroke(); });
+    }
+    function pt(e) { var r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height]; }
+    canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); canvas.setPointerCapture(e.pointerId); cur = [pt(e)]; strokes.push(cur); self.dirty = true; paint(); });
+    canvas.addEventListener('pointermove', function (e) { if (!cur) return; e.preventDefault(); cur.push(pt(e)); paint(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { canvas.addEventListener(n, function () { cur = null; }); });
+    this.undo = function () { strokes.pop(); self.dirty = true; paint(); };
+    this.clear = function () { strokes = []; bg = null; self.dirty = true; paint(); };
+    this.empty = function () { return !strokes.length && !bg; };
+    this.data = function () { return canvas.toDataURL('image/jpeg', 0.8); };
+    if (base) { var im = new Image(); im.onload = function () { bg = im; paint(); }; im.src = base; }
+    paint();
+  }
+
+  // ---------- the form ----------
+  var F = null; // the open form: { o, showers: [{ s, sketch: {id, data}, pad, photos: [{id, data, isNew}] }], sig: Pad, mediaById }
+  function opts(list, cur, empty) { return (empty ? '<option value="">' + empty + '</option>' : '') + list.map(function (x) { var v = Array.isArray(x) ? x[0] : x, n = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join(''); }
+  function showerBlock(i) {
+    var x = F.showers[i], s = x.s;
+    return '<section class="wf-sh" data-i="' + i + '"><div class="wf-sh-head"><h3>מקלחון ' + (i + 1) + '</h3><button class="btn small danger" type="button" data-wfdel="' + i + '">הסרת המקלחון</button></div>' +
+      '<div class="wf-grid">' +
+      '<label>חדר<input data-k="room" value="' + esc(s.room) + '" placeholder="למשל: הורים"></label>' +
+      '<label class="wf-wide">מבנה<input data-k="struct" list="shStructsF" value="' + esc(s.struct) + '"></label>' +
+      '<label>רוחב (ס"מ)<input data-k="w" dir="ltr" inputmode="decimal" value="' + esc(s.w) + '" placeholder="80/90"></label>' +
+      '<label>גובה (ס"מ)<input data-k="h" dir="ltr" inputmode="numeric" value="' + esc(s.h) + '"></label>' +
+      '<label>זכוכית<select data-k="glass">' + opts(SH.GLASS, s.glass, 'בחירה') + '</select></label>' +
+      '<label>פרזול<select data-k="finish">' + opts(SH.FINISH, s.finish, 'בחירה') + '</select></label>' +
+      '<label>ציפוי ננו<select data-k="nano">' + opts([['', 'לא'], ['1', 'כן']], s.nano ? '1' : '') + '</select></label></div>' +
+      '<div class="wf-lbl">שרטוט המדידה ומבט על</div><div class="wf-pad"><canvas width="1100" height="700" data-pad="' + i + '"></canvas></div>' +
+      '<div class="row"><button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>' +
+      '<div class="wf-lbl">תמונות מהשטח (עד ' + MAX_PHOTOS + ')</div><div class="wf-photos" data-photos="' + i + '">' + photosHtml(i) + '</div>' +
+      '<label class="wf-file btn">📷 צילום / הוספת תמונה<input type="file" accept="image/*" capture="environment" multiple data-wfphoto="' + i + '" hidden></label>' +
+      '<label class="wf-wide">הערות למקלחון<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label></section>';
+  }
+  function photosHtml(i) { return F.showers[i].photos.map(function (p, k) { return '<div class="wf-ph"><img src="' + p.data + '" alt=""><button type="button" class="btn small danger" data-wfphdel="' + i + '" data-k="' + k + '" aria-label="הסרת התמונה">✕</button></div>'; }).join(''); }
+  function formHtml() {
+    var o = F.o, m = o.measure || {}, sg = o.sign || {}, door = o.door || {}, r = o.result || {};
+    var h = '<div class="wrap wf"><div class="wf-top"><h1>טופס מדידה</h1><button class="btn" type="button" data-wfclose="1">סגירה</button></div>' +
+      '<div class="wf-card"><div class="wf-title">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</div><div class="who">' + esc([o.address, o.city].filter(Boolean).join(', ')) + (o.phone ? ' · ' + esc(o.phone) : '') + (o.num ? ' · הזמנה ' + esc(o.num) : '') + '</div>' +
+      '<div class="wf-grid"><label>עובי זכוכית<select id="wfThick">' + opts([['8', '8 מ"מ'], ['10', '10 מ"מ']], o.thick || '8') + '</select></label><label>תאריך המדידה<input type="date" id="wfDate" value="' + esc(m.date || today()) + '"></label></div></div>';
+    h += F.showers.map(function (x, i) { return showerBlock(i); }).join('') + '<div class="row"><button class="btn" type="button" data-wfadd="1">+ עוד מקלחון</button></div>';
+    h += '<section class="wf-card"><h3>בדיקת טווח פתיחת הדלת</h3><div class="wf-grid"><label>תוצאה<select id="wfDoor">' + opts([['ok', 'תקין'], ['limited', 'פתיחה מוגבלת']], door.ok === false ? 'limited' : 'ok') + '</select></label>' +
+      '<label class="wf-wide">אם מוגבלת: מה מגביל?<input id="wfDoorNote" value="' + esc(door.note || '') + '"></label></div></section>';
+    h += '<section class="wf-card"><h3>שינוי לעומת ההזמנה וסגירה</h3><div class="wf-grid">' +
+      '<label>יש שינוי לעומת ההזמנה?<select id="wfChg">' + opts([['no', 'לא, הכול כמו בהזמנה'], ['yes', 'כן, יש שינוי']], r.changes ? 'yes' : 'no') + '</select></label>' +
+      '<label class="wf-wide">מה השתנה?<input id="wfChgNote" value="' + esc(r.changesNote || '') + '"></label>' +
+      '<label>הלקוח סגר את ההזמנה?<select id="wfClosed">' + opts([['yes', 'כן, סגר'], ['no', 'לא נסגר']], r.notClosed ? 'no' : 'yes') + '</select></label>' +
+      '<label class="wf-wide">אם לא נסגר: למה?<input id="wfNcNote" value="' + esc(r.notClosedNote || '') + '"></label></div></section>';
+    if (m.collect !== 'none') h += '<section class="wf-card"><h3>דמי מדידה' + (m.fee ? ': ' + esc(m.fee) + ' ₪' : '') + '</h3><div class="wf-grid"><label>איך שולם?<select id="wfPayWay">' + opts(['מזומן', 'אשראי', 'העברה / ביט', 'לא שילם'], (m.paid || {}).way || 'מזומן') + '</select></label>' +
+      '<label>סכום שנגבה (₪)<input id="wfPaid" inputmode="numeric" value="' + esc((m.paid && m.paid.amount !== undefined && m.paid.amount !== '') ? m.paid.amount : (m.fee || '')) + '"></label></div></section>';
+    h += '<section class="wf-card"><h3>תנאים וחתימה</h3><ol class="wf-terms">' + TERMS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p class="wf-decl">' + esc(DECLARE) + '</p>' +
+      '<div class="wf-grid"><label>מי חותם<select id="wfSigner">' + opts(SIGNERS, sg.signer || 'customer') + '</select></label><label class="wf-wide">שם החותם<input id="wfSignName" value="' + esc(sg.name || o.customer || '') + '"></label></div>' +
+      (sg.at ? '<div class="stamp">נחתם ' + (sg.mode === 'link' ? 'בקישור' : 'בטאבלט') + ' · ' + esc(sg.name || '') + '</div>' : '<div class="wf-lbl">חתימה</div><div class="wf-pad sig"><canvas width="900" height="300" id="wfSig"></canvas></div><div class="row"><button class="btn small" type="button" data-wfsigclear="1">ניקוי החתימה</button></div>') +
+      '<p class="who">הלקוח לא נמצא? "שליחה ללקוח לחתימה" שומר את הטופס ופותח WhatsApp עם קישור שבו הלקוח קורא ומאשר מהטלפון.</p></section>';
+    h += '<div class="wf-actions"><div id="wfMsg" class="who" role="status"></div>' +
+      '<button class="btn primary big" type="button" data-wfsave="sign">' + (sg.at ? 'שמירה וסיום המדידה' : 'הלקוח חתם, שמירה וסיום') + '</button>' +
+      (sg.at ? '' : '<button class="btn big" type="button" data-wfsave="link">שליחה ללקוח לחתימה ב-WhatsApp</button>') +
+      '<button class="btn" type="button" data-wfsave="draft">שמירת טיוטה (בלי לסיים)</button></div>' +
+      '<datalist id="shStructsF">' + ['חזית קבוע ודלת', 'חזית 2 קבועים ודלת', 'חזית קבוע ו-2 דלתות', 'חזית הזזה', 'חזית הזזה מסילה מוסתרת', 'פינתי קבוע ודלת', 'פינתי 2 קבועים 2 דלתות', 'פינתי 2 דלתות הרמוניקה', 'פינתי קבוע ודלת מתקפלת', 'אמבטיון קבוע ודלת', 'אמבטיון 2 קבועים 2 דלתות', 'דופן קבועה', 'דלת הרמוניקה'].map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist></div>';
+    return h;
+  }
+  function box() { var b = $('wForm'); if (!b) { b = document.createElement('div'); b.id = 'wForm'; b.className = 'overlay'; b.hidden = true; document.body.appendChild(b);
+    b.addEventListener('click', onFormClick); b.addEventListener('change', onFormChange); } return b; }
+  function draw() {
+    readFields();
+    var b = box(), y = b.scrollTop; b.innerHTML = formHtml(); b.hidden = false; b.scrollTop = y;
+    F.showers.forEach(function (x, i) { var c = b.querySelector('[data-pad="' + i + '"]'); var base = x.pad && !x.pad.empty() && x.pad.dirty ? x.pad.data() : x.sketch && x.sketch.data; x.pad = new Pad(c, base); if (x.padDirty) x.pad.dirty = true; });
+    var sc = $('wfSig'); if (sc) F.sig = new Pad(sc);
+  }
+  function readFields() {
+    var b = $('wForm'); if (!b || b.hidden || !F) return;
+    b.querySelectorAll('.wf-sh').forEach(function (sec) { var x = F.showers[+sec.dataset.i]; if (!x) return; sec.querySelectorAll('[data-k]').forEach(function (el) { x.s[el.dataset.k] = el.dataset.k === 'nano' ? el.value === '1' : el.value.trim().slice(0, 300); }); if (x.pad && x.pad.dirty) x.padDirty = true; });
+    ['wfThick', 'wfDate', 'wfDoor', 'wfDoorNote', 'wfChg', 'wfChgNote', 'wfClosed', 'wfNcNote', 'wfPayWay', 'wfPaid', 'wfSigner', 'wfSignName'].forEach(function (id) { var el = $(id); if (el) F.v[id] = el.value.trim(); });
+  }
+  function msg(s) { var m = $('wfMsg'); if (m) m.textContent = s; }
+  async function open(o) {
+    var c = SH.ctx(); if (!c) return;
+    F = { o: o, showers: [], v: {}, byId: {} };
+    var b = box(); b.hidden = false; b.innerHTML = '<div class="wrap"><div class="state">טוען את טופס המדידה…</div></div>';
+    try { var snap = await media(o).get(); snap.docs.forEach(function (d) { F.byId[d.id] = d.data().data; }); } catch (e) {}
+    var list = (o.showers && o.showers.length ? o.showers : [{}]);
+    F.showers = list.map(function (s) { return { s: Object.assign({}, s), sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
+    F.v = {}; b.innerHTML = ''; draw(); b.scrollTop = 0;
+  }
+  function onFormChange(ev) {
+    var inp = ev.target.closest('[data-wfphoto]'); if (!inp) return;
+    var i = +inp.dataset.wfphoto, x = F.showers[i], files = Array.prototype.slice.call(inp.files || [], 0, MAX_PHOTOS - x.photos.length);
+    if (!files.length) { msg('אפשר עד ' + MAX_PHOTOS + ' תמונות למקלחון.'); return; }
+    msg('מכין תמונות…');
+    Promise.all(files.map(function (f) { return shrink(f, 1280, 0.7); })).then(function (ds) { readFields(); ds.forEach(function (d) { x.photos.push({ data: d, isNew: true }); }); draw(); msg(''); }, function () { msg('תמונה לא נטענה. נסו שוב.'); });
+  }
+  function onFormClick(ev) {
+    var b = ev.target.closest('button'); if (!b || !F) return; var d = b.dataset;
+    if (d.wfclose) { SH.ctx().ask('לסגור את הטופס?', '<p>מה שלא נשמר יימחק. כדי לשמור, לוחצים "שמירת טיוטה".</p>', 'כן, לסגור', true).then(function (ok) { if (ok) close(); }); return; }
+    if (d.wfadd) { readFields(); F.showers.push({ s: {}, sketch: null, photos: [] }); draw(); box().lastElementChild && setTimeout(function () { var secs = box().querySelectorAll('.wf-sh'); secs[secs.length - 1].scrollIntoView({ behavior: 'smooth' }); }, 50); return; }
+    if (d.wfdel) { var i = +d.wfdel; SH.ctx().ask('להסיר את מקלחון ' + (i + 1) + '?', '', 'כן, להסיר', true).then(function (ok) { if (!ok) return; readFields(); F.showers.splice(i, 1); if (!F.showers.length) F.showers.push({ s: {}, sketch: null, photos: [] }); draw(); }); return; }
+    if (d.wfundo) { F.showers[+d.wfundo].pad.undo(); return; }
+    if (d.wfclear) { F.showers[+d.wfclear].pad.clear(); return; }
+    if (d.wfsigclear) { F.sig && F.sig.clear(); return; }
+    if (d.wfphdel) { readFields(); F.showers[+d.wfphdel].photos.splice(+d.k, 1); draw(); return; }
+    if (d.wfsave) save(d.wfsave, b);
+  }
+  function close() { var b = $('wForm'); if (b) { b.hidden = true; b.innerHTML = ''; } F = null; }
+
+  // mode: 'draft' (keep the order where it is), 'sign' (signed on the tablet: measuring done), 'link' (send the customer a link to sign)
+  async function save(mode, btn) {
+    var c = SH.ctx(), o = F.o, me = c.me(), by = me.name || me.email, now = new Date().toISOString(); readFields();
+    var v = F.v, signed = !!(o.sign && o.sign.at), nc = v.wfClosed === 'no';
+    if (mode === 'sign' && !signed && !nc && (!F.sig || F.sig.empty())) { msg('חסרה חתימה. מחתימים את הלקוח, או שולחים לו קישור לחתימה.'); return; }
+    if (mode === 'sign' && !signed && !nc && !v.wfSignName) { msg('חסר שם החותם.'); return; }
+    if (mode === 'link' && !o.phone) { msg('אין טלפון ללקוח בהזמנה. אפשר להוסיף אותו במשרד, או להחתים בטאבלט.'); }
+    box().querySelectorAll('[data-wfsave]').forEach(function (x) { x.disabled = true; });
+    try {
+      msg('שומר תמונות…');
+      var col = media(o), showers = [], sketches = [];
+      for (var i = 0; i < F.showers.length; i++) {
+        var x = F.showers[i], s = Object.assign({}, x.s); delete s.sketch; delete s.photos;
+        if (x.pad && x.pad.dirty && !x.pad.empty()) { var sd = x.pad.data(), sref = col.doc(); await sref.set({ type: 'sketch', data: sd, at: now, by: me.email }); x.sketch = { id: sref.id, data: sd }; x.pad.dirty = false; x.padDirty = false; }
+        else if (x.pad && x.pad.empty()) x.sketch = null;
+        if (x.sketch) { s.sketch = x.sketch.id; sketches.push({ i: i, data: x.sketch.data }); }
+        s.photos = [];
+        for (var k = 0; k < x.photos.length; k++) { var p = x.photos[k]; if (p.isNew) { var pref = col.doc(); await pref.set({ type: 'photo', data: p.data, at: now, by: me.email }); p.id = pref.id; p.isNew = false; } s.photos.push(p.id); }
+        showers.push(s);
+      }
+      msg('שומר את הטופס…');
+      var m = Object.assign({}, o.measure || {}, { date: v.wfDate || (o.measure || {}).date || today() });
+      if (m.collect !== 'none' && v.wfPayWay) { var amt = parseInt(v.wfPaid, 10); m.paid = { way: v.wfPayWay, amount: v.wfPayWay === 'לא שילם' || isNaN(amt) ? '' : amt, at: now, byName: by }; }
+      var u = { showers: showers, thick: v.wfThick || o.thick || '8', measure: m, door: { ok: v.wfDoor !== 'limited', note: v.wfDoor === 'limited' ? (v.wfDoorNote || '').slice(0, 300) : '' },
+        result: { at: now, byName: by, changes: v.wfChg === 'yes', changesNote: v.wfChg === 'yes' ? (v.wfChgNote || '').slice(0, 500) : '', notClosed: nc, notClosedNote: nc ? (v.wfNcNote || '').slice(0, 500) : '',
+          changesAck: o.result && o.result.changesAck && o.result.changesNote === v.wfChgNote ? o.result.changesAck : null },
+        form: { at: now, by: me.email, byName: by, draft: mode === 'draft' } };
+      if (mode === 'sign' && !signed && F.sig && !F.sig.empty()) {
+        var gref = col.doc(); await gref.set({ type: 'sig', data: F.sig.data(), at: now, by: me.email });
+        u.sign = { mode: 'tablet', signer: v.wfSigner || 'customer', name: (v.wfSignName || '').slice(0, 80), at: now, media: gref.id };
+      }
+      var token = null;
+      if (mode === 'link') {
+        token = (o.wlink && o.wlink.token) || newToken();
+        u.wlink = { token: token, at: now, byName: by, signer: v.wfSigner || 'customer' };
+        await c.db.collection('wapprovals').doc(token).set(approvalDoc(o, u, sketches, now));
+      }
+      // where the order goes: draft stays; not closed → office follow-up; signed → glass order; link → waiting for the customer's signature
+      var to = null, note = '';
+      if (mode === 'sign' && u.sign && o.stage === 'wApprove') { to = 'wGlass'; note = 'נחתם בטאבלט · ' + u.sign.name; }
+      if (mode !== 'draft' && o.stage === 'wMeasure') {
+        if (nc) { to = 'wNotClosed'; note = 'נמדד, הלקוח לא סגר'; }
+        else if (mode === 'sign' || signed) { to = 'wGlass'; note = 'נמדד ונחתם בטאבלט' + (u.sign ? ' · ' + u.sign.name : ''); }
+        else { to = 'wApprove'; note = 'נמדד, נשלח ללקוח לחתימה'; }
+      }
+      if (to) await c.move(o, to, note, u); else await c.col.doc(o.id).update(u);
+      msg('נשמר.');
+      if (mode === 'link') { var ph = intl(o.phone), text = 'שלום' + (o.customer ? ' ' + o.customer : '') + ', כאן MTI. מצורף טופס המדידה של המקלחון. נא לעבור על הפרטים ולחתום בקישור:\n' + custLink(token);
+        if (ph) window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(text), '_blank'); else prompt('העתיקו ושלחו ללקוח:', custLink(token)); }
+      close();
+    } catch (e) { msg('השמירה לא הצליחה. בדקו שיש אינטרנט ונסו שוב. אם אין קליטה, השאירו את הטופס פתוח ונסו שוב כשיש.'); box().querySelectorAll('[data-wfsave]').forEach(function (x) { x.disabled = false; }); }
+  }
+  function intl(p) { var d = String(p || '').replace(/\D/g, ''); if (d.indexOf('972') === 0) return d; if (d.charAt(0) === '0') return '972' + d.slice(1); return d; }
+  function custLink(token) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + '?w=' + token; }
+  // the customer's copy: what was measured, the sketches (the first ones that fit), the terms. The token in the link is the only key.
+  function approvalDoc(o, u, sketches, now) {
+    var room = 800000, pics = []; sketches.forEach(function (x) { if (x.data && x.data.length < room) { pics.push(x); room -= x.data.length; } });
+    return { orderId: o.id, status: 'pending', customer: o.customer || '', store: o.store || '', address: [o.address, o.city].filter(Boolean).join(', '), thick: u.thick, date: u.measure.date,
+      showers: u.showers.map(function (s) { return { room: s.room || '', struct: s.struct || '', w: s.w || '', h: s.h || '', glass: s.glass || '', finish: s.finish || '', nano: !!s.nano, notes: s.notes || '' }; }),
+      sketches: pics, door: u.door, terms: TERMS, declare: DECLARE, signer: u.wlink.signer, createdAt: now };
+  }
+
+  // ---------- the customer's page: index.html?w=<token> ----------
+  async function customerPage(token, db) {
+    ['loginView', 'noAccessView', 'appView', 'scanView'].forEach(function (v) { if ($(v)) $(v).hidden = true; });
+    var view = $('custView'); view.hidden = false; document.title = 'MTI · אישור מדידת מקלחון';
+    $('custTitle').textContent = 'MTI · אישור מדידת מקלחון';
+    function msg2(s) { $('custMsg').hidden = false; $('custMsg').textContent = s; }
+    if (!/^[a-f0-9]{32}$/.test(token)) { msg2('הקישור אינו תקף. אפשר לבקש מ-MTI קישור חדש.'); return; }
+    var ref = db.collection('wapprovals').doc(token), d;
+    try { var s = await ref.get(); d = s.exists ? s.data() : null; } catch (e) { msg2('לא הצלחנו לטעון את הטופס. בדקו את החיבור ונסו שוב.'); return; }
+    if (!d) { msg2('הקישור אינו תקף. אפשר לבקש מ-MTI קישור חדש.'); return; }
+    $('custSub').textContent = [d.customer, d.address, d.date ? 'נמדד ב-' + dmy(d.date) : ''].filter(Boolean).join(' · ');
+    var sk = {}; (d.sketches || []).forEach(function (x) { sk[x.i] = x.data; });
+    $('custSketch').innerHTML = '<div class="wrap">' + (d.showers || []).map(function (s, i) {
+      return '<div class="wf-card"><h3>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</h3><dl class="spec">' + [['מבנה', s.struct], ['מידות', [s.w, s.h].filter(Boolean).join(' × ') + (s.w || s.h ? ' ס"מ' : '')], ['זכוכית', s.glass ? s.glass + (d.thick ? ' · ' + d.thick + ' מ"מ' : '') : ''], ['פרזול', s.finish], ['ציפוי ננו', s.nano ? 'כן' : ''], ['הערות', s.notes]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
+        (sk[i] ? '<img class="wf-skimg" src="' + sk[i] + '" alt="שרטוט">' : '') + '</div>';
+    }).join('') + (d.door ? '<div class="wf-card"><b>טווח פתיחת הדלת:</b> ' + (d.door.ok ? 'תקין' : 'פתיחה מוגבלת' + (d.door.note ? ': ' + esc(d.door.note) : '')) + '</div>' : '') +
+      '<div class="wf-card"><h3>תנאים</h3><ol class="wf-terms">' + (d.terms || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p class="wf-decl">' + esc(d.declare || '') + '</p></div></div>';
+    var bx = $('custApprove'); bx.hidden = false;
+    if (d.status !== 'pending') { bx.innerHTML = '<div class="stamp">הטופס אושר ונחתם' + (d.answeredName ? ' על ידי ' + esc(d.answeredName) : '') + '. תודה!</div>'; return; }
+    bx.innerHTML = '<h2 style="margin:0">אישור וחתימה</h2><label class="f">שם החותם/ת<input id="cwName" autocomplete="name" value="' + esc(d.customer || '') + '"></label>' +
+      '<div class="wf-lbl">חתימה (עם האצבע)</div><div class="wf-pad sig"><canvas width="900" height="300" id="cwSig"></canvas></div><div class="row"><button class="btn small" type="button" id="cwClear">ניקוי</button></div>' +
+      '<button class="btn primary big" type="button" id="cwOk">קראתי, אני מאשר/ת וחותם/ת</button><div id="cwErr" style="color:var(--bad)"></div>';
+    var pad = new Pad($('cwSig'));
+    $('cwClear').onclick = function () { pad.clear(); };
+    $('cwOk').onclick = async function () {
+      var name = $('cwName').value.trim().slice(0, 80);
+      if (!name) { $('cwErr').textContent = 'נא לכתוב שם.'; return; }
+      if (pad.empty()) { $('cwErr').textContent = 'נא לחתום במסגרת.'; return; }
+      $('cwOk').disabled = true;
+      try { var c2 = document.createElement('canvas'); c2.width = 450; c2.height = 150; c2.getContext('2d').drawImage($('cwSig'), 0, 0, 450, 150);
+        await ref.update({ status: 'approved', answeredName: name, answeredAt: new Date().toISOString(), signature: c2.toDataURL('image/jpeg', 0.7) });
+        bx.innerHTML = '<div class="stamp">תודה! הטופס נחתם ונשלח ל-MTI.</div>'; }
+      catch (e) { $('cwOk').disabled = false; $('cwErr').textContent = 'השליחה לא הצליחה. ייתכן שהטופס כבר נחתם. רעננו ונסו שוב.'; }
+    };
+  }
+
+  // signed through the link: move the order on, once, from whichever office / measurer screen sees it first
+  function watchSigned() {
+    var c = SH.ctx(); if (!c) return; var r = c.me() && c.me().role; if (!(c.isOffice() || r === 'measurer')) return;
+    c.listen(c.db.collection('wapprovals').where('status', '==', 'approved').onSnapshot(function (s) {
+      s.docs.forEach(function (d) { var a = d.data(); if (a.done || !a.orderId) return; var ref = c.col.doc(a.orderId);
+        c.db.runTransaction(async function (tx) {
+          var os = await tx.get(ref); if (!os.exists) return; var o = os.data(); if (!o.wlink || o.wlink.token !== d.id) return;
+          var at = a.answeredAt || new Date().toISOString(), u = { sign: { mode: 'link', signer: o.wlink.signer || 'customer', name: a.answeredName || '', at: at, token: d.id } };
+          if (o.stage === 'wApprove') { var ev = { s: 'wGlass', at: at, byName: 'הלקוח', note: 'נחתם בקישור' + (a.answeredName ? ' על ידי ' + a.answeredName : '') }; u.stage = 'wGlass'; u.stageAt = at; u.hold = null; u.history = (o.history || []).concat([ev]); }
+          tx.update(ref, u); tx.update(d.ref, { done: true });
+        }).catch(function () {});
+      });
+    }, function () {}));
+  }
+
+  // ---------- the printed form (PDF from the print dialog) ----------
+  async function printForm(o) {
+    var c = SH.ctx(), by = {}, a = null;
+    try { (await media(o).get()).docs.forEach(function (d) { by[d.id] = d.data().data; }); } catch (e) {}
+    if (o.sign && o.sign.mode === 'link' && o.sign.token) { try { var s = await c.db.collection('wapprovals').doc(o.sign.token).get(); a = s.exists ? s.data() : null; } catch (e) {} }
+    var m = o.measure || {}, sg = o.sign || {}, signer = (SIGNERS.find(function (x) { return x[0] === sg.signer; }) || [0, ''])[1];
+    var facts = [['לקוח', o.customer], ['חנות', o.store], ['הזמנה', o.num], ['טלפון', o.phone], ['כתובת', [o.address, o.city].filter(Boolean).join(', ')], ['תאריך מדידה', dmy(m.date)], ['מודד', (o.form && o.form.byName) || o.measurer], ['עובי זכוכית', o.thick ? o.thick + ' מ"מ' : '']].filter(function (f) { return f[1]; });
+    var h = '<div class="p-head"><div><div class="p-brand">MTI</div><h1>טופס מדידה · מקלחונים</h1></div><div class="p-date">' + dmy(today()) + '</div></div>' +
+      '<div class="p-facts">' + facts.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b></div>'; }).join('') + '</div>';
+    h += (o.showers || []).map(function (s, i) {
+      return '<div class="p-sh"><h2 class="p-sec">' + esc(s.room || 'מקלחון ' + (i + 1)) + '</h2><table class="p-kit"><tbody>' + [['מבנה', s.struct], ['מידות', [s.w, s.h].filter(Boolean).join(' × ')], ['זכוכית', s.glass], ['פרזול', s.finish], ['ציפוי ננו', s.nano ? 'כן' : 'לא'], ['הערות', s.notes]].filter(function (r) { return r[1]; }).map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+        (s.sketch && by[s.sketch] ? '<img class="p-skimg" src="' + by[s.sketch] + '" alt="">' : '') +
+        ((s.photos || []).length ? '<div class="p-photos">' + s.photos.filter(function (id) { return by[id]; }).map(function (id) { return '<img src="' + by[id] + '" alt="">'; }).join('') + '</div>' : '') + '</div>';
+    }).join('');
+    h += '<div class="p-sh"><h2 class="p-sec">טווח פתיחת הדלת</h2><p>' + (o.door ? (o.door.ok ? 'תקין' : 'פתיחה מוגבלת' + (o.door.note ? ': ' + esc(o.door.note) : '')) : '—') + '</p>' +
+      '<h2 class="p-sec">תנאים</h2><ol class="p-terms">' + TERMS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p>' + esc(DECLARE) + '</p>' +
+      '<div class="p-sign"><div>החותם: <b>' + esc(sg.name || (a && a.answeredName) || '') + '</b>' + (signer ? ' (' + esc(signer) + ')' : '') + '</div><div>' + (sg.at ? (sg.mode === 'link' ? 'נחתם בקישור · ' : 'נחתם בטאבלט · ') + esc(c.fmt(sg.at)) : 'לא נחתם') + '</div>' +
+      ((sg.media && by[sg.media]) || (a && a.signature) ? '<img class="p-sig" src="' + ((sg.media && by[sg.media]) || a.signature) + '" alt="">' : '') + '</div>' +
+      (m.collect !== 'none' && m.paid ? '<p>דמי מדידה: ' + esc(m.paid.way === 'לא שילם' ? 'לא שולם' : (m.paid.amount || '') + ' ₪ · ' + m.paid.way) + '</p>' : '') + '</div>';
+    $('printArea').innerHTML = h;
+    var t = document.title; document.title = 'מדידה ' + [o.customer || o.store, o.city].filter(Boolean).join(' - '); window.print(); document.title = t;
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-wform],[data-wprint]'); if (!b || !SH.ctx()) return; var o = SH.ctx().find(b.dataset.wform || b.dataset.wprint); if (!o) return;
+    if (b.dataset.wform) open(o); else printForm(o);
+  });
+  SH.TERMS = TERMS; SH.openForm = open; SH.printForm = printForm; SH.customerPage = customerPage; SH.watchSigned = watchSigned;
+})();

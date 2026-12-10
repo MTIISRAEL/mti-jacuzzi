@@ -18,10 +18,13 @@
   // roles = who presses the button that closes the stage (an admin always may). 'measurer' is Eli.
   var STAGES = [
     { k: 'wSched',     n: 'תיאום מדידה',      loc: 'm', who: 'משרד',          roles: ['office'],                t: 3, done: 'המדידה נקבעה' },
-    { k: 'wMeasure',   n: 'ממתין למדידה',     loc: 'm', who: 'אלי (מודד)',     roles: ['office', 'measurer'],    t: 2, done: 'המדידה בוצעה' },
+    // only Eli closes this stage, from the measuring form on the tablet (Meir, 10/12/2026): the office has no button here
+    { k: 'wMeasure',   n: 'ממתין למדידה',     loc: 'm', who: 'אלי (מודד)',     roles: [],                        t: 2, done: 'המדידה בוצעה',
+      hint: 'ממתין לאלי. ההזמנה חוזרת למשרד רק כשאלי ממלא את טופס המדידה בטאבלט ושומר.' },
     // measured, but the customer did not close the deal: the office follows up. Skipped unless the measurer said so.
     { k: 'wNotClosed', n: 'נמדד ולא נסגר',    loc: 'm', who: 'משרד',          roles: ['office'],                t: 0, wait: true, done: 'הלקוח סגר, ממשיכים' },
-    { k: 'wApprove',   n: 'אישור לקוח',       loc: 'm', who: 'משרד',          roles: ['office'],                t: 3, done: 'הלקוח אישר את המדידה' },
+    // measured, sent to the customer to sign by link (signed on the tablet goes straight on to the glass order)
+    { k: 'wApprove',   n: 'ממתין לחתימת הלקוח', loc: 'm', who: 'הלקוח (קישור)', roles: ['office'],               t: 3, done: 'הלקוח אישר את המדידה' },
     { k: 'wGlass',     n: 'הזמנת זכוכית',     loc: 'p', who: 'משרד',          roles: ['office'],                t: 1, done: 'הזכוכית הוזמנה ממפעל החיסום' },
     { k: 'wHw',        n: 'פרזול מהמחסן',     loc: 'p', who: 'מחסן אשדוד',     roles: ['warehouse', 'office'],   t: 2, done: 'הפרזול מוכן' },
     { k: 'wGlassIn',   n: 'ממתין לזכוכית',    loc: 'p', who: 'משרד',          roles: ['office', 'warehouse'],   t: 7, done: 'הזכוכית התקבלה' },
@@ -149,7 +152,13 @@
     if (r.changes) h += '<div class="alert' + (r.changesAck ? ' ap-ok' : '') + '"><strong>שינוי מההזמנה (לפי אלי)</strong><div>' + esc(r.changesNote || '') + '</div>' +
       (r.changesAck ? '<div class="who">המשרד עדכן את החנות · ' + esc(r.changesAck.byName || '') + '</div>'
         : (ctx && ctx.isOffice() ? '<div class="row"><button class="btn small primary" type="button" data-wack="' + esc(o.id) + '">עדכנתי את החנות</button></div>' : '')) + '</div>';
-    if (http(o.measurePdf)) h += '<a class="btn small" target="_blank" rel="noopener" href="' + esc(http(o.measurePdf)) + '">טופס המדידה (PDF)</a>';
+    if (http(o.measurePdf)) h += '<a class="btn small" target="_blank" rel="noopener" href="' + esc(http(o.measurePdf)) + '">טופס המדידה הישן (PDF)</a>';
+    if (o.form) h += '<div class="row"><button class="btn small" type="button" data-wprint="' + esc(o.id) + '">טופס המדידה (הדפסה / PDF)</button>' +
+      (ctx && ctx.isOffice() && o.stage !== 'delivered' && o.stage !== 'wMeasure' ? '<button class="btn small" type="button" data-wform="' + esc(o.id) + '">פתיחת טופס המדידה</button>' : '') + '</div>';
+    if (o.sign && o.sign.at) h += '<div class="who">נחתם ' + (o.sign.mode === 'link' ? 'בקישור' : 'בטאבלט') + ' · ' + esc(o.sign.name || '') + ' · ' + (ctx ? ctx.fmt(o.sign.at) : '') + '</div>';
+    else if (o.wlink && o.wlink.token && ctx && ctx.isOffice()) { var wl = location.origin + location.pathname.replace(/[^\/]*$/, '') + '?w=' + o.wlink.token, ph = String(o.phone || '').replace(/\D/g, '').replace(/^0/, '972');
+      h += '<div class="sendbox"><strong>נשלח ללקוח לחתימה · ' + (ctx ? ctx.fmt(o.wlink.at) : '') + '</strong><div class="row">' + (ph ? '<a class="btn small primary" target="_blank" rel="noopener" href="https://wa.me/' + ph + '?text=' + encodeURIComponent('שלום, כאן MTI. תזכורת: נא לחתום על טופס המדידה של המקלחון בקישור:\n' + wl) + '">שליחה שוב ב-WhatsApp</a>' : '') +
+        '<input readonly dir="ltr" value="' + esc(wl) + '" onfocus="this.select()" aria-label="הקישור ללקוח"></div></div>'; }
     var sh = o.showers || [];
     if (sh.length) h += '<ol class="shlist">' + sh.map(function (s, i) {
       var dims = s.w || s.h ? [s.w, s.h].filter(Boolean).join(' × ') + ' ס"מ' : '';
@@ -225,7 +234,7 @@
   var tasksCol = function () { return ctx.db.collection('wtasks'); };
   function role() { var m = ctx && ctx.me(); return m ? m.role : ''; }
   function onStart() {
-    tasks = [];
+    tasks = []; if (SHX.watchSigned) SHX.watchSigned();
     if (role() === 'measurer' || ctx.isOffice()) ctx.listen(tasksCol().where('done', '==', false).onSnapshot(function (s) { tasks = s.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); ctx.render(); }, function () {}));
   }
   // Eli sees only his own screen; a manager can open it too, to see what Eli sees
@@ -267,7 +276,7 @@
       if (sh.length) h += '<ol class="shlist">' + sh.map(function (s, i) { return '<li><b>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</b><span>' + [s.struct, [s.w, s.h].filter(Boolean).join(' × '), s.glass, s.finish ? 'פרזול ' + s.finish : '', s.nano ? 'ננו' : ''].filter(Boolean).map(esc).join(' · ') + '</span></li>'; }).join('') + '</ol>';
       if (o.notes) h += '<div class="wj-notes">' + esc(o.notes) + '</div>';
       if (o.hold && o.hold.reason) h += '<div class="chip hold">דווח: ' + esc(o.hold.reason) + '</div>';
-      h += '<div class="row"><button class="btn primary big" type="button" data-next="' + id + '">המדידה בוצעה</button></div>' +
+      h += '<div class="row"><button class="btn primary big" type="button" data-wform="' + id + '">' + (o.form ? 'המשך טופס המדידה (נשמרה טיוטה)' : 'פתיחת טופס מדידה') + '</button></div>' +
         '<div class="row"><button class="btn" type="button" data-wproblem="' + id + '">יש בעיה (לא הגעתי, השטח לא מוכן…)</button></div>';
     } else {
       h += '<div class="wj-notes"><b>מה לתקן:</b> ' + esc(o.service.note || '') + '</div>' +
@@ -308,8 +317,10 @@
   }
   // open pickups, and measurements with a change the store has not heard about yet, on top of the office's shower board
   function alertsHtml() {
-    if (!ctx || ctx.st.kind !== 'shower' || !ctx.isOffice()) return '';
-    var h = '', chg = ctx.st.orders.filter(function (o) { return o.result && o.result.changes && !o.result.changesAck && o.stage !== 'delivered'; });
+    if (!ctx || !ctx.isOffice()) return '';
+    if (SHX.calPoke) SHX.calPoke();
+    if (ctx.st.kind !== 'shower') return '';
+    var h = SHX.calBar ? SHX.calBar() : '', chg = ctx.st.orders.filter(function (o) { return o.result && o.result.changes && !o.result.changesAck && o.stage !== 'delivered'; });
     if (chg.length) h += '<div class="alert"><strong>מדידות עם שינוי מההזמנה: לעדכן את החנות (' + chg.length + ')</strong><ul>' + chg.map(function (o) {
       return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</button> <span class="who">' + esc(o.result.changesNote || '') + '</span></li>'; }).join('') + '</ul></div>';
     if (tasks.length) h += '<div class="alert truck"><strong>איסופים פתוחים (' + tasks.length + ')</strong><ul>' + tasks.map(function (x) {
@@ -361,8 +372,9 @@
   }
   function alertMsg(s) { var b = document.getElementById('banner'); if (b) { b.hidden = false; b.textContent = s; } }
 
-  window.MTI_SHOWER = { stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, waitWord: 'נמדדו ולא נסגרו',
+  var SHX = window.MTI_SHOWER = { stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, waitWord: 'נמדדו ולא נסגרו',
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,
-    attach: attach, onStart: onStart, renderMine: renderMine, alertsHtml: alertsHtml };
+    attach: attach, onStart: onStart, renderMine: renderMine, alertsHtml: alertsHtml,
+    ctx: function () { return ctx; }, tasks: function () { return tasks; } };
 })();

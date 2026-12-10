@@ -32,3 +32,40 @@ body.wmine .board2 { display: block; }
 #wBtns { display: inline-flex; }
 .modal-body select, .modal-body textarea, .modal-body .f input { font: inherit; font-size: 16px; width: 100%; min-height: 44px; border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--surface); color: var(--ink); box-sizing: border-box; }
 .modal-card { max-height: calc(100vh - 32px); overflow: auto; }
+
+/* Eli's measuring form (shower-form.js), full screen on the tablet */
+#wForm { z-index: 30; }
+.wf { max-width: 980px; }
+.wf-top { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 2; }
+.wf-card, .wf-sh { background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.wf-sh { border-right: 6px solid var(--ashdod); }
+.wf-sh-head { display: flex; justify-content: space-between; align-items: center; }
+.wf-card h3, .wf-sh h3 { margin: 0; font-size: 17px; }
+.wf-title { font-size: 19px; font-weight: 700; }
+.wf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.wf-grid label, .wf-sh > label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+.wf-grid .wf-wide, .wf-sh > .wf-wide { grid-column: 1 / -1; }
+.wf input, .wf select, .wf textarea, #custApprove input { font: inherit; font-size: 17px; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 11px; min-height: 48px; width: 100%; box-sizing: border-box; }
+.wf-lbl { font-size: 14px; color: var(--muted); font-weight: 600; }
+.wf-pad { border: 2px dashed var(--line); border-radius: 10px; background: #fff; overflow: hidden; }
+.wf-pad canvas { display: block; width: 100%; height: auto; touch-action: none; }
+.wf-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.wf-ph { position: relative; width: 120px; height: 120px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
+.wf-ph img { width: 100%; height: 100%; object-fit: cover; }
+.wf-ph .btn { position: absolute; top: 4px; left: 4px; min-height: 32px; padding: 2px 8px; background: var(--surface); }
+.wf-file { align-self: flex-start; cursor: pointer; display: inline-flex; align-items: center; min-height: 48px; }
+.wf-terms { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.wf-decl { font-weight: 600; margin: 0; }
+.wf-actions { display: flex; flex-direction: column; gap: 10px; padding: 10px 0 40px; }
+.wf-skimg { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+#custSketch .wrap { display: flex; flex-direction: column; gap: 12px; }
+.wcal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media print {
+  #printArea .p-sh { break-inside: avoid; margin-bottom: 10pt; }
+  #printArea .p-sh th { width: 22%; }
+  #printArea .p-skimg { width: 100%; max-height: 120mm; object-fit: contain; border: 1pt solid #999; margin-top: 6pt; }
+  #printArea .p-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4pt; margin-top: 6pt; }
+  #printArea .p-photos img { width: 100%; height: 38mm; object-fit: cover; }
+  #printArea .p-terms { margin: 0 0 6pt; padding-inline-start: 16pt; font-size: 10.5pt; }
+  #printArea .p-sig { height: 22mm; display: block; margin-top: 4pt; }
+}
