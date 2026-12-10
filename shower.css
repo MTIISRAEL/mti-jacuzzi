@@ -10,3 +10,25 @@
 .shlist { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .shlist li span { color: var(--muted); margin-inline-start: 6px; }
 .shlist li b { font-weight: 600; }
+
+/* Eli's tablet screen: his measurements, service calls and pickups, by day */
+body.wmine #appView.wrap { max-width: 900px; }
+body.wmine .board2 { display: block; }
+.wday { font-size: 19px; margin: 14px 0 2px; }
+.wday.today { color: var(--accent); }
+.wday.late { color: var(--bad); }
+.wjob { background: var(--surface); border: 1.5px solid var(--line); border-right: 6px solid var(--ashdod); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; }
+.wjob.service { border-right-color: var(--warn); }
+.wjob.pickup { border-right-color: var(--barkan); }
+.wjob.held { border-color: var(--warn); }
+.wj-top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.wj-type { font-weight: 700; font-size: 14px; color: var(--muted); }
+.wj-time { font-family: var(--display); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wj-title { font-size: 19px; font-weight: 700; }
+.wj-addr { font-size: 17px; }
+.wj-fee { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 6px 10px; font-size: 16px; }
+.wj-notes { background: var(--bg); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere; }
+.wjob .btn { min-height: 50px; font-size: 16px; }
+#wBtns { display: inline-flex; }
+.modal-body select, .modal-body textarea, .modal-body .f input { font: inherit; font-size: 16px; width: 100%; min-height: 44px; border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--surface); color: var(--ink); box-sizing: border-box; }
+.modal-card { max-height: calc(100vh - 32px); overflow: auto; }
