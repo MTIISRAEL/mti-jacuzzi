@@ -5,7 +5,7 @@
 
 אתר סטטי: אין בנייה ואין שרת. הקבצים מתארחים כמו שהם (GitHub Pages), והכניסה והנתונים ב-Firebase, בפרויקט `mti-orders`.
 
-כתובת האתר: **https://app.mti-israel.co.il** (מ-10/12/2026). הקובץ `CNAME` במאגר קובע אותה ל-GitHub Pages; בניהול ה-DNS של mti-israel.co.il (Dnscloud) יש רשומת CNAME ‏`app` ← `mtiisrael.github.io` (DNS only, בלי פרוקסי). הכתובת הישנה mtiisrael.github.io/mti-jacuzzi מפנה אליה לבד, כולל מדבקות QR וקישורי אישור ישנים.
+כתובת האתר: **https://app.mti-israel.co.il** (מ-10/12/2026). הקובץ `CNAME` במאגר קובע אותה ל-GitHub Pages; בניהול ה-DNS של mti-israel.co.il (Dnscloud) יש רשומת CNAME ‏`app` ← `mtiisrael.github.io` (DNS only, בלי פרוקסי). הכתובת הישנה mtiisrael.github.io/mti-jacuzzi מפנה אליה לבד, כולל מדבקות QR וקישורי אישור ישנים. ב-GitHub → Settings → Pages מסומן Enforce HTTPS. שם האתר בכניסה ובלשונית: "MTI · מעקב ייצור" (ג'קוזי, ספא, מקלחונים).
 
 ## עדכון האתר
 
