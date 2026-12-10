@@ -115,6 +115,43 @@
     return d;
   }
 
+  // ---------- ordered vs measured ----------
+  // o.ordered: a copy of the showers as ordered, kept when Eli first saves the measuring form.
+  // A change in structure, glass, finish, nano or the number of showers is a change from the order; so is a size off by
+  // 5 cm or more (2-3 cm makes no difference to the price, 5 cm costs extra: Meir, 10/12/2026). Smaller differences are only shown.
+  var SIZE_LIMIT = 5, DLBL = { struct: 'מבנה', w: 'רוחב', h: 'גובה', glass: 'זכוכית', finish: 'פרזול', nano: 'ננו' };
+  function nums(v) { return (String(v || '').match(/\d+(\.\d+)?/g) || []).map(Number); }
+  function diffShowers(ordered, measured) {
+    var out = { rows: [], material: false, lines: [] }; if (!ordered) return out;
+    var n = Math.max(ordered.length, measured.length);
+    for (var i = 0; i < n; i++) {
+      var a = ordered[i], b = measured[i], row = { i: i, fields: {} };
+      if (!a) { row.added = true; out.material = true; out.lines.push('מקלחון ' + (i + 1) + ' נוסף במדידה'); out.rows.push(row); continue; }
+      if (!b) { row.removed = true; out.material = true; out.lines.push('מקלחון ' + (i + 1) + ' (' + (a.room || a.struct || '') + ') ירד'); out.rows.push(row); continue; }
+      ['struct', 'glass', 'finish', 'nano'].forEach(function (k) {
+        var x = k === 'nano' ? !!a[k] : String(a[k] || '').trim(), y = k === 'nano' ? !!b[k] : String(b[k] || '').trim();
+        if (k !== 'nano' && !x) return; // nothing was ordered for this field: whatever Eli writes is not a change
+        if (x !== y) { row.fields[k] = { from: k === 'nano' ? (x ? 'כן' : 'לא') : x, to: k === 'nano' ? (y ? 'כן' : 'לא') : y, material: true }; out.material = true; out.lines.push('מקלחון ' + (i + 1) + ' · ' + DLBL[k] + ': ' + row.fields[k].from + ' ← ' + (row.fields[k].to || 'ריק')); }
+      });
+      ['w', 'h'].forEach(function (k) {
+        var x = nums(a[k]), y = nums(b[k]); if (!x.length || !y.length) return;
+        var big = x.length !== y.length, max = 0; for (var j = 0; j < Math.min(x.length, y.length); j++) max = Math.max(max, Math.abs(x[j] - y[j]));
+        if (!big && max === 0) return;
+        var mat = big || max >= SIZE_LIMIT; row.fields[k] = { from: a[k], to: b[k], material: mat, by: max };
+        if (mat) { out.material = true; out.lines.push('מקלחון ' + (i + 1) + ' · ' + DLBL[k] + ': ' + a[k] + ' ← ' + b[k] + (big ? '' : ' (' + max + ' ס"מ)')); }
+      });
+      out.rows.push(row);
+    }
+    return out;
+  }
+  // one shower's line on the card / print: measured values, with what was ordered next to whatever differs
+  function shLine(s, row) {
+    var f = (row && row.fields) || {};
+    function val(k, v) { var d = f[k]; if (!d) return esc(v); return '<span class="wchg' + (d.material ? ' big' : '') + '">' + esc(v || 'ריק') + ' <s>' + esc(d.from) + '</s></span>'; }
+    var dims = s.w || s.h ? val('w', s.w) + ' × ' + val('h', s.h) + ' ס"מ' : '';
+    return [s.struct ? val('struct', s.struct) : '', dims, s.glass ? val('glass', s.glass) : '', s.finish ? 'פרזול ' + val('finish', s.finish) : '', s.nano || f.nano ? val('nano', s.nano ? 'ננו' : 'בלי ננו') : ''].filter(Boolean).join(' · ');
+  }
+
   // ---------- the card ----------
   function count(o) { var n = (o.showers || []).length; return !n ? '' : n === 1 ? 'מקלחון אחד' : n + ' מקלחונים'; }
   function metaOf(o) {
@@ -159,11 +196,10 @@
     else if (o.wlink && o.wlink.token && ctx && ctx.isOffice()) { var wl = location.origin + location.pathname.replace(/[^\/]*$/, '') + '?w=' + o.wlink.token, ph = String(o.phone || '').replace(/\D/g, '').replace(/^0/, '972');
       h += '<div class="sendbox"><strong>נשלח ללקוח לחתימה · ' + (ctx ? ctx.fmt(o.wlink.at) : '') + '</strong><div class="row">' + (ph ? '<a class="btn small primary" target="_blank" rel="noopener" href="https://wa.me/' + ph + '?text=' + encodeURIComponent('שלום, כאן MTI. תזכורת: נא לחתום על טופס המדידה של המקלחון בקישור:\n' + wl) + '">שליחה שוב ב-WhatsApp</a>' : '') +
         '<input readonly dir="ltr" value="' + esc(wl) + '" onfocus="this.select()" aria-label="הקישור ללקוח"></div></div>'; }
-    var sh = o.showers || [];
-    if (sh.length) h += '<ol class="shlist">' + sh.map(function (s, i) {
-      var dims = s.w || s.h ? [s.w, s.h].filter(Boolean).join(' × ') + ' ס"מ' : '';
-      return '<li><b>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</b><span>' + [s.struct, dims, s.glass, s.finish ? 'פרזול ' + s.finish : '', s.nano ? 'ציפוי ננו' : ''].filter(Boolean).map(esc).join(' · ') + '</span></li>';
-    }).join('') + '</ol>';
+    var sh = o.showers || [], df = diffShowers(o.ordered && o.ordered.showers, sh);
+    if (sh.length) h += (o.ordered ? '<div class="who">מה שנמדד. ליד כל שינוי מופיע מה שהוזמן (מחוק); בצבע חזק: שינוי שמשפיע על המחיר.</div>' : '') + '<ol class="shlist">' + sh.map(function (s, i) {
+      return '<li><b>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</b>' + (df.rows[i] && df.rows[i].added ? ' <span class="wchg big">נוסף במדידה</span>' : '') + '<span>' + shLine(s, df.rows[i]) + '</span></li>';
+    }).join('') + '</ol>' + df.rows.filter(function (r) { return r.removed; }).map(function (r) { return '<div class="wchg big">מקלחון ' + (r.i + 1) + ' שהוזמן ירד במדידה</div>'; }).join('');
     else if (!o.legacy) h += '<div class="who">עוד לא נרשמו מקלחונים בהזמנה.</div>';
     if (o.stage === 'wNotClosed' && ctx && ctx.isOffice()) h += '<button class="btn danger" type="button" data-wcancel="' + esc(o.id) + '">הלקוח ויתר, סוגרים את ההזמנה</button>';
     return h;
@@ -376,5 +412,5 @@
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,
     attach: attach, onStart: onStart, renderMine: renderMine, alertsHtml: alertsHtml,
-    ctx: function () { return ctx; }, tasks: function () { return tasks; } };
+    ctx: function () { return ctx; }, tasks: function () { return tasks; }, diffShowers: diffShowers, shLine: shLine };
 })();

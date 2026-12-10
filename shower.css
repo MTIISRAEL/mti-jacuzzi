@@ -69,3 +69,9 @@ body.wmine .board2 { display: block; }
   #printArea .p-terms { margin: 0 0 6pt; padding-inline-start: 16pt; font-size: 10.5pt; }
   #printArea .p-sig { height: 22mm; display: block; margin-top: 4pt; }
 }
+/* ordered vs measured */
+.wchg { background: var(--warn-bg); border-radius: 4px; padding: 0 3px; }
+.wchg s { color: var(--muted); font-size: .9em; }
+.wchg.big { background: var(--bad-bg); color: var(--bad); font-weight: 600; }
+.wf-ord { background: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 14px; color: var(--muted); }
+@media print { #printArea .p-chg td:first-of-type { background: #fff3d6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } #printArea .p-chg.big td:first-of-type { background: #fbdcd9 !important; font-weight: 700; } }

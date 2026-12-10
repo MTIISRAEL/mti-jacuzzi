@@ -72,7 +72,14 @@
       '<div class="row"><button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>' +
       '<div class="wf-lbl">תמונות מהשטח (עד ' + MAX_PHOTOS + ')</div><div class="wf-photos" data-photos="' + i + '">' + photosHtml(i) + '</div>' +
       '<label class="wf-file btn">📷 צילום / הוספת תמונה<input type="file" accept="image/*" capture="environment" multiple data-wfphoto="' + i + '" hidden></label>' +
+      orderedHtml(i) +
       '<label class="wf-wide">הערות למקלחון<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label></section>';
+  }
+  // what the store ordered for this shower, so Eli sees what he is changing
+  function orderedHtml(i) {
+    var a = F.ordered[i]; if (!a) return '<div class="wf-ord">מקלחון שלא היה בהזמנה</div>';
+    var t = [a.struct, [a.w, a.h].filter(Boolean).join(' × '), a.glass, a.finish ? 'פרזול ' + a.finish : '', a.nano ? 'ננו' : ''].filter(Boolean).join(' · ');
+    return t ? '<div class="wf-ord">בהזמנה: ' + esc(t) + '</div>' : '';
   }
   function photosHtml(i) { return F.showers[i].photos.map(function (p, k) { return '<div class="wf-ph"><img src="' + p.data + '" alt=""><button type="button" class="btn small danger" data-wfphdel="' + i + '" data-k="' + k + '" aria-label="הסרת התמונה">✕</button></div>'; }).join(''); }
   function formHtml() {
@@ -117,7 +124,7 @@
   function msg(s) { var m = $('wfMsg'); if (m) m.textContent = s; }
   async function open(o) {
     var c = SH.ctx(); if (!c) return;
-    F = { o: o, showers: [], v: {}, byId: {} };
+    F = { o: o, showers: [], v: {}, byId: {}, ordered: (o.ordered && o.ordered.showers) || o.showers || [] };
     var b = box(); b.hidden = false; b.innerHTML = '<div class="wrap"><div class="state">טוען את טופס המדידה…</div></div>';
     try { var snap = await media(o).get(); snap.docs.forEach(function (d) { F.byId[d.id] = d.data().data; }); } catch (e) {}
     var list = (o.showers && o.showers.length ? o.showers : [{}]);
@@ -167,10 +174,14 @@
       msg('שומר את הטופס…');
       var m = Object.assign({}, o.measure || {}, { date: v.wfDate || (o.measure || {}).date || today() });
       if (m.collect !== 'none' && v.wfPayWay) { var amt = parseInt(v.wfPaid, 10); m.paid = { way: v.wfPayWay, amount: v.wfPayWay === 'לא שילם' || isNaN(amt) ? '' : amt, at: now, byName: by }; }
+      // the order as it was before Eli's first save stays in o.ordered; what changed in a way that matters goes into the change note
+      var ordered = (o.ordered && o.ordered.showers) || (o.showers || []).map(function (s) { var x = Object.assign({}, s); delete x.sketch; delete x.photos; return x; });
+      var df = SH.diffShowers(ordered, showers), chg = v.wfChg === 'yes' || df.material, note = [v.wfChg === 'yes' ? (v.wfChgNote || '') : '', df.material ? 'לפי ההשוואה להזמנה: ' + df.lines.join('; ') : ''].filter(Boolean).join(' · ').slice(0, 800);
       var u = { showers: showers, thick: v.wfThick || o.thick || '8', measure: m, door: { ok: v.wfDoor !== 'limited', note: v.wfDoor === 'limited' ? (v.wfDoorNote || '').slice(0, 300) : '' },
-        result: { at: now, byName: by, changes: v.wfChg === 'yes', changesNote: v.wfChg === 'yes' ? (v.wfChgNote || '').slice(0, 500) : '', notClosed: nc, notClosedNote: nc ? (v.wfNcNote || '').slice(0, 500) : '',
-          changesAck: o.result && o.result.changesAck && o.result.changesNote === v.wfChgNote ? o.result.changesAck : null },
+        result: { at: now, byName: by, changes: chg, changesNote: chg ? note : '', notClosed: nc, notClosedNote: nc ? (v.wfNcNote || '').slice(0, 500) : '',
+          changesAck: o.result && o.result.changesAck && o.result.changesNote === note ? o.result.changesAck : null },
         form: { at: now, by: me.email, byName: by, draft: mode === 'draft' } };
+      if (!o.ordered) u.ordered = { showers: ordered, at: now };
       if (mode === 'sign' && !signed && F.sig && !F.sig.empty()) {
         var gref = col.doc(); await gref.set({ type: 'sig', data: F.sig.data(), at: now, by: me.email });
         u.sign = { mode: 'tablet', signer: v.wfSigner || 'customer', name: (v.wfSignName || '').slice(0, 80), at: now, media: gref.id };
@@ -266,8 +277,13 @@
     var facts = [['לקוח', o.customer], ['חנות', o.store], ['הזמנה', o.num], ['טלפון', o.phone], ['כתובת', [o.address, o.city].filter(Boolean).join(', ')], ['תאריך מדידה', dmy(m.date)], ['מודד', (o.form && o.form.byName) || o.measurer], ['עובי זכוכית', o.thick ? o.thick + ' מ"מ' : '']].filter(function (f) { return f[1]; });
     var h = '<div class="p-head"><div><div class="p-brand">MTI</div><h1>טופס מדידה · מקלחונים</h1></div><div class="p-date">' + dmy(today()) + '</div></div>' +
       '<div class="p-facts">' + facts.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b></div>'; }).join('') + '</div>';
+    var ord = (o.ordered && o.ordered.showers) || [], dfp = SH.diffShowers(o.ordered ? ord : null, o.showers || []);
     h += (o.showers || []).map(function (s, i) {
-      return '<div class="p-sh"><h2 class="p-sec">' + esc(s.room || 'מקלחון ' + (i + 1)) + '</h2><table class="p-kit"><tbody>' + [['מבנה', s.struct], ['מידות', [s.w, s.h].filter(Boolean).join(' × ')], ['זכוכית', s.glass], ['פרזול', s.finish], ['ציפוי ננו', s.nano ? 'כן' : 'לא'], ['הערות', s.notes]].filter(function (r) { return r[1]; }).map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+      var a = ord[i] || {}, fl = (dfp.rows[i] || {}).fields || {};
+      function row(lbl, k, mv, ov) { var d = fl[k] || (k === 'dims' && (fl.w || fl.h)); return '<tr' + (d ? ' class="p-chg' + (d.material || (fl.w && fl.w.material) || (fl.h && fl.h.material) ? ' big' : '') + '"' : '') + '><th>' + esc(lbl) + '</th><td>' + esc(mv) + '</td>' + (o.ordered ? '<td>' + esc(ov) + '</td>' : '') + '</tr>'; }
+      return '<div class="p-sh"><h2 class="p-sec">' + esc(s.room || 'מקלחון ' + (i + 1)) + ((dfp.rows[i] || {}).added ? ' · נוסף במדידה' : '') + '</h2><table class="p-kit">' + (o.ordered ? '<thead><tr><th></th><th>נמדד</th><th>הוזמן</th></tr></thead>' : '') + '<tbody>' +
+        row('מבנה', 'struct', s.struct || '', a.struct || '') + row('מידות', 'dims', [s.w, s.h].filter(Boolean).join(' × '), [a.w, a.h].filter(Boolean).join(' × ')) + row('זכוכית', 'glass', s.glass || '', a.glass || '') +
+        row('פרזול', 'finish', s.finish || '', a.finish || '') + row('ציפוי ננו', 'nano', s.nano ? 'כן' : 'לא', a.nano ? 'כן' : 'לא') + (s.notes ? '<tr><th>הערות</th><td colspan="2">' + esc(s.notes) + '</td></tr>' : '') + '</tbody></table>' +
         (s.sketch && by[s.sketch] ? '<img class="p-skimg" src="' + by[s.sketch] + '" alt="">' : '') +
         ((s.photos || []).length ? '<div class="p-photos">' + s.photos.filter(function (id) { return by[id]; }).map(function (id) { return '<img src="' + by[id] + '" alt="">'; }).join('') + '</div>' : '') + '</div>';
     }).join('');
