@@ -48,7 +48,7 @@
       if (o.kind !== 'shower') return;
       var m = o.measure || {};
       if (o.stage === 'wMeasure' && m.date) {
-        var desc = [o.phone, (o.showers || []).map(function (s) { return [s.struct, [s.w, s.h].filter(Boolean).join('/'), s.glass, s.finish].filter(Boolean).join(' '); }).filter(Boolean).join('\n'), m.notes,
+        var desc = [o.phone, (o.showers || []).map(function (s) { return SH.shText(s); }).filter(Boolean).join('\n'), m.notes,
           m.collect === 'none' ? 'בלי דמי מדידה' : m.fee ? 'דמי מדידה ' + m.fee + ' ש"ח (אלי גובה)' : '', o.num ? 'רכש ' + o.num : '', 'נקבע במערכת המעקב: ' + link(o)].filter(Boolean).join('\n');
         out.push({ key: o.id + ':m', kind: 'measure', o: o, ev: Object.assign({ summary: title('measure', o), location: [o.address, o.city].filter(Boolean).join(', '), description: desc }, when(m.date, m.time)), cal: m.cal,
           save: function (cal) { return x.col.doc(o.id).update({ measure: Object.assign({}, o.measure, { cal: cal }) }); },

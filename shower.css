@@ -75,3 +75,40 @@ body.wmine .board2 { display: block; }
 .wchg.big { background: var(--bad-bg); color: var(--bad); font-weight: 600; }
 .wf-ord { background: var(--bg); border-radius: 8px; padding: 6px 10px; font-size: 14px; color: var(--muted); }
 @media print { #printArea .p-chg td:first-of-type { background: #fff3d6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } #printArea .p-chg.big td:first-of-type { background: #fbdcd9 !important; font-weight: 700; } }
+
+/* sizes per side, in mm, as in MTI Glass Designer */
+/* left on the left, as standing in front of the shower */
+.shsides { direction: ltr; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.shside { direction: rtl; display: grid; grid-template-columns: auto 6.5em; gap: 3px 6px; font-size: 13px; color: var(--muted); }
+.shside > span { grid-column: 1 / -1; font-weight: 600; }
+.shside.hgt { grid-template-columns: 6.5em; }
+.shside select, .shside input { min-height: 40px; }
+.shold { flex-basis: 100%; }
+
+/* the top view (מבט על): wall grey and hatched, fixed glass blue, a door open outwards with its swing, the rain head red */
+.shplan { display: block; width: 100%; max-height: 420px; background: #fff; }
+.shplan text { fill: #1d2b36; font-family: inherit; }
+.shplan text.red { fill: #c62828; }
+.shplan .pw { stroke: #8a939b; stroke-linecap: square; }
+.shplan .ph { stroke: #b7bfc6; }
+.shplan .pg { stroke: #2f8fd0; stroke-linecap: round; }
+.shplan .pd { stroke: #0b5f8f; fill: #0b5f8f; stroke-linecap: round; }
+.shplan .pa { stroke: #0b5f8f; fill: none; }
+.shplan .po { stroke: #c9ced3; }
+.shplan .pr { stroke: #c62828; fill: #c62828; }
+.wf-plan { border: 1.5px solid var(--line); border-radius: 10px; padding: 8px; background: #fff; }
+.shlegend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
+.shlegend span::before { content: ''; display: inline-block; width: 18px; height: 5px; margin-inline-end: 5px; vertical-align: middle; border-radius: 2px; }
+.shlegend .lw::before { background: #8a939b; }
+.shlegend .lg::before { background: #2f8fd0; }
+.shlegend .ld::before { background: #0b5f8f; height: 2px; }
+.shlegend .lr::before { background: #c62828; width: 9px; height: 9px; border-radius: 50%; }
+.wf-parts { grid-column: 1 / -1; margin: 6px 0; }
+.wf-plist { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wf-part { display: flex; gap: 6px; align-items: center; border: 1.5px solid #2f8fd0; border-radius: 10px; padding: 6px 8px; background: #f2f8fd; }
+.wf-part.door { border-color: #0b5f8f; background: #e7f0f7; }
+.wf-part input { width: 6em; min-height: 40px; }
+.wf-part select { min-height: 40px; }
+.p-plan { max-width: 520px; margin: 6px 0; }
+.p-plan .shplan { max-height: 300px; }
+@media print { .shplan { max-height: 300px; } }
