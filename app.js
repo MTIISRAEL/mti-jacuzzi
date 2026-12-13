@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261210-122834';
+  var APP_VERSION = '20261213-102730';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -174,6 +174,8 @@
 
   // ---------- permissions (screen level; the database rules are the coarse backstop) ----------
   function isAdmin() { return me && me.role === 'admin'; }
+  // a shower order may also be deleted by the shower office (test or duplicate orders); jacuzzi and spa only by a manager. Same rule in firestore.rules
+  function canDelete(o) { return isAdmin() || (!!me && me.role === 'office' && kindOf(o) === 'shower'); }
   function isOffice() { return me && (me.role === 'admin' || me.role === 'office'); }
   function canWrite() { return me && me.role !== 'agent'; }
   function canAct(stage) { return isAdmin() || (me && stage.roles.indexOf(me.role) > -1); }
@@ -472,7 +474,7 @@
     }).join('') + '</ul></div>';
     var tools = '';
     if (isOffice() && (o.history || []).length > 1) tools += '<button class="btn small" type="button" data-undo="' + id + '"' + busy + '>' + 'חזרה שלב אחד' + '</button>';
-    if (isAdmin()) tools += '<button class="btn small danger" type="button" data-del="' + id + '"' + busy + '>' + 'מחיקת ההזמנה' + '</button>';
+    if (canDelete(o)) tools += '<button class="btn small danger" type="button" data-del="' + id + '"' + busy + '>' + 'מחיקת ההזמנה' + '</button>';
     if (tools) h += '<div class="row">' + tools + '</div>';
     return h + '</div>';
   }
@@ -1289,8 +1291,14 @@
     else if (d.undo && (o = find(d.undo))) (function (o) { var hs = (o.history || []).slice(0, -1), last = hs[hs.length - 1]; if (!last) return;
       ask('חזרה שלב אחד', orderLine(o) + stepLine(STAGES[IDX[o.stage]] ? STAGES[IDX[o.stage]].n : o.stage, (STAGES[IDX[last.s]] || { n: last.s }).n) + '<p>העדכון האחרון בהיסטוריה יימחק.</p>', 'כן, לחזור שלב').then(function (ok) {
       if (ok) write(o.id, function () { var u = { stage: (kindOf(o) === 'jacuzzi' && J_OLD[last.s]) || last.s, stageAt: last.at, history: hs }; if (kindOf(o) === 'jacuzzi' && IDX[last.s] < IDX.toBarkan) { if (o.rcvKit) u.rcvKit = null; if (o.kitLoc) u.kitLoc = null; } return col.doc(o.id).update(u); }); }); })(o);
-    else if (d.del && (o = find(d.del))) (function (o) { ask('מחיקת ההזמנה', orderLine(o) + '<p>ההזמנה, השרטוט וההיסטוריה שלה יימחקו לגמרי. אי אפשר לשחזר.</p>', 'כן, למחוק לצמיתות', true).then(function (ok) {
-      if (ok) { if (st.openId === o.id) st.openId = null; write(o.id, function () { if (o.approvalToken) apCol.doc(o.approvalToken).delete().catch(function () {}); return col.doc(o.id).delete(); }); } }); })(o);
+    else if (d.del && (o = find(d.del)) && canDelete(o)) (function (o) { var sh = kindOf(o) === 'shower'; ask('מחיקת ההזמנה', orderLine(o) + '<p>ההזמנה, ' + (sh ? 'טופס המדידה, התמונות' : 'השרטוט') + ' וההיסטוריה שלה יימחקו לגמרי. אי אפשר לשחזר.</p>', 'כן, למחוק לצמיתות', true).then(function (ok) {
+      if (ok) { if (st.openId === o.id) st.openId = null; write(o.id, async function () {
+        if (o.approvalToken) apCol.doc(o.approvalToken).delete().catch(function () {});
+        if (sh) { // the measuring form's pictures and the customer's signing copy go with the order
+          if (o.sign && o.sign.token) db.collection('wapprovals').doc(o.sign.token).delete().catch(function () {});
+          try { var m = await col.doc(o.id).collection('media').get(); await Promise.all(m.docs.map(function (x) { return x.ref.delete(); })); } catch (e) {}
+        }
+        return col.doc(o.id).delete(); }); } }); })(o);
   }
   $('tiles').addEventListener('click', function (ev) { var b = ev.target.closest('[data-loc]'); if (!b) return; st.loc = st.loc === b.dataset.loc ? '' : b.dataset.loc; st.stageF = ''; st.tab = 'open'; render(); });
   $('tabs').addEventListener('click', function (ev) {
