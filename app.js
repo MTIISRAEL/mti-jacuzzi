@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261213-122918';
+  var APP_VERSION = '20261213-134137';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -413,7 +413,7 @@
       : 'בשלב הזה ' + dayWord(f.el) + ' · אספקה צפויה יום ' + DAYS[f.eta.getDay()] + "' " + pad(f.eta.getDate()) + '/' + pad(f.eta.getMonth() + 1);
     var meta = (kindOf(o) === 'shower' ? SH.metaOf(o) : kindOf(o) === 'spa' ? [mname(o.model), o.equipName, o.acrylic ? 'אקריל ' + pick(SPA.acrylics, o.acrylic) : '', o.cabinet ? 'חיפוי ' + pick(SPA.cabinets, o.cabinet) : '']
       : [omodel(o), o.system, o.panel ? 'כולל פאנל' : '', o.agent ? 'סוכן: ' + o.agent : '']).filter(Boolean).map(esc).join(' · ');
-    return '<div class="c-top"><span class="c-cust">' + esc(titleOf(o)) + '</span><span class="c-num">' + [o.tubNum ? serLbl(o) + ' ' + esc(o.tubNum) : '', o.num ? 'הזמנה ' + esc(o.num) : ''].filter(Boolean).join(' · ') + '</span></div>' +
+    return '<div class="c-top"><span class="c-cust">' + esc(titleOf(o)) + '</span><span class="c-num">' + [o.tubNum ? serLbl(o) + ' ' + esc(o.tubNum) : '', o.num ? 'הזמנה ' + esc(o.num) : ''].filter(Boolean).join(' · ') + (spaNoMissing(o) ? ' <span class="chip late">חסר מספר ספא</span>' : '') + '</span></div>' +
       (meta ? '<div class="c-meta">' + meta + '</div>' : '') + '<div class="c-stage">' + chips + '</div>' + (del ? '' : stepsBar(o)) + '<div class="c-eta">' + eta + '</div>';
   }
   function renderSide(now) {
@@ -434,7 +434,7 @@
     else { var al = addonLines(o).map(function (x) { return x.n + (x.q > 1 ? ' ×' + x.q : ''); }); if (o.waste && o.waste !== 'chrome') al.push('אביק ' + pick(ADD.waste, o.waste)); if (al.length) h += '<dl class="spec"><dt>תוספות</dt><dd>' + al.map(esc).join('<br>') + '</dd></dl>'; }
     if (isOffice() && !del) h += '<button class="btn" type="button" data-edit="' + id + '">עריכת פרטי ההזמנה</button>';
     h += urgentHtml(o);
-    if (canWrite() && kindOf(o) !== 'shower') h += '<div class="row tubrow"><label for="tn-' + id + '">' + (kindOf(o) === 'spa' ? 'ספא מס\'' : 'מספר סידורי') + '</label><input id="tn-' + id + '" inputmode="numeric" maxlength="' + (kindOf(o) === 'spa' ? 8 : 4) + '" autocomplete="off" value="' + esc(o.tubNum || '') + '"><button class="btn small" type="button" data-savetub="' + id + '">שמור</button></div>';
+    if (canWrite() && kindOf(o) !== 'shower') h += '<div class="row tubrow"><label for="tn-' + id + '">' + (kindOf(o) === 'spa' ? 'ספא מס\'' : 'מספר סידורי') + '</label><input id="tn-' + id + '"' + (spaNoMissing(o) ? ' class="miss" placeholder="חסר מספר ספא"' : '') + ' inputmode="numeric" maxlength="' + (kindOf(o) === 'spa' ? 8 : 4) + '" autocomplete="off" value="' + esc(o.tubNum || '') + '"><button class="btn small" type="button" data-savetub="' + id + '">שמור</button></div>';
     if (drawModel(o)) h += '<button class="btn" type="button" data-sketch="' + id + '">' + (o.sketch ? (canDraw(o) ? 'עריכת השרטוט' : 'צפייה בשרטוט') : (canDraw(o) ? 'יצירת שרטוט' : 'אין עדיין שרטוט')) + '</button>';
     if (drawModel(o) && o.sketch && me.role !== 'agent') h += '<button class="btn" type="button" data-skprint="' + id + '">הדפסת סקיצה למאבזר</button>';
     if (kindOf(o) === 'jacuzzi' && canWrite() && me.role !== 'driver' && !del) h += '<div class="row stkrow"><span>מדבקות QR:</span><button class="btn small" type="button" data-stk="' + id + '" data-parts="tub,kit">אמבטיה + קיט (4)</button><button class="btn small" type="button" data-stk="' + id + '" data-parts="tub">רק אמבטיה</button><button class="btn small" type="button" data-stk="' + id + '" data-parts="kit">רק קיט (3)</button></div>';
@@ -620,6 +620,8 @@
   function dmy(d) { if (!d) return ''; var p = String(d).split('-'); return p.length === 3 ? +p[2] + '/' + +p[1] : d; }
   function inBarkan(o) { return kindOf(o) === 'jacuzzi' && o.stage !== 'delivered' && IDX[o.stage] <= IDX.loadBk; }
   function bkEtaLate(o) { return o.bkEta && o.bkEta.date && IDX[o.stage] <= IDX.loadBk && o.bkEta.date < new Date().toISOString().slice(0, 10); }
+  // a spa without its spa number yet (Kobi fills it): marked red on the card and at the field (Meir, 13/12/2026)
+  function spaNoMissing(o) { return kindOf(o) === 'spa' && !String(o.tubNum || '').trim() && o.stage !== 'delivered'; }
   function urgentChips(o) {
     var h = '';
     if (o.kitReady && o.stage === 'kit') h += '<span class="chip ok">קיט מוכן</span>';
@@ -705,8 +707,18 @@
     return '<div class="alert"><strong>קריאות שירות פתוחות (' + list.length + ')</strong><ul>' + list.map(function (o) {
       return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc(titleOf(o)) + (o.city ? ' · ' + esc(o.city) : '') + '</button> <span class="who">' + esc(o.service.note) + (o.service.date ? ' · לאלי ב-' + dmy(o.service.date) + (o.service.time ? ' ' + o.service.time : '') : ' · עוד לא נקבע תאריך') + '</span></li>'; }).join('') + '</ul></div>';
   }
+  // Kobi approved the spa and the customer asked for delivery: the spa is at "הכנת קיט", and the office (the service
+  // account) has to prepare its kit. Shown on every tab until the kit stage is done (Meir, 13/12/2026).
+  function spaKitBox() {
+    if (!me || !(me.role === 'admin' || me.role === 'office')) return '';
+    var list = (st.all || []).filter(function (o) { return kindOf(o) === 'spa' && o.stage === 'kitList'; }); if (!list.length) return '';
+    return '<div class="alert bad"><strong>ספא שצריך להכין להם קיט (' + list.length + ')</strong><ul>' + list.map(function (o) {
+      return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + (o.tubNum ? 'ספא מס\' ' + esc(o.tubNum) + ' · ' : '') + esc(mname(o.model)) + (o.equipName ? ' · ' + esc(o.equipName) : '') + ' · ' + esc(titleOf(o)) + '</button>' +
+        (spaNoMissing(o) ? ' <span class="chip late">חסר מספר ספא</span>' : '') + ' <span class="who">' + fmt(o.stageAt) + '</span></li>';
+    }).join('') + '</ul></div>';
+  }
   function renderAlerts() {
-    var box = $('alerts'), list = canSend() && st.kind === 'jacuzzi' ? st.orders.filter(missOpen) : [], tr = truckHtml(), ur = apBox() + urgentBox() + serviceBox() + (SH ? SH.alertsHtml() : '');
+    var box = $('alerts'), list = canSend() && st.kind === 'jacuzzi' ? st.orders.filter(missOpen) : [], tr = truckHtml(), ur = spaKitBox() + apBox() + urgentBox() + serviceBox() + (SH ? SH.alertsHtml() : '');
     box.hidden = !list.length && !tr && !ur; if (!list.length) { box.innerHTML = ur + tr; return; }
     var todo = list.filter(function (o) { return !tubSent(o); }), sent = list.filter(tubSent);
     function line(o) { return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc(titleOf(o)) + (o.tubNum ? ' · סידורי ' + esc(o.tubNum) : '') + ' · ' + esc(omodel(o)) + '</button> <span class="who">' + (tubSent(o) ? 'עלתה למשאית ' + fmt(o.tubMissing.sentAt) : 'מ-' + fmt((o.tubMissing && o.tubMissing.at) || (o.rcvKit && o.rcvKit.at) || o.stageAt)) + '</span>' + (tubSent(o) ? '' : ' <span class="who">· תעבור כשהנהג יסרוק את המדבקה</span>') + '</li>'; }
