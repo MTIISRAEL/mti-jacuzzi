@@ -38,28 +38,79 @@
   // other way round if needed (s.mir), and fills sizes. Sliding is ours: the Designer has none yet (Meir wants it there too).
   // Each template is written with its glass side / entrance on the LEFT; "mirror" gives the same on the right.
   // A side without panels is a wall. hr: the handle on the right; hm: a harmonica pair; t 'L': a sliding door (hr: opens right).
+  // The structures are MTI's catalog models (Meir, 13/12/2026): the same numbers as the stores' calculator and the digital
+  // catalog (mti-glass-configurator, shared/catalog-data.js). Each model's panels in the Designer's terms, read from its picture
+  // (מקלחונים/2D). Written with the glass side / entrance on the LEFT; "הפוך" gives the same on the right.
+  var S_ = { t: 'S' }, Dr = { t: 'D', hr: true }, Dl = { t: 'D', hr: false }, Hr = { t: 'D', hr: true, hm: 1 }, Hl = { t: 'D', hr: false, hm: 1 },
+    Lr = { t: 'L', hr: true }, Ll = { t: 'L', hr: false };
   var TPL = [
-    { k: 'f_ds',   g: 'חזית', n: 'דלת על הקיר + קבוע',            b: [{ t: 'D', hr: true }, { t: 'S' }] },
-    { k: 'f_sd',   g: 'חזית', n: 'קבוע + דלת',                    b: [{ t: 'S' }, { t: 'D', hr: true }] },
-    { k: 'f_d',    g: 'חזית', n: 'דלת בלבד',                      b: [{ t: 'D', hr: true }] },
-    { k: 'f_sds',  g: 'חזית', n: 'קבוע + דלת + קבוע',             b: [{ t: 'S' }, { t: 'D', hr: true }, { t: 'S' }] },
-    { k: 'f_sdds', g: 'חזית', n: 'קבוע + 2 דלתות + קבוע',         b: [{ t: 'S' }, { t: 'D', hr: true }, { t: 'D', hr: false }, { t: 'S' }] },
-    { k: 'f_dd',   g: 'חזית', n: '2 דלתות (נפגשות באמצע)',        b: [{ t: 'D', hr: true }, { t: 'D', hr: false }] },
-    { k: 'f_h',    g: 'חזית', n: 'הרמוניקה (2 דלתות)',            b: [{ t: 'D', hr: false, hm: 1 }, { t: 'D', hr: false, hm: 1 }] },
-    { k: 'f_s',    g: 'חזית', n: 'אמבטיון / דופן קבועה',          b: [{ t: 'S' }] },
-    { k: 'c_sdds', g: 'פינתי', n: 'קבוע + דלת בכל צד (כניסה בפינה)', l: [{ t: 'S' }, { t: 'D', hr: true }], b: [{ t: 'D', hr: false }, { t: 'S' }] },
-    { k: 'c_sds',  g: 'פינתי', n: 'צד קבוע + דלת וקבוע (כניסה בפינה)', l: [{ t: 'S' }], b: [{ t: 'D', hr: false }, { t: 'S' }] },
-    { k: 'c_ssd',  g: 'פינתי', n: 'צד קבוע + קבוע ודלת',          l: [{ t: 'S' }], b: [{ t: 'S' }, { t: 'D', hr: true }] },
-    { k: 'c_sd',   g: 'פינתי', n: 'צד קבוע + דלת',                l: [{ t: 'S' }], b: [{ t: 'D', hr: false }] },
-    { k: 'x_sl',   g: 'הזזה', n: 'קבוע + דלת נגררת',              b: [{ t: 'S' }, { t: 'L', hr: false }], slide: 1 },
-    { k: 'x_cl',   g: 'הזזה', n: 'פינתי: צד קבוע + קבוע ודלת נגררת', l: [{ t: 'S' }], b: [{ t: 'L', hr: true }, { t: 'S' }], slide: 1 }
+    { k: '718', g: 'מקלחון חזיתי', n: 'דלת', b: [Dr] },
+    { k: '719', g: 'מקלחון חזיתי', n: 'קבוע WALK-IN', b: [S_] },
+    { k: '720', g: 'מקלחון חזיתי', n: 'קבוע', b: [S_] },
+    { k: '721', g: 'מקלחון חזיתי', n: 'קבוע ודלת', b: [S_, Dl] },
+    { k: '722', g: 'מקלחון חזיתי', n: 'שתי דלתות', b: [Dr, Dl] },
+    { k: '723', g: 'מקלחון חזיתי', n: 'הרמוניקה שתי דלתות', b: [Hl, Hl] },
+    { k: '724', g: 'מקלחון חזיתי', n: 'שני קבועים ודלת', b: [S_, Dr, S_] },
+    { k: '725', g: 'מקלחון חזיתי', n: 'קבוע ושתי דלתות', b: [S_, Dr, Dl] },
+    { k: '726', g: 'מקלחון חזיתי', n: 'קבוע והרמוניקה 2 דלתות', b: [S_, Hl, Hl] },
+    { k: '727', g: 'מקלחון חזיתי', n: 'שני קבועים ושתי דלתות', b: [S_, Dr, Dl, S_] },
+    { k: '728', g: 'מקלחון חזיתי', n: 'הרמוניקה ארבע דלתות', b: [Hr, Hr, Hl, Hl] },
+    { k: '729', g: 'מקלחון חזיתי', n: 'קבוע דלת ודלת הרמוניקה', b: [S_, Dr, Hl, Hl] },
+    { k: '730', g: 'מקלחון חזיתי', n: 'דלת ודלת הרמוניקה', b: [Dr, Hl, Hl] },
+    { k: '740', g: 'מקלחון פינתי', n: 'שתי דלתות', l: [Dr], b: [Dl] },
+    { k: '741', g: 'מקלחון פינתי', n: 'קבוע ודלת', l: [S_], b: [Dl] },
+    { k: '742', g: 'מקלחון פינתי', n: 'קבוע ושתי דלתות', l: [Dr], b: [Dl, S_] },
+    { k: '743', g: 'מקלחון פינתי', n: 'שני קבועים ודלת', l: [S_], b: [Dl, S_] },
+    { k: '744', g: 'מקלחון פינתי', n: 'קבוע והרמוניקה 2 דלתות', l: [S_], b: [Hl, Hl] },
+    { k: '745', g: 'מקלחון פינתי', n: 'דלת ודלת הרמוניקה', l: [Dr], b: [Hl, Hl] },
+    { k: '746', g: 'מקלחון פינתי', n: 'שני קבועים ושתי דלתות', l: [S_, Dr], b: [Dl, S_] },
+    { k: '747', g: 'מקלחון פינתי', n: 'שתי דלתות הרמוניקה מתקפלות', l: [Hr, Hr], b: [Hl, Hl] },
+    { k: '748', g: 'מקלחון פינתי', n: 'קבוע ודלת ודלת הרמוניקה', l: [S_, Dr], b: [Hl, Hl] },
+    { k: '749', g: 'מקלחון פינתי', n: 'קבוע ושתי דלתות בחזית', l: [S_], b: [Dr, Dl] },
+    { k: '750', g: 'מקלחון פינתי', n: 'קבוע וקבוע ושתי דלתות בחזית', l: [S_], b: [Dr, Dl, S_] },
+    { k: '760', g: 'אמבטיון סגירה חלקית', n: 'דלת', b: [Dr] },
+    { k: '761', g: 'אמבטיון סגירה חלקית', n: 'קבוע', b: [S_] },
+    { k: '762', g: 'אמבטיון סגירה חלקית', n: 'קבוע ודלת', b: [Dl, S_] },
+    { k: '764', g: 'אמבטיון סגירה חלקית', n: 'הרמוניקה שתי דלתות', b: [Hr, Hr] },
+    { k: '763', g: 'אמבטיון סגירה מלאה חזיתי', n: 'שתי דלתות', b: [Dr, Dl] },
+    { k: '765', g: 'אמבטיון סגירה מלאה חזיתי', n: 'שני קבועים ודלת', b: [S_, Dr, S_] },
+    { k: '766', g: 'אמבטיון סגירה מלאה חזיתי', n: 'קבוע ושתי דלתות', b: [S_, Dr, Dl] },
+    { k: '767', g: 'אמבטיון סגירה מלאה חזיתי', n: 'קבוע והרמוניקה 2 דלתות', b: [S_, Hl, Hl] },
+    { k: '768', g: 'אמבטיון סגירה מלאה חזיתי', n: 'שני קבועים שתי דלתות', b: [S_, Dr, Dl, S_] },
+    { k: '769', g: 'אמבטיון סגירה מלאה חזיתי', n: 'הרמוניקה ארבע דלתות', b: [Hr, Hr, Hl, Hl] },
+    { k: '770', g: 'אמבטיון סגירה מלאה חזיתי', n: 'קבוע דלת ודלת הרמוניקה', b: [S_, Dr, Hl, Hl] },
+    { k: '771', g: 'אמבטיון סגירה מלאה חזיתי', n: 'דלת ודלת הרמוניקה', b: [Dr, Hl, Hl] },
+    { k: '772', g: 'אמבטיון סגירה מלאה חזיתי', n: 'קבוע ודלת', b: [S_, Dl] },
+    { k: '781', g: 'אמבטיון סגירה מלאה פינתי', n: 'שני קבועים ודלת', l: [S_], b: [Dr, S_] },
+    { k: '782', g: 'אמבטיון סגירה מלאה פינתי', n: 'שני קבועים ושתי דלתות', l: [S_], b: [Dr, Dl, S_] },
+    { k: '800', g: 'מקלחון הזזה צינור חזיתי', n: 'קבוע ודלת', b: [S_, Ll], sys: 'צינור' },
+    { k: '801', g: 'מקלחון הזזה צינור חזיתי', n: 'שני קבועים ודלת', b: [S_, Ll, S_], sys: 'צינור' },
+    { k: '840', g: 'מקלחון הזזה צינור חזיתי', n: 'אמבטיון קבוע ודלת', b: [S_, Ll], sys: 'צינור' },
+    { k: '841', g: 'מקלחון הזזה צינור חזיתי', n: 'אמבטיון 2 קבועים ודלת', b: [S_, Ll, S_], sys: 'צינור' },
+    { k: '830', g: 'מקלחון הזזה CNC חזיתי', n: 'חזית קבוע ודלת', b: [S_, Ll], sys: 'CNC' },
+    { k: '831', g: 'מקלחון הזזה CNC חזיתי', n: 'חזית 2 קבועים ו-2 דלתות', b: [S_, Ll, Lr, S_], sys: 'CNC' },
+    { k: '833', g: 'מקלחון הזזה CNC חזיתי', n: 'אמבטיון חזית קבוע ודלת', b: [S_, Ll], sys: 'CNC' },
+    { k: '834', g: 'מקלחון הזזה CNC חזיתי', n: 'אמבטיון 2 קבועים ו-2 דלתות', b: [S_, Ll, Lr, S_], sys: 'CNC' },
+    { k: '832', g: 'מקלחון הזזה CNC פינתי', n: 'פינתי 2 קבועים ו-2 דלתות', l: [S_, Ll], b: [Lr, S_], sys: 'CNC' },
+    { k: '880', g: 'מקלחון הזזה מסילה מוסתרת חזיתי', n: 'חזית קבוע ודלת', b: [S_, Ll], sys: 'מסילה מוסתרת' },
+    { k: '881', g: 'מקלחון הזזה מסילה מוסתרת פינתי', n: 'פינתי 2 קבועים ודלת', l: [S_], b: [Lr, S_], sys: 'מסילה מוסתרת' },
+    { k: '882', g: 'מקלחון הזזה מסילה מוסתרת פינתי', n: 'פינתי 2 קבועים ו-2 דלתות', l: [S_, Ll], b: [Lr, S_], sys: 'מסילה מוסתרת' }
   ];
-  // the sliding systems MTI sells (as in the stores' configurator)
+  // the first list (10–13/12/2026), kept so orders saved with it still open and draw; not offered any more
+  var OLD_TPL = [
+    { k: 'f_ds', g: 'חזית', n: 'דלת על הקיר + קבוע', b: [Dr, S_] }, { k: 'f_sd', g: 'חזית', n: 'קבוע + דלת', b: [S_, Dr] }, { k: 'f_d', g: 'חזית', n: 'דלת בלבד', b: [Dr] },
+    { k: 'f_sds', g: 'חזית', n: 'קבוע + דלת + קבוע', b: [S_, Dr, S_] }, { k: 'f_sdds', g: 'חזית', n: 'קבוע + 2 דלתות + קבוע', b: [S_, Dr, Dl, S_] },
+    { k: 'f_dd', g: 'חזית', n: '2 דלתות (נפגשות באמצע)', b: [Dr, Dl] }, { k: 'f_h', g: 'חזית', n: 'הרמוניקה (2 דלתות)', b: [Hl, Hl] }, { k: 'f_s', g: 'חזית', n: 'אמבטיון / דופן קבועה', b: [S_] },
+    { k: 'c_sdds', g: 'פינתי', n: 'קבוע + דלת בכל צד (כניסה בפינה)', l: [S_, Dr], b: [Dl, S_] }, { k: 'c_sds', g: 'פינתי', n: 'צד קבוע + דלת וקבוע (כניסה בפינה)', l: [S_], b: [Dl, S_] },
+    { k: 'c_ssd', g: 'פינתי', n: 'צד קבוע + קבוע ודלת', l: [S_], b: [S_, Dr] }, { k: 'c_sd', g: 'פינתי', n: 'צד קבוע + דלת', l: [S_], b: [Dl] },
+    { k: 'x_sl', g: 'הזזה', n: 'קבוע + דלת נגררת', b: [S_, Ll] }, { k: 'x_cl', g: 'הזזה', n: 'פינתי: צד קבוע + קבוע ודלת נגררת', l: [S_], b: [Lr, S_] }
+  ];
   var SLIDE = ['צינור', 'CNC', 'מסילה מוסתרת'];
   var PART = { S: 'קבוע', D: 'דלת', L: 'דלת נגררת' };
   var DIRS = [['R', 'ימין'], ['L', 'שמאל']];
-  function tplOf(s) { for (var i = 0; i < TPL.length; i++) if (TPL[i].k === (s && s.tpl)) return TPL[i]; return null; }
-  function tplName(s) { var t = tplOf(s); return t ? (t.g === 'הזזה' ? 'הזזה' + (t.n.indexOf('פינתי') === 0 ? ' ' : ': ') : t.g + ': ') + t.n + (s.mir ? ' (הפוך)' : '') : ''; }
+  function tplOf(s) { var k = s && s.tpl; if (!k) return null; for (var i = 0; i < TPL.length; i++) if (TPL[i].k === k) return TPL[i]; for (i = 0; i < OLD_TPL.length; i++) if (OLD_TPL[i].k === k) return OLD_TPL[i]; return null; }
+  // "MTI-721 · קבוע ודלת (מקלחון חזיתי)"; an order from the first list keeps its old name
+  function tplName(s) { var t = tplOf(s); if (!t) return ''; return (/^\d+$/.test(t.k) ? 'MTI-' + t.k + ' · ' + t.n + ' (' + t.g + ')' : t.g + ': ' + t.n) + (s.mir ? ' (הפוך)' : ''); }
   // the other way round: each side's panels reversed (left ↔ right), each handle / sliding direction the other way
   function flip(list) { return list ? list.slice().reverse().map(function (p) { var q = Object.assign({}, p); if (p.t !== 'S') q.hr = !p.hr; return q; }) : null; }
   // the panels of this shower, lettered as in the Designer, with their widths worked out:
@@ -117,12 +168,15 @@
     var sd = sidesOf(s); if (!sd) return s;
     s.lt = sd.l ? 'זכוכית' : 'קיר'; s.bt = 'זכוכית'; s.rt = sd.r ? 'זכוכית' : 'קיר';
     s.lw = s.d || ''; s.rw = s.d || ''; s.struct = tplName(s);
+    var t = tplOf(s); if (t && t.sys) s.sys = t.sys;
     return s;
   }
   function tplOpts(cur) {
-    var h = '<option value="">בחירת מבנה</option>', g = '';
-    TPL.forEach(function (t) { if (t.g !== g) { h += (g ? '</optgroup>' : '') + '<optgroup label="' + esc(t.g === 'הזזה' ? 'הזזה (עוד לא ב-Designer)' : t.g) + '">'; g = t.g; }
-      h += '<option value="' + t.k + '"' + (t.k === cur ? ' selected' : '') + '>' + esc(t.n) + '</option>'; });
+    var h = '<option value="">בחירת דגם</option>', g = '', old = tplOf({ tpl: cur });
+    // an order from the first list shows its structure until a model is chosen
+    if (old && !/^\d+$/.test(old.k)) h += '<option value="' + old.k + '" selected>' + esc(old.g + ': ' + old.n) + ' (מהרשימה הקודמת)</option>';
+    TPL.forEach(function (t) { if (t.g !== g) { h += (g ? '</optgroup>' : '') + '<optgroup label="' + esc(t.g + (t.sys ? ' (עוד לא ב-Designer)' : '')) + '">'; g = t.g; }
+      h += '<option value="' + t.k + '"' + (t.k === cur ? ' selected' : '') + '>' + esc('MTI-' + t.k + ' · ' + t.n) + '</option>'; });
     return h + '</optgroup>';
   }
   function hasSides(s) { return !!(s && (s.tpl || s.lw || s.bw || s.rw || s.lt || s.bt || s.rt)); }
@@ -130,10 +184,10 @@
   function sizeFields(s, attr) {
     s = s || {};
     var t = tplOf(s), inp = function (k, label, ph) { return '<label>' + label + '<input ' + attr + '="' + k + '" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="' + (ph || 'מ&quot;מ') + '" value="' + esc(s[k]) + '"></label>'; };
-    return '<label class="sh-struct">מבנה<select ' + attr + '="tpl">' + tplOpts(s.tpl) + '</select></label>' +
+    return '<label class="sh-struct">דגם<select ' + attr + '="tpl">' + tplOpts(s.tpl) + '</select></label>' +
       // the direction is the measurer's (his form, data-k); the office's order form does not ask it (Meir, 13/12/2026), it only keeps what Eli set
       (attr === 'data-k' ? '<label>כיוון<select ' + attr + '="mir"><option value="">כמו בשם</option><option value="1"' + (s.mir ? ' selected' : '') + '>הפוך (מראה)</option></select></label>' : s.mir ? '<input type="hidden" ' + attr + '="mir" value="1">' : '') +
-      (t && t.slide ? '<label>מערכת הזזה<select ' + attr + '="sys">' + keepOpts(SLIDE, s.sys, 'בחירה') + '</select></label>' : '') +
+      (t && !t.sys && /הזזה/.test(t.g + t.n) ? '<label>מערכת הזזה<select ' + attr + '="sys">' + keepOpts(SLIDE, s.sys, 'בחירה') + '</select></label>' : '') +
       inp('bw', 'רוחב חזית (מ"מ)') + inp('d', 'עומק (מ"מ)') + inp('h', 'גובה (מ"מ)') +
       (!t && s.struct ? '<input type="hidden" ' + attr + '="struct" value="' + esc(s.struct) + '"><div class="who shold">מבנה מההזמנה: ' + esc(s.struct) + '</div>' : '') +
       (s.w && !hasSides(s) ? '<input type="hidden" ' + attr + '="w" value="' + esc(s.w) + '"><div class="who shold">מההזמנה (ס"מ): ' + esc([s.w, s.h].filter(Boolean).join(' × ')) + '</div>' : '');

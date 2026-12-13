@@ -68,7 +68,7 @@
       '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>' +
       '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
       partsHtml(i) + dotHtml(i) +
-      '<div class="wf-lbl">מבט על, כמו ב-Designer (נבנה לבד מהמבנה והמידות)</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(s) || '<p class="who">בוחרים מבנה מהרשימה, והמבט ייבנה כאן.</p>') + '</div>' + SH.PLAN_LEGEND +
+      '<div class="wf-lbl">מבט על, כמו ב-Designer (נבנה לבד מהדגם והמידות)</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(s) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div>' + SH.PLAN_LEGEND +
       '<div class="wf-lbl">היטל: כל זכוכית במבט מבחוץ, לפי סדר האותיות (צד שמאל, חזית, צד ימין)</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(s) + '</div>' +
       (x.sketch || x.padOn ? '<div class="wf-lbl">שרטוט ידני</div><div class="wf-pad"><canvas width="1100" height="700" data-pad="' + i + '"></canvas></div>' +
         '<div class="row"><button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>'
@@ -82,7 +82,7 @@
   // and, only when needed, a slope or a cut (notch) as in the Designer's advanced panel options
   function partsHtml(i) {
     var x = F.showers[i], s = x.s, ps = SH.panels(s);
-    if (!SH.tplOf(s)) return '<p class="who">בוחרים מבנה מהרשימה. החלקים, הדלתות וכיוון הידיות נקבעים לפי המבנה.</p>';
+    if (!SH.tplOf(s)) return '<p class="who">בוחרים דגם מהרשימה. החלקים, הדלתות וכיוון הידיות נקבעים לפי הדגם.</p>';
     x.adv = x.adv || {};
     return '<div class="wf-parts"><div class="wf-lbl">החלקים (האותיות כמו ב-Designer: צד שמאל, חזית, צד ימין, משמאל לימין במבט מבחוץ)</div>' + ps.map(function (p) {
       var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch;
