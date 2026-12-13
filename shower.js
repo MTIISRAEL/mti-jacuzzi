@@ -158,7 +158,9 @@
   function planSvg(s) {
     s = s || {};
     var sd = sidesOf(s); if (!sd) return '';
-    var ps = panels(s), W = nums(s.bw)[0] || 1000, D = nums(s.d)[0] || 900, S = Math.max(W, D);
+    // the red dot sets where the glass stands (Meir, 13/12/2026): the front glass on its Y line, the glass side on its X line,
+    // so when the installer moves the dot (Y 800 instead of the depth) the glass moves with it
+    var dt = dotOf(s), ps = panels(s), W = dt.x > 0 ? dt.x : nums(s.bw)[0] || 1000, D = dt.y > 0 ? dt.y : nums(s.d)[0] || 900, S = Math.max(W, D);
     var gl = S * 0.016, wb = S * 0.05, fs = S / 18, out = [], box = [0, 0, W, D];
     function grow(x, y) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }
     function line(x1, y1, x2, y2, cls, sw, dash) { grow(x1, y1); grow(x2, y2); out.push('<line x1="' + r(x1) + '" y1="' + r(y1) + '" x2="' + r(x2) + '" y2="' + r(y2) + '" class="' + cls + '" stroke-width="' + r(sw) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>'); }
@@ -221,7 +223,6 @@
     text(sd.l ? box[2] + fs * 0.9 : box[0] - fs * 0.9, D / 2, 'עומק ' + (nums(s.d)[0] || '?'), '', fs, sd.l ? 90 : -90); void dl;
     text(W / 2, -wb - fs * 0.5, 'קיר אחורי' + (s.h ? ' · גובה ' + s.h : ''), 'sm', fs * 0.8);
     // the red dot
-    var dt = dotOf(s);
     if (dt.x || dt.y) {
       var cx = dt.dir === 'L' ? W - dt.x : dt.x, cy = dt.y, wx = dt.dir === 'L' ? W : 0;
       line(wx, cy, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
