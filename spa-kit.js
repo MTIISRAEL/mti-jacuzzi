@@ -17,7 +17,7 @@ window.SpaKit = (function () {
   var SLOT = { '49634': ['lw', 'r3'] }; // LW 3" double rotating
   SER_ORDER.forEach(function (s) { Object.keys(SER[s]).forEach(function (k) { if (k !== 'n') SLOT[SER[s][k]] = [s, k]; }); });
   // light grey accessories that go with ML: dark item → light item (the double window skimmer 49016 replaces 49012 and its front 49014)
-  var ML_ACC = { '49660': '49510', '48547': '48545', '49012': '49016' };
+  var ML_ACC = { '49660': '49510', '48547': '48545', '49012': '49016', '49000': '49001' }; // + the floating skimmer: graphite 49000 → light grey 49001
   var CIRC = ['40490', '40075', '40475'];            // filter (circulation) motors: WTC50, JA75, WPPE75
   var WP = ['40230', '40240', '40250', '40260', '40300', '40320', '40410']; // WP series pumps: each takes a 2" suction
   var TWO = ['40240', '40260', '40320'];             // two-speed pumps: the low speed circulates, so never with a filter motor or a 1.5" suction (Meir, 9/12/2026)
@@ -73,7 +73,7 @@ window.SpaKit = (function () {
     if (b) b.lines.forEach(function (l) { add(lines, l[0], l[1], l[2]); });
     if (!lines.length) return lines;
     if (!qty(lines, '48670')) add(lines, '48670', 1);                                   // the 5" light, always
-    if (FLOAT_SKIM.indexOf(o.model) > -1 && !qty(lines, '49000')) { add(lines, '49000', 1); add(lines, '49091', 1); }
+    if (FLOAT_SKIM.indexOf(o.model) > -1 && !qty(lines, '49000') && !qty(lines, '49001')) { add(lines, '49000', 1); if (!qty(lines, '49091')) add(lines, '49091', 1); } // the ML swap below makes it light grey
     if (has(lines, TWO)) { var p15 = has(lines, P15); lines = lines.filter(function (l) { return CIRC.indexOf(l.sku) < 0 && (p15 || l.sku !== '49115'); }); } // two-speed = it is the circulation
     else if (qty(lines, '49115') && !has(lines, CIRC)) add(lines, size(o) && size(o) <= 230 ? '40490' : '40075', 1); // a 1.5" suction needs its filter motor
     if (o.ozone || ozoneStd(o)) { add(lines, '49215', 1); add(lines, '49216', 1); add(lines, '43582', 1); }
@@ -101,7 +101,7 @@ window.SpaKit = (function () {
     if (wp > s2) w.push(wp + ' מנועי WP אבל ' + s2 + ' יניקות 2". לכל מנוע WP צריך יניקה 2".');
     if (o.cabinet === 'none' && qty(lines, '49520')) w.push('ברז ניקוז בלי חיפוי.');
     if (o.cabinet && o.cabinet !== 'none' && !qty(lines, '49520')) w.push('יש חיפוי ואין ברז ניקוז.');
-    if (FLOAT_SKIM.indexOf(o.model) > -1 && !qty(lines, '49000')) w.push('בדגם הזה צריך סקימר מצוף.');
+    if (FLOAT_SKIM.indexOf(o.model) > -1 && !qty(lines, '49000') && !qty(lines, '49001')) w.push('בדגם הזה צריך סקימר מצוף.');
     if (qty(lines, '48541') && !(qty(lines, '48547') + qty(lines, '48545'))) w.push('יש מזרקות ואין ברז ON/OFF.');
     if (!has(lines, ['49215', '49214'])) w.push('אין טיהור: לא אוזון ולא UV.');
     var ser = seriesOf(lines);
