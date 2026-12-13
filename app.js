@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261213-103327';
+  var APP_VERSION = '20261213-103413';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -208,7 +208,7 @@
   function intlPhone(p) { var d = String(p || '').replace(/\D/g, ''); if (d.indexOf('972') === 0) return d; if (d.charAt(0) === '0') return '972' + d.slice(1); return d; }
   // card title: the store first, then the end customer ("קרמיק דיפו - שמעון")
   // a spa is mostly sold to private customers: the customer first, the store (if any) in brackets
-  function titleOf(o) { if (kindOf(o) === 'spa') return (o.customer || o.store || (o.num ? 'הזמנה ' + o.num : 'ללא שם')) + (o.customer && o.store ? ' (' + o.store + ')' : ''); return [o.store, o.customer].filter(Boolean).join(' - ') || (o.num ? 'הזמנה ' + o.num : 'ללא שם'); }
+  function titleOf(o) { if (kindOf(o) === 'spa') return (o.customer || o.store || (o.num ? 'הזמנה ' + o.num : 'ללא שם')) + (o.customer && o.store ? ' (' + o.store + ')' : ''); return [o.store, o.customer].filter(Boolean).join(' - ') || (o.num ? 'הזמנה ' + o.num : kindOf(o) === 'shower' && (o.city || o.phone) ? 'מקלחון · ' + (o.city || o.phone) : 'ללא שם'); }
   function custMessage(o) { return 'שלום' + (o.customer ? ' ' + o.customer : '') + ', כאן MTI. מצורפת סקיצת הג\'קוזי שהזמנת' + (o.model ? ' (' + (MODEL[o.model] && MODEL[o.model].name || o.model) + ')' : '') + '. נא לבדוק את הקירות, פריסת הג\'טים ופתח השירות, ולאשר בקישור:\n' + custLink(o); }
   async function customerMode() {
     ['loginView', 'noAccessView', 'appView'].forEach(function (v) { $(v).hidden = true; });
@@ -1347,7 +1347,8 @@
     if (ev.target.id === 'nCancel') { st.form = false; st.editId = null; render(); return; }
     if (ev.target.id !== 'nSave') return;
     var d = formValues(), o = st.editId ? find(st.editId) : null;
-    if (!d.customer && !d.num && !d.store) { $('nErr').textContent = 'צריך לפחות לקוח או מספר הזמנה.'; return; }
+    // a shower goes out to be measured with whatever is known (Meir, 13/12/2026): any one detail is enough to find the card again
+    if (!d.customer && !d.num && !d.store && !(st.kind === 'shower' && (d.phone || d.city || d.address))) { $('nErr').textContent = st.kind === 'shower' ? 'צריך לפחות פרט אחד: לקוח, חנות, טלפון או עיר.' : 'צריך לפחות לקוח או מספר הזמנה.'; return; }
     var mdl = MODEL[d.model]; if (st.kind === 'jacuzzi' && mdl && d.system === 'TITANIUM' && mdl.jb && !mdl.jt) { $('nErr').textContent = 'לפי הקטלוג אין ל-' + mdl.code + ' מערכת TITANIUM.'; return; }
     var tub = st.kind === 'spa' && !o ? ($('nTub').value || '').trim() : ''; if (tub && !/^\d{1,8}$/.test(tub)) { $('nErr').textContent = 'מספר הספא הוא ספרות בלבד.'; return; }
     ev.target.disabled = true;
