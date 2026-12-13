@@ -105,7 +105,7 @@
     { k: 'c_ssd', g: 'פינתי', n: 'צד קבוע + קבוע ודלת', l: [S_], b: [S_, Dr] }, { k: 'c_sd', g: 'פינתי', n: 'צד קבוע + דלת', l: [S_], b: [Dl] },
     { k: 'x_sl', g: 'הזזה', n: 'קבוע + דלת נגררת', b: [S_, Ll] }, { k: 'x_cl', g: 'הזזה', n: 'פינתי: צד קבוע + קבוע ודלת נגררת', l: [S_], b: [Lr, S_] }
   ];
-  var SLIDE = ['צינור', 'CNC', 'מסילה מוסתרת'];
+  var SLIDE = ['צינור', 'CNC', 'מסילה מוסתרת'], SLIDE_OVERLAP = 30;
   var PART = { S: 'קבוע', D: 'דלת', L: 'דלת נגררת' };
   var DIRS = [['R', 'ימין'], ['L', 'שמאל']];
   function tplOf(s) { var k = s && s.tpl; if (!k) return null; for (var i = 0; i < TPL.length; i++) if (TPL[i].k === k) return TPL[i]; for (i = 0; i < OLD_TPL.length; i++) if (OLD_TPL[i].k === k) return OLD_TPL[i]; return null; }
@@ -129,7 +129,11 @@
     var dt = dotOf(s), d = dt.y || 0, bw = dt.x || 0, h = nums(s.h)[0] || 0, pv = Array.isArray(s.pv) ? s.pv : [], out = [], i = 0;
     ['l', 'b', 'r'].forEach(function (k) {
       var list = sd[k]; if (!list) return;
-      var len = k === 'b' ? bw : d, first = i, fixed = 0, auto = 0;
+      // sliding: each sliding door overlaps the glass next to it by 30 mm, so the glass adds up to the opening + 30 per sliding
+      // door (an opening of 1800 takes 1830 of glass: Meir, 13/12/2026)
+      var slides = list.filter(function (p) { return p.t === 'L'; }).length;
+      var len = (k === 'b' ? bw : d), first = i, fixed = 0, auto = 0;
+      if (len && slides) len += slides * SLIDE_OVERLAP;
       list.forEach(function (p, j) { var w = nums((pv[first + j] || {}).w)[0]; if (w) fixed += w; else auto++; });
       var each = auto && len ? Math.max(0, Math.round((len - fixed) / auto)) : 0;
       list.forEach(function (p) {
@@ -300,12 +304,12 @@
     text(W / 2, -wb - fs * 0.5, 'קיר אחורי' + (s.h ? ' · גובה ' + s.h : ''), 'sm', fs * 0.8);
     // the red dot
     if (dt.x || dt.y) {
-      var cx = dt.dir === 'L' ? W - dt.x : dt.x, cy = dt.y, wx = dt.dir === 'L' ? W : 0;
+      var cx = dt.dir === 'L' ? W - (dt.x || W) : (dt.x || W), cy = dt.y || D, wx = dt.dir === 'L' ? W : 0;
       line(wx, cy, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
       line(cx, 0, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
-      text((wx + cx) / 2, cy - fs * 0.45, 'X ' + dt.x, 'red', fs * 0.75);
+      text((wx + cx) / 2, cy - fs * 0.45, 'X ' + (dt.x || '?'), 'red', fs * 0.75);
       grow(cx + (dt.dir === 'L' ? fs * 3 : -fs * 3), cy / 2);
-      out.push('<text x="' + r(cx + (dt.dir === 'L' ? fs * 0.3 : -fs * 0.3)) + '" y="' + r(cy / 2) + '" font-size="' + r(fs * 0.75) + '" text-anchor="' + (dt.dir === 'L' ? 'start' : 'end') + '" class="red">Y ' + dt.y + '</text>');
+      out.push('<text x="' + r(cx + (dt.dir === 'L' ? fs * 0.3 : -fs * 0.3)) + '" y="' + r(cy / 2) + '" font-size="' + r(fs * 0.75) + '" text-anchor="' + (dt.dir === 'L' ? 'start' : 'end') + '" class="red">Y ' + (dt.y || '?') + '</text>');
       out.push('<circle cx="' + r(cx) + '" cy="' + r(cy) + '" r="' + r(S * 0.02) + '" class="pr"/>');
     }
     var pad = fs * 0.5, vb = [box[0] - pad, box[1] - pad, box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2].map(r);
@@ -830,7 +834,7 @@
 
   var SHX = window.MTI_SHOWER = { stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
     sizeFields: sizeFields, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, elevSvg: elevSvg, unitWarn: unitWarn, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
-    HANDLES: HANDLES, CLAMPS: CLAMPS, BARS: BARS, hwText: hwText, TPL: TPL, tplOf: tplOf, tplName: tplName, sideName: sideName, handleText: handleText, panels: panels, panelText: panelText, dotOf: dotOf, dotText: dotText, syncSides: syncSides, DIRS: DIRS, SLIDE: SLIDE, waitWord: 'נמדדו ולא נסגרו',
+    HANDLES: HANDLES, CLAMPS: CLAMPS, BARS: BARS, hwText: hwText, SLIDE_OVERLAP: SLIDE_OVERLAP, TPL: TPL, tplOf: tplOf, tplName: tplName, sideName: sideName, handleText: handleText, panels: panels, panelText: panelText, dotOf: dotOf, dotText: dotText, syncSides: syncSides, DIRS: DIRS, SLIDE: SLIDE, waitWord: 'נמדדו ולא נסגרו',
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,
     attach: attach, onStart: onStart, renderMine: renderMine, alertsHtml: alertsHtml,

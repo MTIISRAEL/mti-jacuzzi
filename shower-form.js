@@ -84,7 +84,9 @@
     var x = F.showers[i], s = x.s, ps = SH.panels(s);
     if (!SH.tplOf(s)) return '<p class="who">בוחרים דגם מהרשימה. החלקים, הדלתות וכיוון הידיות נקבעים לפי הדגם.</p>';
     x.adv = x.adv || {};
-    return '<div class="wf-parts"><div class="wf-lbl">החלקים (האותיות כמו ב-Designer: צד שמאל, חזית, צד ימין, משמאל לימין במבט מבחוץ)</div>' + ps.map(function (p) {
+    var sl = ps.filter(function (p) { return p.t === 'L'; }).length;
+    return '<div class="wf-parts"><div class="wf-lbl">החלקים (האותיות כמו ב-Designer: צד שמאל, חזית, צד ימין, משמאל לימין במבט מבחוץ)</div>' +
+      (sl ? '<div class="who">בהזזה הזכוכיות עולות אחת על השנייה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת, ולכן סך הזכוכיות = הפתח + ' + (sl * SH.SLIDE_OVERLAP) + ' מ"מ. הרוחב האוטומטי כבר כולל את זה.</div>' : '') + ps.map(function (p) {
       var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch;
       return '<div class="wf-panel' + (p.t !== 'S' ? ' door' : '') + '"><div class="wf-prow"><b class="wf-let">' + p.letter + '</b><span>' + SH.sideName(p.side) + ' · ' + SH.PART[p.t] + (p.t !== 'S' ? ' · ' + SH.handleText(p) : '') + (p.h ? ' · גובה ' + p.h : '') + '</span>' +
         '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" dir="ltr" inputmode="numeric" placeholder="אוטו׳ ' + (p.manual ? '' : p.w || '') + '" value="' + esc(pv.w || '') + '"></label>' +
