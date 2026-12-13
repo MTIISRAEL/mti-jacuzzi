@@ -135,19 +135,28 @@
       list.forEach(function (p) {
         var v = pv[i] || {}, w = nums(v.w)[0];
         out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: w || each, manual: !!w, h: h ? (p.t === 'S' ? h : h - 15) : 0,
-          sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L' });
+          sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L',
+          hd: p.t === 'D' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', cl: p.t === 'S' ? v.cl || '' : '', sb: p.t === 'S' ? v.sb || '' : '' });
         i++;
       });
     });
     return out;
   }
+  // the hardware Shira adds by hand in the Designer (Meir, 13/12/2026), so the measurer records it: the handle of a door,
+  // and on a fixed panel its clamps (זוויות), a support bar with its bracket, and a towel bar (מתלה מגבת).
+  // The Designer's names: buttonHandle / straightHandle / hanger, G_W_90_clamp / G_G_90_clamp, supportBar with support1–4.
+  var HANDLES = [['b', 'ידית כפתור'], ['s', 'ידית ישרה'], ['h', 'מתלה מגבת (ידית)']];
+  var CLAMPS = [['', 'בלי זוויות'], ['w', 'זוויות לקיר'], ['g', 'זוויות לזכוכית']];
+  var BARS = [['', 'בלי מוט תמיכה'], ['w45', 'מוט תמיכה לקיר 45°'], ['w90', 'מוט תמיכה לקיר 90°'], ['g', 'מוט תמיכה לזכוכית'], ['gu', 'מוט תמיכה לזכוכית, U מסתובב']];
+  function pick(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ''; }
+  function hwText(p) { return [p.t === 'D' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.cl) : '', p.sb ? pick(BARS, p.sb) : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
   function sideName(k) { return k === 'l' ? 'צד שמאל' : k === 'r' ? 'צד ימין' : 'חזית'; }
   function handleText(p) { return p.t === 'D' ? (p.hm ? 'הרמוניקה, ' : '') + 'ידית ' + (p.hr ? 'ימין' : 'שמאל') : p.t === 'L' ? 'נגררת ' + (p.hr ? 'ימינה' : 'שמאלה') : ''; }
   // one panel in a line: "B · דלת 296 × 1885 · ידית ימין · שיפוע 5 שמאל · חיתוך 326×461 מלמטה 0 שמאל"
   function panelText(p) {
     return [p.letter + ' · ' + PART[p.t] + (p.w ? ' ' + p.w + (p.manual ? '' : ' (אוטו׳)') : '') + (p.h ? ' × ' + p.h : ''), handleText(p),
       p.sl ? 'שיפוע ' + p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '',
-      p.cw || p.ch ? 'חיתוך ' + p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : ''].filter(Boolean).join(' · ');
+      p.cw || p.ch ? 'חיתוך ' + p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : '', hwText(p)].filter(Boolean).join(' · ');
   }
   // the red dot: what Eli wrote, or where it usually is: the inner front corner by the entrance (Meir, 10/12/2026)
   function dotOf(s) {
@@ -233,7 +242,7 @@
       line(x1, y1, x2, y2, 'pw', S * 0.006);
     }
     // the sides: start = the outside viewer's left end, end = his right end, (nx, ny) out of the shower
-    var SD = { l: [0, 0, 0, D, -1, 0], b: [0, D, W, D, 0, 1], r: [W, D, W, 0, 1, 0] };
+    var SD = { l: [0, 0, 0, D, -1, 0], b: [0, D, W, D, 0, 1], r: [W, D, W, 0, 1, 0] }, mids = {};
     wall(-(sd.l ? 0 : wb), 0, W + (sd.r ? 0 : wb), 0, 0, -1);
     ['l', 'b', 'r'].forEach(function (k) {
       var g = SD[k], x1 = g[0], y1 = g[1], x2 = g[2], y2 = g[3], nx = g[4], ny = g[5], len = k === 'b' ? W : D;
@@ -244,6 +253,7 @@
         var f0 = at / tot, f1 = Math.min(1, (at + (p.w || len / mine.length)) / tot); at += p.w || len / mine.length;
         var ax = x1 + (x2 - x1) * f0 + nx * o, ay = y1 + (y2 - y1) * f0 + ny * o, bx = x1 + (x2 - x1) * f1 + nx * o, by = y1 + (y2 - y1) * f1 + ny * o, sl = Math.hypot(bx - ax, by - ay) || 1;
         var gap = Math.min(sl * 0.04, S * 0.01), gx = ux * gap, gy = uy * gap;
+        mids[p.i] = { x: (ax + bx) / 2, y: (ay + by) / 2, nx: nx, ny: ny, k: k };
         var lx = (ax + bx) / 2 + nx * (gl + fs * 0.9), ly = (ay + by) / 2 + ny * (gl + fs * 0.9) + (k === 'b' ? fs * 0.35 : fs * 0.35);
         if (p.t === 'S') { line(ax + gx, ay + gy, bx - gx, by - gy, 'pg', gl); text(k === 'b' ? (ax + bx) / 2 : lx, k === 'b' ? ly : (ay + by) / 2 + fs * 0.35, p.letter, 'plet'); return; }
         if (p.t === 'L') {
@@ -272,6 +282,16 @@
         out.push('<circle cx="' + r(hx) + '" cy="' + r(hy) + '" r="' + r(gl * 0.8) + '" class="pd"/>');
         text((hx + ox) / 2 + nx * fs * 0.8 - ny * 0 + (k === 'b' ? (p.hr ? -fs * 0.7 : fs * 0.7) : 0), (hy + oy) / 2 + (k === 'b' ? 0 : (p.hr === (k === 'l') ? fs * 1.2 : -fs * 0.6)), p.letter, 'plet');
       });
+    });
+    // support bars: from the middle of the panel into the shower, to the wall it is fixed to (90° straight, 45° slanted
+    // towards the nearer side; to the glass: a short bar towards the other glass)
+    ps.forEach(function (p) {
+      var m = mids[p.i]; if (!p.sb || !m) return;
+      var dx = -m.nx, dy = -m.ny;
+      if (p.sb === 'w45') { if (m.k === 'b') { dx = m.x < W / 2 ? -1 : 1; dy = -1; } else { dy = -1; } var nn = Math.hypot(dx, dy); dx /= nn; dy /= nn; }
+      var t = 1e9; if (dx > 0) t = Math.min(t, (W - m.x) / dx); if (dx < 0) t = Math.min(t, -m.x / dx); if (dy < 0) t = Math.min(t, -m.y / dy); if (dy > 0) t = Math.min(t, (D - m.y) / dy);
+      if (p.sb === 'g' || p.sb === 'gu') t = Math.min(t, S * 0.3);
+      line(m.x, m.y, m.x + dx * t, m.y + dy * t, 'psb', S * 0.008, S * 0.02 + ',' + S * 0.01);
     });
     // sizes: the front width under the front, the depth by a side, the height and thickness on top
     text(W / 2, box[3] + fs * 1.2, 'רוחב ' + (nums(s.bw)[0] || '?'), '');
@@ -320,7 +340,25 @@
       if (p.t === 'D') {
         // hinges 200 from the top and the bottom, on the hinge side; the handle on the other side
         [200, ph - 200 - 90].forEach(function (y) { rect(hgx + (p.hr ? 0 : -60), y, 60, 90, 'ehg'); });
-        rect(hdx - dir * 70 - 12, ph / 2 - 160, 24, 320, 'ehd');
+        // the handle at 945 from the floor, as the Designer puts it: a knob, a straight handle, or a towel bar across the door
+        var hy0 = ph - 945;
+        var bw2 = Math.min(280, (x1 - x0) / 2 - 40), bd = Math.min(255, bw2 - 25);
+        if (p.hd === 'h') { rect((x0 + x1) / 2 - bw2, hy0 - 12, bw2 * 2, 24, 'ehd'); [-bd, bd].forEach(function (d) { out.push('<circle cx="' + r((x0 + x1) / 2 + d) + '" cy="' + r(hy0) + '" r="22" class="ehg"/>'); }); }
+        else if (p.hd === 's') rect(hdx - dir * 50 - 12, hy0 - 115, 24, 230, 'ehd');
+        else out.push('<circle cx="' + r(hdx - dir * 50) + '" cy="' + r(hy0) + '" r="38" class="ehd"/>');
+      }
+      if (p.tw) { var ty0 = ph - 945, tw2 = Math.min(280, (x1 - x0) / 2 - 40), td = Math.min(255, tw2 - 25); rect((x0 + x1) / 2 - tw2, ty0 - 12, tw2 * 2, 24, 'ehd'); [-td, td].forEach(function (d) { out.push('<circle cx="' + r((x0 + x1) / 2 + d) + '" cy="' + r(ty0) + '" r="22" class="ehg"/>'); }); }
+      if (p.cl) {
+        // clamps 200 from the top and 215 from the bottom, on the panel's outer edges (to the wall or the next glass)
+        var first = !ps[j - 1] || ps[j - 1].side !== p.side, last = !ps[j + 1] || ps[j + 1].side !== p.side, edges = [];
+        if (first) edges.push(x0); if (last) edges.push(x1); if (!edges.length) edges.push(x0);
+        edges.forEach(function (ex) { [200, ph - 215 - 70].forEach(function (y) { rect(ex - (ex === x1 ? 50 : 0), y, 50, 70, p.cl === 'g' ? 'ecg' : 'ecw'); }); });
+      }
+      if (p.sb) {
+        // the support bar leaves the top of the glass towards the wall: drawn as its round end and its name
+        var mx2 = (x0 + x1) / 2; out.push('<line x1="' + r(mx2) + '" y1="0" x2="' + r(mx2) + '" y2="' + r(-fs * 0.6) + '" class="esb" stroke-width="' + r(S * 0.008) + '"/>');
+        out.push('<circle cx="' + r(mx2) + '" cy="60" r="32" class="ehd"/>');
+        txt(mx2, fs * 2.1 + (p.sl ? fs : 0), pick(BARS, p.sb).replace('מוט תמיכה ', 'מוט '), 'sm', fs * 0.65);
       }
       if (p.t === 'L') {
         var ay = H * 0.12, al = w * 0.3, mx = (x0 + x1) / 2;
@@ -792,7 +830,7 @@
 
   var SHX = window.MTI_SHOWER = { stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
     sizeFields: sizeFields, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, elevSvg: elevSvg, unitWarn: unitWarn, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
-    TPL: TPL, tplOf: tplOf, tplName: tplName, sideName: sideName, handleText: handleText, panels: panels, panelText: panelText, dotOf: dotOf, dotText: dotText, syncSides: syncSides, DIRS: DIRS, SLIDE: SLIDE, waitWord: 'נמדדו ולא נסגרו',
+    HANDLES: HANDLES, CLAMPS: CLAMPS, BARS: BARS, hwText: hwText, TPL: TPL, tplOf: tplOf, tplName: tplName, sideName: sideName, handleText: handleText, panels: panels, panelText: panelText, dotOf: dotOf, dotText: dotText, syncSides: syncSides, DIRS: DIRS, SLIDE: SLIDE, waitWord: 'נמדדו ולא נסגרו',
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,
     attach: attach, onStart: onStart, renderMine: renderMine, alertsHtml: alertsHtml,

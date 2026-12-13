@@ -145,3 +145,11 @@ body.wmine .board2 { display: block; }
 .wf-unit { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 6px 10px; font-weight: 600; }
 #printArea .p-views { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8pt; align-items: start; }
 @media print { .shelev { max-height: 300px; } }
+
+/* hardware: clamps, support bars, towel bars, handles */
+.shelev .ecw { fill: #5f6b75; }
+.shelev .ecg { fill: #8d6e3f; }
+.shelev .esb { stroke: #5f6b75; }
+.shplan .psb { stroke: #5f6b75; }
+.wf-hw { margin-top: 6px; }
+.wf-hw select { min-width: 12em; }

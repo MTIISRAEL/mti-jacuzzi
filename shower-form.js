@@ -89,6 +89,11 @@
       return '<div class="wf-panel' + (p.t !== 'S' ? ' door' : '') + '"><div class="wf-prow"><b class="wf-let">' + p.letter + '</b><span>' + SH.sideName(p.side) + ' · ' + SH.PART[p.t] + (p.t !== 'S' ? ' · ' + SH.handleText(p) : '') + (p.h ? ' · גובה ' + p.h : '') + '</span>' +
         '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" dir="ltr" inputmode="numeric" placeholder="אוטו׳ ' + (p.manual ? '' : p.w || '') + '" value="' + esc(pv.w || '') + '"></label>' +
         '<button class="btn small" type="button" data-pvadv="' + p.i + '">' + (open ? 'הסתרת שיפוע / חיתוך' : 'שיפוע / חיתוך') + '</button></div>' +
+        // the hardware Shira adds by hand in the Designer
+        (p.t === 'D' ? '<div class="wf-prow wf-hw"><label>ידית<select data-pv="' + p.i + ':hd">' + SH.pairOpts(SH.HANDLES, pv.hd || 'b') + '</select></label></div>'
+          : p.t === 'S' ? '<div class="wf-prow wf-hw"><label>זוויות<select data-pv="' + p.i + ':cl">' + SH.pairOpts(SH.CLAMPS, pv.cl || '') + '</select></label>' +
+            '<label>מוט תמיכה<select data-pv="' + p.i + ':sb">' + SH.pairOpts(SH.BARS, pv.sb || '') + '</select></label>' +
+            '<label>מתלה מגבת<select data-pv="' + p.i + ':tw"><option value="">בלי</option><option value="1"' + (pv.tw === '1' ? ' selected' : '') + '>יש מתלה מגבת</option></select></label></div>' : '') +
         (open ? '<div class="wf-grid wf-adv">' +
           '<label>שיפוע (מ"מ)<input data-pv="' + p.i + ':sl" dir="ltr" inputmode="numeric" value="' + esc(pv.sl || '') + '"></label>' +
           '<label>כיוון השיפוע<select data-pv="' + p.i + ':sd">' + SH.pairOpts(SH.DIRS, pv.sd || 'L') + '</select></label>' +
@@ -345,9 +350,9 @@
         row('מבנה', ['struct'], s.struct || '', a.struct || '') + row('צבע פרזול', ['finish'], SH.canon(s.finish), SH.canon(a.finish)) + row('סוג זכוכית', ['glass'], SH.canon(s.glass), SH.canon(a.glass)) +
         row('ציפוי ננו', ['nano'], SH.nanoName(s) || 'ללא', SH.nanoName(a) || 'ללא') + sizes +
         (s.sys ? '<tr><th>מערכת הזזה</th><td' + (o.ordered ? ' colspan="2"' : '') + '>' + esc(s.sys) + '</td></tr>' : '') + (s.notes ? '<tr><th>הערות</th><td colspan="2">' + esc(s.notes) + '</td></tr>' : '') + '</tbody></table>' +
-        (SH.panels(s).length ? '<table class="p-kit p-parts"><thead><tr><th>חלק</th><th>צד</th><th>סוג</th><th>רוחב</th><th>גובה</th><th>ידית / כיוון</th><th>שיפוע</th><th>חיתוך</th></tr></thead><tbody>' + SH.panels(s).map(function (p) {
+        (SH.panels(s).length ? '<table class="p-kit p-parts"><thead><tr><th>חלק</th><th>צד</th><th>סוג</th><th>רוחב</th><th>גובה</th><th>ידית / כיוון</th><th>שיפוע</th><th>חיתוך</th><th>פרזול</th></tr></thead><tbody>' + SH.panels(s).map(function (p) {
           var pc = fl['p' + p.i];
-          return '<tr' + (pc ? ' class="p-chg' + (pc.material ? ' big' : '') + '"' : '') + '><th>' + p.letter + '</th><td>' + SH.sideName(p.side) + '</td><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + (p.manual ? '' : ' (אוטו׳)') + (pc ? ' (הוזמן ' + pc.from + ')' : '') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+          return '<tr' + (pc ? ' class="p-chg' + (pc.material ? ' big' : '') + '"' : '') + '><th>' + p.letter + '</th><td>' + SH.sideName(p.side) + '</td><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + (p.manual ? '' : ' (אוטו׳)') + (pc ? ' (הוזמן ' + pc.from + ')' : '') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + esc(SH.hwText(p)) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
         (SH.planSvg(s) ? '<div class="p-views"><div class="p-plan">' + SH.planSvg(s) + '</div><div class="p-plan">' + SH.elevSvg(s) + '</div></div>' : '') + (s.sketch && by[s.sketch] ? '<img class="p-skimg" src="' + by[s.sketch] + '" alt="">' : '') +
         ((s.photos || []).length ? '<div class="p-photos">' + s.photos.filter(function (id) { return by[id]; }).map(function (id) { return '<img src="' + by[id] + '" alt="">'; }).join('') + '</div>' : '') + '</div>';
     }).join('');
