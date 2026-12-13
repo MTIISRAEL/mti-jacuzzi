@@ -332,7 +332,9 @@
       function row(lbl, ks, mv, ov) { var d = ks.map(function (k) { return fl[k]; }).filter(Boolean); return '<tr' + (d.length ? ' class="p-chg' + (d.some(function (x) { return x.material; }) ? ' big' : '') + '"' : '') + '><th>' + esc(lbl) + '</th><td>' + esc(mv) + '</td>' + (o.ordered ? '<td>' + esc(ov) + '</td>' : '') + '</tr>'; }
       function side(x, k) { return [x[k + 't'], x[k + 'w']].filter(Boolean).join(' '); }
       var sizes = s.tpl ? row('רוחב חזית (מ"מ)', ['bw'], s.bw || '', a.bw || (a.tpl ? '' : SH.dimsText(a))) + row('עומק (מ"מ)', ['lw', 'rw'], s.d || '', a.d || '') + row('גובה (מ"מ)', ['h', 'w'], s.h || '', a.h || '') +
-          '<tr><th>הנקודה האדומה</th><td' + (o.ordered ? ' colspan="2"' : '') + '>' + esc(SH.dotText(s)) + '</td></tr>'
+          '<tr><th>הנקודה האדומה</th><td' + (o.ordered ? ' colspan="2"' : '') + '>' + esc(SH.dotText(s)) + '</td></tr>' +
+          // the glass by the red dot, against the order (the dot moves the glass: Meir, 13/12/2026)
+          (fl.gw || fl.gd ? row('זכוכית לפי הנקודה (מ"מ)', ['gw', 'gd'], 'חזית ' + SH.dotOf(s).x + ' · עומק ' + SH.dotOf(s).y, 'חזית ' + SH.dotOf(a).x + ' · עומק ' + SH.dotOf(a).y) : '')
         : SH.hasSides(s) || SH.hasSides(a) ? row('שמאל (מ"מ)', ['lt', 'lw'], side(s, 'l'), side(a, 'l')) + row('חזית (מ"מ)', ['bt', 'bw'], side(s, 'b'), side(a, 'b')) + row('ימין (מ"מ)', ['rt', 'rw'], side(s, 'r'), side(a, 'r')) + row('גובה (מ"מ)', ['h', 'w'], s.h || '', SH.hasSides(a) ? a.h || '' : SH.dimsText(a))
         : row('מידות', ['w', 'h'], SH.dimsText(s), SH.dimsText(a));
       return '<div class="p-sh"><h2 class="p-sec">' + esc(s.room || 'מקלחון ' + (i + 1)) + ((dfp.rows[i] || {}).added ? ' · נוסף במדידה' : '') + '</h2><table class="p-kit">' + (o.ordered ? '<thead><tr><th></th><th>נמדד</th><th>הוזמן</th></tr></thead>' : '') + '<tbody>' +
@@ -340,7 +342,8 @@
         row('ציפוי ננו', ['nano'], SH.nanoName(s) || 'ללא', SH.nanoName(a) || 'ללא') + sizes +
         (s.sys ? '<tr><th>מערכת הזזה</th><td' + (o.ordered ? ' colspan="2"' : '') + '>' + esc(s.sys) + '</td></tr>' : '') + (s.notes ? '<tr><th>הערות</th><td colspan="2">' + esc(s.notes) + '</td></tr>' : '') + '</tbody></table>' +
         (SH.panels(s).length ? '<table class="p-kit p-parts"><thead><tr><th>חלק</th><th>צד</th><th>סוג</th><th>רוחב</th><th>גובה</th><th>ידית / כיוון</th><th>שיפוע</th><th>חיתוך</th></tr></thead><tbody>' + SH.panels(s).map(function (p) {
-          return '<tr><th>' + p.letter + '</th><td>' + SH.sideName(p.side) + '</td><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + (p.manual ? '' : ' (אוטו׳)') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+          var pc = fl['p' + p.i];
+          return '<tr' + (pc ? ' class="p-chg' + (pc.material ? ' big' : '') + '"' : '') + '><th>' + p.letter + '</th><td>' + SH.sideName(p.side) + '</td><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + (p.manual ? '' : ' (אוטו׳)') + (pc ? ' (הוזמן ' + pc.from + ')' : '') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
         (SH.planSvg(s) ? '<div class="p-plan">' + SH.planSvg(s) + '</div>' : '') + (s.sketch && by[s.sketch] ? '<img class="p-skimg" src="' + by[s.sketch] + '" alt="">' : '') +
         ((s.photos || []).length ? '<div class="p-photos">' + s.photos.filter(function (id) { return by[id]; }).map(function (id) { return '<img src="' + by[id] + '" alt="">'; }).join('') + '</div>' : '') + '</div>';
     }).join('');

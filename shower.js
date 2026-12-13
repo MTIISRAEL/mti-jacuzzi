@@ -73,7 +73,9 @@
   }
   function panels(s) {
     var sd = sidesOf(s); if (!sd) return [];
-    var d = nums(s.d)[0] || 0, bw = nums(s.bw)[0] || 0, h = nums(s.h)[0] || 0, pv = Array.isArray(s.pv) ? s.pv : [], out = [], i = 0;
+    // the glass lengths come from the red dot (Meir, 13/12/2026): the front is X long, a glass side is Y long;
+    // without a dot they are the front width and the depth, as before
+    var dt = dotOf(s), d = dt.y || 0, bw = dt.x || 0, h = nums(s.h)[0] || 0, pv = Array.isArray(s.pv) ? s.pv : [], out = [], i = 0;
     ['l', 'b', 'r'].forEach(function (k) {
       var list = sd[k]; if (!list) return;
       var len = k === 'b' ? bw : d, first = i, fixed = 0, auto = 0;
@@ -141,7 +143,7 @@
   // "רוחב 913 · עומק 806 · גובה 1900 מ"מ"; the earlier side fields; an old order: "80/90 × 190 ס"מ"
   function dimsText(s) {
     if (!s) return '';
-    if (s.tpl || s.d) { var p = [s.bw ? 'רוחב ' + s.bw : '', s.d ? 'עומק ' + s.d : '', s.h ? 'גובה ' + s.h : ''].filter(Boolean); return p.length ? p.join(' · ') + ' מ"מ' : ''; }
+    if (s.tpl || s.d) { var g = s.tpl ? dotOf(s) : { x: nums(s.bw)[0], y: nums(s.d)[0] }, p = [g.x ? 'רוחב ' + g.x : '', g.y ? 'עומק ' + g.y : '', s.h ? 'גובה ' + s.h : ''].filter(Boolean); return p.length ? p.join(' · ') + ' מ"מ' : ''; }
     if (hasSides(s)) {
       var q = SIDES.map(function (x) { var t = s[x[0] + 't'], w = s[x[0] + 'w']; return t || w ? x[1] + ' ' + [t, w].filter(Boolean).join(' ') : ''; }).filter(Boolean);
       if (s.h) q.push('גובה ' + s.h);
@@ -346,7 +348,7 @@
   // 5 cm (50 mm) or more (2-3 cm makes no difference to the price, 5 cm costs extra: Meir, 10/12/2026). Smaller differences are only shown.
   // Sizes are compared in mm, side by side; an old order written in cm is turned into mm first.
   var SIZE_LIMIT = 50, DLBL = { struct: 'מבנה', w: 'רוחב', h: 'גובה', glass: 'סוג זכוכית', finish: 'צבע פרזול', nano: 'ננו',
-    lt: 'צד שמאל', bt: 'חזית', rt: 'צד ימין', lw: 'אורך שמאל', bw: 'אורך חזית', rw: 'אורך ימין' };
+    lt: 'צד שמאל', bt: 'חזית', rt: 'צד ימין', lw: 'אורך שמאל', bw: 'אורך חזית', rw: 'אורך ימין', gw: 'אורך הזכוכית בחזית', gd: 'עומק' };
   function widths(s) { return hasSides(s) ? SIDES.map(function (x) { return nums(s[x[0] + 'w'])[0]; }).filter(function (n) { return n != null; }).map(toMM) : nums(s.w).map(toMM); }
   function diffShowers(ordered, measured) {
     var out = { rows: [], material: false, lines: [] }; if (!ordered) return out;
@@ -364,7 +366,22 @@
         if (x && x !== y) flag(k, x, y, true); // nothing ordered for this field: whatever Eli writes is not a change
       });
       if (nanoOf(a) !== nanoOf(b)) flag('nano', nanoName(a) || 'ללא', nanoName(b) || 'ללא', true);
-      if (hasSides(a) && hasSides(b)) {
+      if (a.tpl && b.tpl) {
+        // the glass as it will be cut: the front is the red dot's X, the depth its Y (they follow the width / depth when the dot is empty).
+        // So whatever the measurer moves (the width, the depth or the dot), the office sees it here (Meir, 13/12/2026).
+        var ea = dotOf(a), eb = dotOf(b), sdb = sidesOf(b) || {};
+        if (ea.x && eb.x && ea.x !== eb.x) { var dw = Math.abs(ea.x - eb.x); flag('gw', String(ea.x), String(eb.x), dw >= SIZE_LIMIT, dw); }
+        // the depth only changes the glass when a side is glass; on a front only it moves the glass (shown, not a price change)
+        if (ea.y && eb.y && ea.y !== eb.y) { var dd = Math.abs(ea.y - eb.y); flag('gd', String(ea.y), String(eb.y), (sdb.l || sdb.r) && dd >= SIZE_LIMIT, dd); }
+        // a panel width the measurer typed himself (not the even split), against what that panel was in the order
+        if (a.tpl === b.tpl && !a.mir === !b.mir) {
+          var pa = panels(a); panels(b).forEach(function (q, j) {
+            var p0 = pa[j]; if (!q.manual || !p0 || !p0.w || p0.w === q.w) return;
+            var dp = Math.abs(p0.w - q.w); row.fields['p' + j] = { from: String(p0.w), to: String(q.w), material: dp >= SIZE_LIMIT, by: dp, letter: q.letter };
+            if (dp >= SIZE_LIMIT) { out.material = true; out.lines.push('מקלחון ' + (i + 1) + ' · חלק ' + q.letter + ': ' + p0.w + ' ← ' + q.w + ' (' + dp + ' מ"מ)'); }
+          });
+        }
+      } else if (hasSides(a) && hasSides(b)) {
         SIDES.forEach(function (x) {
           var t = x[0] + 't', w = x[0] + 'w';
           if (a[t] && a[t] !== b[t]) flag(t, a[t], b[t], true);
@@ -389,10 +406,11 @@
   function shLine(s, row) {
     var f = (row && row.fields) || {};
     function val(k, v) { var d = f[k]; if (!d) return esc(v); return '<span class="wchg' + (d.material ? ' big' : '') + '">' + esc(v || 'ריק') + ' <s>' + esc(d.from) + '</s></span>'; }
-    var dk = ['lt', 'bt', 'rt', 'lw', 'bw', 'rw', 'h', 'w'].filter(function (k) { return f[k]; }), dims = dimsText(s);
+    var dk = ['lt', 'bt', 'rt', 'lw', 'bw', 'rw', 'h', 'w', 'gw', 'gd'].filter(function (k) { return f[k]; }), dims = dimsText(s);
     if (dk.length) dims = '<span class="wchg' + (dk.some(function (k) { return f[k].material; }) ? ' big' : '') + '">' + esc(dims || 'ריק') + ' <s>' + esc(dimsText(row.a)) + '</s></span>';
     else dims = esc(dims);
-    return [s.struct ? val('struct', s.struct) : '', dims, s.glass ? val('glass', canon(s.glass)) : '', s.finish ? 'פרזול ' + val('finish', canon(s.finish)) : '', nanoOf(s) || f.nano ? val('nano', nanoName(s) || 'ללא ננו') : ''].filter(Boolean).join(' · ');
+    var pch = Object.keys(f).filter(function (k) { return /^p\d+$/.test(k); }).map(function (k) { var d = f[k]; return '<span class="wchg' + (d.material ? ' big' : '') + '">חלק ' + d.letter + ' ' + esc(d.to) + ' <s>' + esc(d.from) + '</s></span>'; }).join(' ');
+    return [s.struct ? val('struct', s.struct) : '', dims, s.tpl && (s.dx || s.dy) ? esc('נקודה אדומה: ' + dotText(s)) : '', pch, s.glass ? val('glass', canon(s.glass)) : '', s.finish ? 'פרזול ' + val('finish', canon(s.finish)) : '', nanoOf(s) || f.nano ? val('nano', nanoName(s) || 'ללא ננו') : ''].filter(Boolean).join(' · ');
   }
 
   // ---------- the card ----------
