@@ -128,3 +128,20 @@ body.wmine .board2 { display: block; }
 .wf-dot { border: 1.5px solid #e3a6a6; background: #fdf3f3; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
 .dotmark { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #c62828; vertical-align: middle; }
 #printArea .p-parts td, #printArea .p-parts th { font-size: 10pt; padding: 2pt 4pt; }
+
+/* the elevation (היטל): every glass panel as seen from outside, in letter order */
+.shelev { display: block; width: 100%; max-height: 380px; background: #fff; margin-top: 6px; }
+.shelev text { fill: #1d2b36; font-family: inherit; }
+.shelev text.plet { font-weight: 700; fill: #0b5f8f; }
+.shelev text.ew { fill: #0b5f8f; }
+.shelev .eg { fill: #e3f2fc; stroke: #2f8fd0; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.shelev .ed { fill: #d3e8f5; stroke: #0b5f8f; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.shelev .ecut { fill: #fff; stroke: #c62828; stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-dasharray: 4 3; }
+.shelev .ehg { fill: #5f6b75; }
+.shelev .ehd { fill: #0b5f8f; }
+.shelev .ear { stroke: #0b5f8f; }
+.shelev .efl { stroke: #8a939b; }
+.shelev .ebr { stroke: #8a939b; fill: none; }
+.wf-unit { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 6px 10px; font-weight: 600; }
+#printArea .p-views { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8pt; align-items: start; }
+@media print { .shelev { max-height: 300px; } }

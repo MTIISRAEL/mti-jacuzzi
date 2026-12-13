@@ -66,8 +66,10 @@
       '<label>צבע פרזול<select data-k="finish">' + SH.keepOpts(SH.FINISH, s.finish, 'בחירה') + '</select></label>' +
       '<label>סוג זכוכית<select data-k="glass">' + SH.keepOpts(SH.GLASS, s.glass, 'בחירה') + '</select></label>' +
       '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>' +
+      '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
       partsHtml(i) + dotHtml(i) +
       '<div class="wf-lbl">מבט על, כמו ב-Designer (נבנה לבד מהמבנה והמידות)</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(s) || '<p class="who">בוחרים מבנה מהרשימה, והמבט ייבנה כאן.</p>') + '</div>' + SH.PLAN_LEGEND +
+      '<div class="wf-lbl">היטל: כל זכוכית במבט מבחוץ, לפי סדר האותיות (צד שמאל, חזית, צד ימין)</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(s) + '</div>' +
       (x.sketch || x.padOn ? '<div class="wf-lbl">שרטוט ידני</div><div class="wf-pad"><canvas width="1100" height="700" data-pad="' + i + '"></canvas></div>' +
         '<div class="row"><button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>'
         : '<div class="row"><button class="btn small" type="button" data-wfpadon="' + i + '">+ שרטוט ידני (רק למקרה מיוחד)</button></div>') +
@@ -109,6 +111,8 @@
   function replan(sec) {
     var x = F.showers[+sec.dataset.i], el = sec.querySelector('[data-plan]'); if (!x) return;
     if (el) el.innerHTML = SH.planSvg(x.s) || '';
+    var ev = sec.querySelector('[data-elev]'); if (ev) ev.innerHTML = SH.elevSvg(x.s);
+    var uw = sec.querySelector('[data-unit]'); if (uw) { uw.textContent = SH.unitWarn(x.s); uw.hidden = !uw.textContent; }
     SH.panels(x.s).forEach(function (p) { var f = sec.querySelector('[data-pv="' + p.i + ':w"]'); if (f) f.placeholder = 'אוטו׳ ' + (p.manual ? '' : p.w || ''); });
     var d = SH.dotOf(x.s), fx = sec.querySelector('[data-k="dx"]'), fy = sec.querySelector('[data-k="dy"]'); if (fx) fx.placeholder = d.x || ''; if (fy) fy.placeholder = d.y || '';
   }
@@ -279,7 +283,7 @@
     var sk = {}; (d.sketches || []).forEach(function (x) { sk[x.i] = x.data; });
     $('custSketch').innerHTML = '<div class="wrap">' + (d.showers || []).map(function (s, i) {
       return '<div class="wf-card"><h3>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</h3><dl class="spec">' + [['מבנה', s.struct], ['מידות', SH.dimsText(s)], ['זכוכית', s.glass ? SH.canon(s.glass) + (d.thick ? ' · ' + d.thick + ' מ"מ' : '') : ''], ['פרזול', SH.canon(s.finish)], ['ציפוי ננו', SH.nanoName(s)], ['הערות', s.notes]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
-        (SH.planSvg(s) ? '<div class="wf-plan">' + SH.planSvg(s) + '</div>' + SH.PLAN_LEGEND : '') + (sk[i] ? '<img class="wf-skimg" src="' + sk[i] + '" alt="שרטוט">' : '') + '</div>';
+        (SH.planSvg(s) ? '<div class="wf-plan">' + SH.planSvg(s) + '</div>' + SH.PLAN_LEGEND + '<div class="wf-plan">' + SH.elevSvg(s) + '</div>' : '') + (sk[i] ? '<img class="wf-skimg" src="' + sk[i] + '" alt="שרטוט">' : '') + '</div>';
     }).join('') + (d.door ? '<div class="wf-card"><b>טווח פתיחת הדלת:</b> ' + (d.door.ok ? 'תקין' : 'פתיחה מוגבלת' + (d.door.note ? ': ' + esc(d.door.note) : '')) + '</div>' : '') +
       '<div class="wf-card"><h3>תנאים</h3><ol class="wf-terms">' + (d.terms || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p class="wf-decl">' + esc(d.declare || '') + '</p></div></div>';
     var bx = $('custApprove'); bx.hidden = false;
@@ -344,7 +348,7 @@
         (SH.panels(s).length ? '<table class="p-kit p-parts"><thead><tr><th>חלק</th><th>צד</th><th>סוג</th><th>רוחב</th><th>גובה</th><th>ידית / כיוון</th><th>שיפוע</th><th>חיתוך</th></tr></thead><tbody>' + SH.panels(s).map(function (p) {
           var pc = fl['p' + p.i];
           return '<tr' + (pc ? ' class="p-chg' + (pc.material ? ' big' : '') + '"' : '') + '><th>' + p.letter + '</th><td>' + SH.sideName(p.side) + '</td><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + (p.manual ? '' : ' (אוטו׳)') + (pc ? ' (הוזמן ' + pc.from + ')' : '') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
-        (SH.planSvg(s) ? '<div class="p-plan">' + SH.planSvg(s) + '</div>' : '') + (s.sketch && by[s.sketch] ? '<img class="p-skimg" src="' + by[s.sketch] + '" alt="">' : '') +
+        (SH.planSvg(s) ? '<div class="p-views"><div class="p-plan">' + SH.planSvg(s) + '</div><div class="p-plan">' + SH.elevSvg(s) + '</div></div>' : '') + (s.sketch && by[s.sketch] ? '<img class="p-skimg" src="' + by[s.sketch] + '" alt="">' : '') +
         ((s.photos || []).length ? '<div class="p-photos">' + s.photos.filter(function (id) { return by[id]; }).map(function (id) { return '<img src="' + by[id] + '" alt="">'; }).join('') + '</div>' : '') + '</div>';
     }).join('');
     h += '<div class="p-sh"><h2 class="p-sec">טווח פתיחת הדלת</h2><p>' + (o.door ? (o.door.ok ? 'תקין' : 'פתיחה מוגבלת' + (o.door.note ? ': ' + esc(o.door.note) : '')) : '—') + '</p>' +

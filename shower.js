@@ -237,6 +237,65 @@
     var pad = fs * 0.5, vb = [box[0] - pad, box[1] - pad, box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2].map(r);
     return '<svg class="shplan" xmlns="http://www.w3.org/2000/svg" viewBox="' + vb.join(' ') + '" role="img" aria-label="מבט על של המקלחון">' + out.join('') + '</svg>';
   }
+  // ---------- the elevation (היטל), as the Designer's side view / manufacture report ----------
+  // Every glass panel as seen from outside facing its side, unfolded in letter order: the left side, the front, the right side.
+  // A panel shows its letter, width and height; a door its hinges and handle; a sliding door its arrow; a slope as the lowered
+  // top corner on its side; a cut as the notch at the bottom. Drawn in mm (slopes are drawn larger so they can be seen).
+  function elevSvg(s) {
+    s = s || {};
+    var ps = panels(s); if (!ps.length) return '';
+    var H = nums(s.h)[0] || 1900, tot = ps.reduce(function (a, p) { return a + (p.w || 500); }, 0), S = Math.max(H, tot);
+    var fs = S / 26, gapP = S * 0.012, gapS = S * 0.06, out = [], x = 0, groups = [], box = [0, -fs * 3, 0, H + fs * 2.6];
+    function r(n) { return Math.round(n * 10) / 10; }
+    function txt(x, y, t, cls, size, rot) { out.push('<text x="' + r(x) + '" y="' + r(y) + '" font-size="' + r(size || fs) + '" text-anchor="middle"' + (cls ? ' class="' + cls + '"' : '') + (rot ? ' transform="rotate(' + rot + ' ' + r(x) + ' ' + r(y) + ')"' : '') + '>' + esc(t) + '</text>'); }
+    function rect(x, y, w, h, cls) { out.push('<rect x="' + r(x) + '" y="' + r(y) + '" width="' + r(w) + '" height="' + r(h) + '" class="' + cls + '"/>'); }
+    var side = null;
+    ps.forEach(function (p, j) {
+      if (p.side !== side) { if (side !== null) x += gapS; side = p.side; groups.push({ k: side, x0: x, x1: x }); }
+      var w = p.w || 500, ph = p.h || (p.t === 'S' ? H : H - 15), x0 = x, x1 = x + w, top = 0, bot = ph;
+      // the outline: a slope lowers the top corner on its side; a cut at the bottom corner is a notch
+      var vis = p.sl ? Math.max(Math.abs(p.sl), H * 0.025) : 0, tl = [x0, top + (p.sl && p.sd !== 'R' ? vis : 0)], tr = [x1, top + (p.sl && p.sd === 'R' ? vis : 0)];
+      var pts = [tl, tr], cut = p.cw && p.ch, cl = p.cd !== 'R';
+      if (cut && !p.cy && !cl) pts.push([x1, bot - p.ch], [x1 - p.cw, bot - p.ch], [x1 - p.cw, bot]); else pts.push([x1, bot]);
+      if (cut && !p.cy && cl) pts.push([x0 + p.cw, bot], [x0 + p.cw, bot - p.ch], [x0, bot - p.ch]); else pts.push([x0, bot]);
+      out.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
+      if (cut && p.cy) rect(cl ? x0 : x1 - p.cw, bot - p.cy - p.ch, p.cw, p.ch, 'ecut');
+      if (p.sl) txt((x0 + x1) / 2, top + vis + fs * 1.1, 'שיפוע ' + p.sl, 'sm', fs * 0.7);
+      if (cut) txt(cl ? x0 + p.cw / 2 : x1 - p.cw / 2, bot - (p.cy || 0) - p.ch - fs * 0.3, 'חיתוך ' + p.cw + '×' + p.ch, 'sm', fs * 0.65);
+      var hgx = p.hr ? x0 : x1, hdx = p.hr ? x1 : x0, dir = p.hr ? 1 : -1;
+      if (p.t === 'D') {
+        // hinges 200 from the top and the bottom, on the hinge side; the handle on the other side
+        [200, ph - 200 - 90].forEach(function (y) { rect(hgx + (p.hr ? 0 : -60), y, 60, 90, 'ehg'); });
+        rect(hdx - dir * 70 - 12, ph / 2 - 160, 24, 320, 'ehd');
+      }
+      if (p.t === 'L') {
+        var ay = H * 0.12, al = w * 0.3, mx = (x0 + x1) / 2;
+        out.push('<line x1="' + r(mx - al * dir) + '" y1="' + r(ay) + '" x2="' + r(mx + al * dir) + '" y2="' + r(ay) + '" class="ear" stroke-width="' + r(S * 0.006) + '"/>');
+        out.push('<path d="M' + r(mx + al * dir) + ' ' + r(ay) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay - fs * 0.4) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay + fs * 0.4) + 'Z" class="ehd"/>');
+        rect(hdx - dir * 70 - 12, ph / 2 - 160, 24, 320, 'ehd');
+      }
+      txt((x0 + x1) / 2, -fs * 1.5, p.letter, 'plet', fs * 1.3);
+      txt((x0 + x1) / 2, -fs * 0.35, String(p.w || '?'), 'ew', fs * 0.85);
+      // the height on the side away from the handle (the hinge side of a door)
+      var hx2 = p.t === 'S' ? x0 + fs * 0.9 : (p.hr ? x0 + fs * 0.9 : x1 - fs * 0.6);
+      txt(hx2, ph / 2, 'H ' + ph, 'ew', fs * 0.75, -90);
+      groups[groups.length - 1].x1 = x1;
+      x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0);
+    });
+    box[2] = x;
+    out.push('<line x1="' + r(-gapS * 0.3) + '" y1="' + r(H) + '" x2="' + r(x + gapS * 0.3) + '" y2="' + r(H) + '" class="efl" stroke-width="' + r(S * 0.004) + '"/>');
+    groups.forEach(function (g) {
+      out.push('<path d="M' + r(g.x0) + ' ' + r(H + fs * 0.6) + ' V' + r(H + fs * 0.9) + ' H' + r(g.x1) + ' V' + r(H + fs * 0.6) + '" class="ebr" stroke-width="' + r(S * 0.003) + '"/>');
+      txt((g.x0 + g.x1) / 2, H + fs * 2, sideName(g.k), '', fs * 0.85);
+    });
+    var pad = fs * 0.8, vb = [box[0] - pad - gapS * 0.3, box[1] - pad, box[2] - box[0] + pad * 2 + gapS * 0.6, box[3] - box[1] + pad * 2].map(r);
+    return '<svg class="shelev" xmlns="http://www.w3.org/2000/svg" viewBox="' + vb.join(' ') + '" role="img" aria-label="היטל המקלחון מבחוץ">' + out.join('') + '</svg>';
+  }
+  // a size under 300 looks like cm: every size here is in mm (the elevation and the glass go wrong otherwise)
+  function unitWarn(s) {
+    var bad = ['bw', 'd', 'h', 'dx', 'dy'].filter(function (k) { var v = nums(s && s[k])[0]; return v > 0 && v < 300; });
+    return bad.length ? 'נראה שחלק מהמידות בס"מ. כל המידות כאן במ"מ (למשל 1600 ולא 160, 1900 ולא 190).' : '';
+  }
   var PLAN_LEGEND = '<div class="shlegend"><span class="lw">קיר</span><span class="lg">זכוכית קבועה</span><span class="ld">דלת (נפתחת החוצה) / דלת נגררת (החץ) / הרמוניקה</span><span class="lr">הנקודה האדומה: הנקודה הפנימית שממנה מתוכננת הזכוכית</span></div>';
   // structures as the office writes them in the measuring calendar; free text is allowed too
   var STRUCT = ['חזית קבוע ודלת', 'חזית 2 קבועים ודלת', 'חזית קבוע ו-2 דלתות', 'חזית הזזה', 'חזית הזזה מסילה מוסתרת', 'פינתי קבוע ודלת', 'פינתי 2 קבועים 2 דלתות',
@@ -459,7 +518,7 @@
         '<input readonly dir="ltr" value="' + esc(wl) + '" onfocus="this.select()" aria-label="הקישור ללקוח"></div></div>'; }
     var sh = o.showers || [], df = diffShowers(o.ordered && o.ordered.showers, sh);
     if (sh.length) h += (o.ordered ? '<div class="who">מה שנמדד. ליד כל שינוי מופיע מה שהוזמן (מחוק); בצבע חזק: שינוי שמשפיע על המחיר.</div>' : '') + '<ol class="shlist">' + sh.map(function (s, i) {
-      return '<li><b>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</b>' + (df.rows[i] && df.rows[i].added ? ' <span class="wchg big">נוסף במדידה</span>' : '') + '<span>' + shLine(s, df.rows[i]) + '</span>' + (planSvg(s) ? '<details class="shpl"><summary>מבט על</summary>' + planSvg(s) + PLAN_LEGEND + '</details>' : '') + '</li>';
+      return '<li><b>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</b>' + (df.rows[i] && df.rows[i].added ? ' <span class="wchg big">נוסף במדידה</span>' : '') + '<span>' + shLine(s, df.rows[i]) + '</span>' + (planSvg(s) ? '<details class="shpl"><summary>מבט על והיטל</summary>' + planSvg(s) + PLAN_LEGEND + elevSvg(s) + '</details>' : '') + '</li>';
     }).join('') + '</ol>' + df.rows.filter(function (r) { return r.removed; }).map(function (r) { return '<div class="wchg big">מקלחון ' + (r.i + 1) + ' שהוזמן ירד במדידה</div>'; }).join('');
     else if (!o.legacy) h += '<div class="who">עוד לא נרשמו מקלחונים בהזמנה.</div>';
     if (o.stage === 'wNotClosed' && ctx && ctx.isOffice()) h += '<button class="btn danger" type="button" data-wcancel="' + esc(o.id) + '">הלקוח ויתר, סוגרים את ההזמנה</button>';
@@ -678,7 +737,7 @@
   function alertMsg(s) { var b = document.getElementById('banner'); if (b) { b.hidden = false; b.textContent = s; } }
 
   var SHX = window.MTI_SHOWER = { stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
-    sizeFields: sizeFields, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
+    sizeFields: sizeFields, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, elevSvg: elevSvg, unitWarn: unitWarn, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
     TPL: TPL, tplOf: tplOf, tplName: tplName, sideName: sideName, handleText: handleText, panels: panels, panelText: panelText, dotOf: dotOf, dotText: dotText, syncSides: syncSides, DIRS: DIRS, SLIDE: SLIDE, waitWord: 'נמדדו ולא נסגרו',
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,
