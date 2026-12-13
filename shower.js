@@ -129,7 +129,8 @@
     s = s || {};
     var t = tplOf(s), inp = function (k, label, ph) { return '<label>' + label + '<input ' + attr + '="' + k + '" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="' + (ph || 'מ&quot;מ') + '" value="' + esc(s[k]) + '"></label>'; };
     return '<label class="sh-struct">מבנה<select ' + attr + '="tpl">' + tplOpts(s.tpl) + '</select></label>' +
-      '<label>כיוון<select ' + attr + '="mir"><option value="">כמו בשם</option><option value="1"' + (s.mir ? ' selected' : '') + '>הפוך (מראה)</option></select></label>' +
+      // the direction is the measurer's (his form, data-k); the office's order form does not ask it (Meir, 13/12/2026), it only keeps what Eli set
+      (attr === 'data-k' ? '<label>כיוון<select ' + attr + '="mir"><option value="">כמו בשם</option><option value="1"' + (s.mir ? ' selected' : '') + '>הפוך (מראה)</option></select></label>' : s.mir ? '<input type="hidden" ' + attr + '="mir" value="1">' : '') +
       (t && t.slide ? '<label>מערכת הזזה<select ' + attr + '="sys">' + keepOpts(SLIDE, s.sys, 'בחירה') + '</select></label>' : '') +
       inp('bw', 'רוחב חזית (מ"מ)') + inp('d', 'עומק (מ"מ)') + inp('h', 'גובה (מ"מ)') +
       (!t && s.struct ? '<input type="hidden" ' + attr + '="struct" value="' + esc(s.struct) + '"><div class="who shold">מבנה מההזמנה: ' + esc(s.struct) + '</div>' : '') +
