@@ -136,11 +136,19 @@
       if (len && slides) len += slides * SLIDE_OVERLAP;
       list.forEach(function (p, j) { var w = nums((pv[first + j] || {}).w)[0]; if (w) fixed += w; else auto++; });
       var each = auto && len ? Math.max(0, Math.round((len - fixed) / auto)) : 0;
-      list.forEach(function (p) {
+      list.forEach(function (p, j) {
         var v = pv[i] || {}, w = nums(v.w)[0];
+        // the panel's outer edges (left / right as seen from outside): a side's ends touch a wall or the glass of the next side
+        // (the left side runs back → front, the front left → right, the right side front → back)
+        var le = '', re = '';
+        if (j === 0) le = k === 'l' ? 'wall' : k === 'b' ? (sd.l ? 'glass' : 'wall') : 'glass';
+        if (j === list.length - 1) re = k === 'l' ? 'glass' : k === 'b' ? (sd.r ? 'glass' : 'wall') : 'wall';
+        // a fixed panel gets 2 clamps on each outer edge unless the measurer says otherwise (Meir, 13/12/2026)
+        var clAuto = le === 'wall' || re === 'wall' ? 'w' : le === 'glass' || re === 'glass' ? 'g' : '';
+        var cl = p.t !== 'S' ? '' : v.cl === 'none' ? '' : v.cl || clAuto;
         out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: w || each, manual: !!w, h: h ? (p.t === 'S' ? h : h - 15) : 0,
           sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L',
-          hd: p.t === 'D' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', cl: p.t === 'S' ? v.cl || '' : '', sb: p.t === 'S' ? v.sb || '' : '' });
+          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', cl: cl, le: le, re: re, sb: p.t === 'S' ? v.sb || '' : '' });
         i++;
       });
     });
@@ -150,10 +158,11 @@
   // and on a fixed panel its clamps (זוויות), a support bar with its bracket, and a towel bar (מתלה מגבת).
   // The Designer's names: buttonHandle / straightHandle / hanger, G_W_90_clamp / G_G_90_clamp, supportBar with support1–4.
   var HANDLES = [['b', 'ידית כפתור'], ['s', 'ידית ישרה'], ['h', 'מתלה מגבת (ידית)']];
-  var CLAMPS = [['', 'בלי זוויות'], ['w', 'זוויות לקיר'], ['g', 'זוויות לזכוכית']];
+  // '' = by the panel (2 clamps on each edge that touches a wall or glass); 'none' = no clamps
+  var CLAMPS = [['', '2 זוויות (לפי המקום)'], ['w', '2 זוויות לקיר'], ['g', '2 זוויות לזכוכית'], ['none', 'בלי זוויות']];
   var BARS = [['', 'בלי מוט תמיכה'], ['w45', 'מוט תמיכה לקיר 45°'], ['w90', 'מוט תמיכה לקיר 90°'], ['g', 'מוט תמיכה לזכוכית'], ['gu', 'מוט תמיכה לזכוכית, U מסתובב']];
   function pick(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ''; }
-  function hwText(p) { return [p.t === 'D' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.cl) : '', p.sb ? pick(BARS, p.sb) : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
+  function hwText(p) { return [p.t === 'D' || p.t === 'L' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.cl) + (p.le && p.re ? ' (בשני הצדדים)' : '') : '', p.sb ? pick(BARS, p.sb) : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
   function sideName(k) { return k === 'l' ? 'צד שמאל' : k === 'r' ? 'צד ימין' : 'חזית'; }
   function handleText(p) { return p.t === 'D' ? (p.hm ? 'הרמוניקה, ' : '') + 'ידית ' + (p.hr ? 'ימין' : 'שמאל') : p.t === 'L' ? 'נגררת ' + (p.hr ? 'ימינה' : 'שמאלה') : ''; }
   // one panel in a line: "B · דלת 296 × 1885 · ידית ימין · שיפוע 5 שמאל · חיתוך 326×461 מלמטה 0 שמאל"
@@ -346,22 +355,24 @@
       if (p.sl) txt((x0 + x1) / 2, top + vis + fs * 1.1, 'שיפוע ' + p.sl, 'sm', fs * 0.7);
       if (cut) txt(cl ? x0 + p.cw / 2 : x1 - p.cw / 2, bot - (p.cy || 0) - p.ch - fs * 0.3, 'חיתוך ' + p.cw + '×' + p.ch, 'sm', fs * 0.65);
       var hgx = p.hr ? x0 : x1, hdx = p.hr ? x1 : x0, dir = p.hr ? 1 : -1;
-      if (p.t === 'D') {
-        // hinges 200 from the top and the bottom, on the hinge side; the handle on the other side
-        [200, ph - 200 - 90].forEach(function (y) { rect(hgx + (p.hr ? 0 : -60), y, 60, 90, 'ehg'); });
+      if (p.t === 'L') { hdx = p.hr ? x0 : x1; }
+      if (p.t === 'D' || p.t === 'L') {
+        // a door: hinges 200 from the top and the bottom, on the hinge side; the handle on the other side
+        if (p.t === 'D') [200, ph - 200 - 90].forEach(function (y) { rect(hgx + (p.hr ? 0 : -60), y, 60, 90, 'ehg'); });
+        var hs = hdx === x1 ? 1 : -1;
         // the handle at 945 from the floor, as the Designer puts it: a knob, a straight handle, or a towel bar across the door
         var hy0 = ph - 945;
         var bw2 = Math.min(280, (x1 - x0) / 2 - 40), bd = Math.min(255, bw2 - 25);
         if (p.hd === 'h') { rect((x0 + x1) / 2 - bw2, hy0 - 12, bw2 * 2, 24, 'ehd'); [-bd, bd].forEach(function (d) { out.push('<circle cx="' + r((x0 + x1) / 2 + d) + '" cy="' + r(hy0) + '" r="22" class="ehg"/>'); }); }
-        else if (p.hd === 's') rect(hdx - dir * 50 - 12, hy0 - 115, 24, 230, 'ehd');
-        else out.push('<circle cx="' + r(hdx - dir * 50) + '" cy="' + r(hy0) + '" r="38" class="ehd"/>');
+        else if (p.hd === 's') rect(hdx - hs * 50 - 12, hy0 - 115, 24, 230, 'ehd');
+        else out.push('<circle cx="' + r(hdx - hs * 60) + '" cy="' + r(hy0) + '" r="38" class="ehd"/>');
       }
       if (p.tw) { var ty0 = ph - 945, tw2 = Math.min(280, (x1 - x0) / 2 - 40), td = Math.min(255, tw2 - 25); rect((x0 + x1) / 2 - tw2, ty0 - 12, tw2 * 2, 24, 'ehd'); [-td, td].forEach(function (d) { out.push('<circle cx="' + r((x0 + x1) / 2 + d) + '" cy="' + r(ty0) + '" r="22" class="ehg"/>'); }); }
       if (p.cl) {
         // clamps 200 from the top and 215 from the bottom, on the panel's outer edges (to the wall or the next glass)
-        var first = !ps[j - 1] || ps[j - 1].side !== p.side, last = !ps[j + 1] || ps[j + 1].side !== p.side, edges = [];
-        if (first) edges.push(x0); if (last) edges.push(x1); if (!edges.length) edges.push(x0);
-        edges.forEach(function (ex) { [200, ph - 215 - 70].forEach(function (y) { rect(ex - (ex === x1 ? 50 : 0), y, 50, 70, p.cl === 'g' ? 'ecg' : 'ecw'); }); });
+        var edges = [];
+        if (p.le) edges.push([x0, p.le]); if (p.re) edges.push([x1, p.re]); if (!edges.length) edges.push([x0, p.cl === 'g' ? 'glass' : 'wall']);
+        edges.forEach(function (e) { [200, ph - 215 - 70].forEach(function (y) { rect(e[0] - (e[0] === x1 ? 50 : 0), y, 50, 70, e[1] === 'glass' ? 'ecg' : 'ecw'); }); });
       }
       if (p.sb) {
         // the support bar leaves the top of the glass towards the wall: drawn as its round end and its name
@@ -373,12 +384,11 @@
         var ay = H * 0.12, al = w * 0.3, mx = (x0 + x1) / 2;
         out.push('<line x1="' + r(mx - al * dir) + '" y1="' + r(ay) + '" x2="' + r(mx + al * dir) + '" y2="' + r(ay) + '" class="ear" stroke-width="' + r(S * 0.006) + '"/>');
         out.push('<path d="M' + r(mx + al * dir) + ' ' + r(ay) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay - fs * 0.4) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay + fs * 0.4) + 'Z" class="ehd"/>');
-        rect(hdx - dir * 70 - 12, ph / 2 - 160, 24, 320, 'ehd');
       }
       txt((x0 + x1) / 2, -fs * 1.5, p.letter, 'plet', fs * 1.3);
       txt((x0 + x1) / 2, -fs * 0.35, String(p.w || '?'), 'ew', fs * 0.85);
       // the height on the side away from the handle (the hinge side of a door)
-      var hx2 = p.t === 'S' ? x0 + fs * 0.9 : (p.hr ? x0 + fs * 0.9 : x1 - fs * 0.6);
+      var hx2 = p.t === 'S' ? x0 + fs * 0.9 : (hdx === x1 ? x0 + fs * 0.9 : x1 - fs * 0.6);
       txt(hx2, ph / 2, 'H ' + ph, 'ew', fs * 0.75, -90);
       groups[groups.length - 1].x1 = x1;
       x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0);
