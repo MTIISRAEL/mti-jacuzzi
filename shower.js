@@ -307,7 +307,7 @@
   var PAYWAY = ['מזומן', 'אשראי', 'העברה / ביט', 'לא שילם'];
   function formHtml(o, v, h, agentSel) {
     var m = v('measure') || {}, g = v('glass') || {}, ins = v('inst') || {};
-    var x = h.fInp('nNum', 'מס\' הזמנה / רכש', v('num')) +
+    var x = h.fInp('nNum', 'מס\' הזמנה / רכש (לא חובה, אפשר להוסיף אחר כך)', v('num')) +
       h.fInp('nStore', 'חנות (לא חובה)', v('store')) + h.fInp('nCust', 'לקוח', v('customer')) +
       h.fInp('nPhone', 'טלפון הלקוח', v('phone'), ' inputmode="tel" dir="ltr"') +
       h.fInp('nCity', 'עיר', v('city')) + h.fInp('nAddr', 'כתובת (רחוב, קומה, דירה)', v('address')) + agentSel +
