@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261213-113322';
+  var APP_VERSION = '20261213-122052';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -71,7 +71,7 @@
   var LOCC = { a1: 'var(--ashdod)', a2: 'var(--back)', bk: 'var(--barkan)', road: 'var(--road)', done: 'var(--ok)' };
   if (SH) Object.keys(SH.locc).forEach(function (k) { LOCC[k] = SH.locc[k]; });
   // measurer: Eli, who measures and installs showers; sees and updates the shower tab only
-  var ROLES = { admin: 'מנהל', office: 'משרד', warehouse: 'מחסן אשדוד', barkan: 'מנהל ברקן', driver: 'נהג', agent: 'סוכן', measurer: 'מודד מקלחונים' };
+  var ROLES = { admin: 'מנהל', office: 'משרד', warehouse: 'מחסן אשדוד', barkan: 'מנהל ברקן', driver: 'נהג', agent: 'סוכן', measurer: 'מודד מקלחונים', spasales: 'מכירות ספא' };
   // Field agents by name. An agent who should sign in and see only their own orders is also added under Users
   // with the role 'agent' and exactly the same name; new orders are then linked to that account.
   var AGENTS = ['רונן', 'מתן', 'יניב', 'אסתר'];
@@ -144,8 +144,9 @@
   function pickOrders() { st.orders = st.all.filter(function (o) { return kindOf(o) === st.kind; }); }
   function applyKind() {
     if (me && me.role === 'measurer') st.kind = 'shower'; // Eli sees showers only
+    if (spaOnly()) st.kind = 'spa'; // spa sales sees spa only
     useTrack(st.kind); pickOrders();
-    document.querySelectorAll('.kind').forEach(function (b) { var on = b.dataset.kind === st.kind; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.hidden = !TRACK[b.dataset.kind] || (!!me && me.role === 'measurer' && b.dataset.kind !== 'shower'); });
+    document.querySelectorAll('.kind').forEach(function (b) { var on = b.dataset.kind === st.kind; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.hidden = !TRACK[b.dataset.kind] || (!!me && me.role === 'measurer' && b.dataset.kind !== 'shower') || (spaOnly() && b.dataset.kind !== 'spa'); });
   }
   document.querySelector('.kinds').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-kind]'); if (!b || b.dataset.kind === st.kind) return;
@@ -176,7 +177,9 @@
   function isAdmin() { return me && me.role === 'admin'; }
   // a shower order may also be deleted by the shower office (test or duplicate orders); jacuzzi and spa only by a manager. Same rule in firestore.rules
   function canDelete(o) { return isAdmin() || (!!me && me.role === 'office' && kindOf(o) === 'shower'); }
-  function isOffice() { return me && (me.role === 'admin' || me.role === 'office'); }
+  // spa sales (Yochi): office work on spa orders only; she sees only the spa tab and its orders
+  function spaOnly() { return !!me && me.role === 'spasales'; }
+  function isOffice() { return me && (me.role === 'admin' || me.role === 'office' || me.role === 'spasales'); }
   function canWrite() { return me && me.role !== 'agent'; }
   function canAct(stage) { return isAdmin() || (me && stage.roles.indexOf(me.role) > -1); }
   // jacuzzi: drawn until the customer approves; spa: until the technical review is signed off
@@ -312,20 +315,20 @@
     st.loaded = false; st.err = ''; st.orders = []; st.all = [];
     show('appView');
     $('whoami').textContent = (me.name || me.email) + ' · ' + ROLES[me.role];
-    var q = me.role === 'agent' ? col.where('agentEmail', '==', me.email) : col;
+    var q = me.role === 'agent' ? col.where('agentEmail', '==', me.email) : spaOnly() ? col.where('kind', '==', 'spa') : col;
     unsub.push(q.onSnapshot(function (snap) {
       st.loaded = true; st.all = snap.docs.map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; if (kindOf(o) === 'jacuzzi' && J_OLD[o.stage]) { var ns = J_OLD[o.stage]; if (isOffice()) col.doc(o.id).update({ stage: ns }).catch(function () {}); o.stage = ns; } return o; }); pickOrders(); render();
       if (SCAN_ARG && !st.scanDone) { st.scanDone = true; try { history.replaceState(null, '', location.pathname); } catch (e) {} handleScan(SCAN_ARG); }
     }, function () { st.err = 'לא הצלחנו לטעון את ההזמנות. בדקו את החיבור ופתחו שוב.'; render(); }));
-    if (me.role !== 'agent') unsub.push(apCol.where('status', 'in', ['approved', 'changes']).onSnapshot(function (snap) {
+    if (me.role !== 'agent' && !spaOnly()) unsub.push(apCol.where('status', 'in', ['approved', 'changes']).onSnapshot(function (snap) {
       st.appr = {}; st.apprAll = []; snap.docs.forEach(function (d) { var a = d.data(); a.token = d.id; if (a.orderId) { st.appr[a.orderId] = a; st.apprAll.push(a); } });
       if (isOffice()) snap.docs.forEach(function (d) { var a = d.data(); if (a.status === 'approved' && a.orderId) autoApprove(a.orderId, d.id, a); });
       render();
     }, function () {}));
-    if (me.role !== 'agent') unsub.push(scanQ.where('done', '==', false).onSnapshot(function (snap) { if (st.loaded) processQueue(snap); else setTimeout(function () { processQueue(snap); }, 2500); }, function () {}));
-    if (isOffice()) unsub.push(counterRef.onSnapshot(function (s) { var d = s.exists ? s.data() : null; st.nextSerial = d && d.serial ? d.serial : FIRST_SERIAL; showSerial(); }, function () {}));
-    if (SH) SH.onStart();
-    if (isOffice()) unsub.push(usersCol.onSnapshot(function (snap) { users = snap.docs.map(function (d) { return Object.assign({ email: d.id }, d.data()); }); st.usersDirty = true; render(); }, function () {}));
+    if (me.role !== 'agent' && !spaOnly()) unsub.push(scanQ.where('done', '==', false).onSnapshot(function (snap) { if (st.loaded) processQueue(snap); else setTimeout(function () { processQueue(snap); }, 2500); }, function () {}));
+    if (isOffice() && !spaOnly()) unsub.push(counterRef.onSnapshot(function (s) { var d = s.exists ? s.data() : null; st.nextSerial = d && d.serial ? d.serial : FIRST_SERIAL; showSerial(); }, function () {}));
+    if (SH && !spaOnly()) SH.onStart();
+    if (isOffice() && !spaOnly()) unsub.push(usersCol.onSnapshot(function (snap) { users = snap.docs.map(function (d) { return Object.assign({ email: d.id }, d.data()); }); st.usersDirty = true; render(); }, function () {}));
     render();
   }
 
@@ -591,7 +594,7 @@
     if (a && ($('list').contains(a) || $('side').contains(a) || $('usersPanel').contains(a) || ($('sketchView').querySelector('#skExtra') || $('list')).contains(a)) && (a.tagName === 'INPUT')) { pending = true; return; }
     pending = false;
     var now = new Date();
-    $('newBtn').hidden = !isOffice(); $('usersBtn').hidden = !isAdmin(); $('scanBtn').hidden = me.role === 'agent' || st.kind === 'shower'; $('loadListBtn').hidden = !isOffice() || st.kind === 'shower'; $('shipBtn').hidden = !isOffice() || st.kind !== 'jacuzzi'; $('scanBtn').className = 'btn ' + (me.role === 'driver' || me.role === 'barkan' ? 'primary' : 'small'); applyKind();
+    $('newBtn').hidden = !isOffice(); $('usersBtn').hidden = !isAdmin(); $('scanBtn').hidden = me.role === 'agent' || spaOnly() || st.kind === 'shower'; $('loadListBtn').hidden = !isOffice() || spaOnly() || st.kind === 'shower'; $('shipBtn').hidden = !isOffice() || st.kind !== 'jacuzzi'; $('scanBtn').className = 'btn ' + (me.role === 'driver' || me.role === 'barkan' ? 'primary' : 'small'); applyKind();
     $('banner').hidden = me.role !== 'agent'; if (me.role === 'agent') $('banner').textContent = 'תצוגה בלבד: כאן רואים איפה כל ' + TR.word + ' של הלקוחות שלך ומתי הוא צפוי ' + (st.kind === 'shower' ? 'להיות מורכב.' : 'לרדת.');
     if (SH && SH.renderMine()) { renderUsers(); return; } // Eli (measurer): his own screen of measurements, service calls and pickups
     renderTiles(now); renderFilters(); renderForm(); renderUsers(); renderAlerts(); renderShip(); renderList(now); renderSide(now); refreshSketchSend();
