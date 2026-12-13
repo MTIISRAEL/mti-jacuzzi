@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261213-134137';
+  var APP_VERSION = '20261213-135038';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -31,7 +31,8 @@
     { k: 'draft',     n: 'טיוטת מכירה',          loc: 'a1',   who: 'משרד',          roles: ['office'],                t: 2, done: 'המפרט מוכן, לבדיקה טכנית' },
     { k: 'tech',      n: 'בדיקה טכנית',          loc: 'a1',   who: 'קובי',          roles: [],                        t: 2, done: 'הבדיקה הטכנית אושרה' },
     // a sold spa waits here until the customer asks for delivery: no clock, no lateness; only then the production chain starts
-    { k: 'waitReq',   n: 'ממתין לבקשת אספקה',    loc: 'a1',   who: 'משרד',          roles: ['office'],                t: 0, wait: true, done: 'הלקוח ביקש אספקה' },
+    // Shlomi in Barkan may ask for the kit himself (Meir, 13/12/2026): for him the button reads "בקשת קיט לספא"
+    { k: 'waitReq',   n: 'ממתין לבקשת אספקה',    loc: 'a1',   who: 'משרד / שלומי בברקן', roles: ['office', 'barkan'],    t: 0, wait: true, done: 'הלקוח ביקש אספקה', doneBk: 'בקשת קיט לספא' },
     { k: 'kitList',   n: 'הכנת קיט',             loc: 'a1',   who: 'משרד',          roles: ['office'],                t: 1, done: 'רשימת הקיט הועברה לליקוט' },
     { k: 'picking',   n: 'ליקוט',                loc: 'a1',   who: 'מחסן אשדוד',    roles: ['warehouse'],             t: 1, done: 'הליקוט הסתיים' },
     { k: 'kitSent',   n: 'קיט נשלח לברקן',       loc: 'a1',   who: 'מחסן אשדוד',    roles: ['warehouse'],             t: 1, done: 'הקיט נשלח לברקן' },
@@ -181,6 +182,7 @@
   function spaOnly() { return !!me && me.role === 'spasales'; }
   function isOffice() { return me && (me.role === 'admin' || me.role === 'office' || me.role === 'spasales'); }
   function canWrite() { return me && me.role !== 'agent'; }
+  function doneTxt(stage) { return (me && me.role === 'barkan' && stage.doneBk) || stage.done; }
   function canAct(stage) { return isAdmin() || (me && stage.roles.indexOf(me.role) > -1); }
   // jacuzzi: drawn until the customer approves; spa: until the technical review is signed off
   function canDraw(o) { return isOffice() && IDX[o.stage] <= (kindOf(o) === 'spa' ? IDX.tech : IDX.approval); }
@@ -454,7 +456,7 @@
           if (f.s.k === TR.kitStage && !kitNow(o).length) blockTxt = 'הרשימה ריקה. מוסיפים לפחות פריט אחד.';
           if (kindOf(o) === 'spa' && f.s.k === 'picking' && !o.equipLoc) blockTxt = 'לפני שהקיט יוצא בוחרים מקום איבזור (למעלה בכרטיס).';
           if (f.s.k === 'approval' && MODEL[o.model]) { if (!o.sketch) blockTxt = 'אי אפשר לאשר לפני שיש שרטוט.'; else if (o.sketchBlocking) blockTxt = 'בשרטוט יש בעיה מסומנת באדום. צריך לתקן לפני אישור.'; }
-          h += '<button class="btn primary big" type="button" data-next="' + id + '"' + (busy || (blockTxt ? ' disabled' : '')) + '>' + f.s.done + (f.s.k === 'inspect' && o.panel ? ' (כולל פאנל)' : '') + '</button>';
+          h += '<button class="btn primary big" type="button" data-next="' + id + '"' + (busy || (blockTxt ? ' disabled' : '')) + '>' + doneTxt(f.s) + (f.s.k === 'inspect' && o.panel ? ' (כולל פאנל)' : '') + '</button>';
           if (blockTxt) h += '<div class="who">' + blockTxt + '</div>';
           // the customer already approved a drawing with the order (e.g. through the store): skip sending it for approval
           if (kindOf(o) === 'jacuzzi' && IDX[o.stage] <= IDX.approval) {
@@ -1242,11 +1244,11 @@
     })(o);
     else if (d.sketch && (o = find(d.sketch))) { if (o.sketch || canDraw(o)) openSketch(o); }
     else if (d.next && (o = find(d.next))) { var nx = nextStage(o), cur = STAGES[IDX[o.stage]]; if (nx && canAct(cur)) (function (o, nx, cur) {
-      var reqStep = cur.wait, extra = reqStep ? '<label class="f">תאריך שהלקוח ביקש לאספקה (לא חובה)<input type="date" id="reqDate"></label><div class="who">מהרגע הזה מתחילה שרשרת הייצור וספירת הזמן.</div>' : o.stage === TR.kitStage ? '<div class="who">' + (kindOf(o) === 'spa' ? 'רשימת הקיט תינעל ותעבור למחסן כמו שהיא עכשיו.' : 'רשימת הקיט תינעל כמו שהיא עכשיו.') + '</div>' : nx.k === 'delivered' ? '<div class="who">ההזמנה תעבור לרשימת "' + doneWord(kindOf(o)) + '" ולא תופיע יותר במעקב.</div>' : '';
+      var reqStep = cur.wait, bkReq = reqStep && me.role === 'barkan', extra = bkReq ? '<div class="who">המשרד יקבל התראה להכין את הקיט. מהרגע הזה מתחילה שרשרת הייצור וספירת הזמן.</div>' : reqStep ? '<label class="f">תאריך שהלקוח ביקש לאספקה (לא חובה)<input type="date" id="reqDate"></label><div class="who">מהרגע הזה מתחילה שרשרת הייצור וספירת הזמן.</div>' : o.stage === TR.kitStage ? '<div class="who">' + (kindOf(o) === 'spa' ? 'רשימת הקיט תינעל ותעבור למחסן כמו שהיא עכשיו.' : 'רשימת הקיט תינעל כמו שהיא עכשיו.') + '</div>' : nx.k === 'delivered' ? '<div class="who">ההזמנה תעבור לרשימת "' + doneWord(kindOf(o)) + '" ולא תופיע יותר במעקב.</div>' : '';
       if (kindOf(o) === 'shower') extra = SH.stepFields(cur.k, o, st.orders) + extra;
-      ask(cur.done + '?', orderLine(o) + stepLine(cur.n, nx.n) + '<div class="who">מי ממשיך: ' + esc(nx.who || '—') + '</div>' + extra, 'כן, ' + cur.done).then(function (ok) { if (!ok) return;
+      ask(doneTxt(cur) + '?', orderLine(o) + stepLine(cur.n, nx.n) + '<div class="who">מי ממשיך: ' + esc(nx.who || '—') + '</div>' + extra, 'כן, ' + doneTxt(cur)).then(function (ok) { if (!ok) return;
         // the return trip is marked by button for now (no sticker printer in Barkan): keep the "on the truck" list right too
-        var ex = reqStep ? { deliveryReq: { at: new Date().toISOString(), date: (ask.vals.reqDate || ''), by: me.email, byName: me.name || me.email } } : o.stage === TR.kitStage ? { kitList: kitNow(o).map(function (x) { return { n: x.n, q: x.q, sku: x.sku || '', done: false }; }) } : null;
+        var ex = reqStep ? { deliveryReq: { at: new Date().toISOString(), date: ((ask.vals || {}).reqDate || ''), by: me.email, byName: me.name || me.email, fromBarkan: !!bkReq } } : o.stage === TR.kitStage ? { kitList: kitNow(o).map(function (x) { return { n: x.n, q: x.q, sku: x.sku || '', done: false }; }) } : null;
         if (kindOf(o) === 'jacuzzi' && nx.k === 'toAshdod') ex = { tubLoc: locMark('truckA') };
         if (kindOf(o) === 'jacuzzi' && o.stage === 'toAshdod') ex = { tubLoc: locMark('ashdod') };
         if (kindOf(o) === 'shower') ex = SH.stepSave(cur.k, ask.vals, o);
