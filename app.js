@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261213-135118';
+  var APP_VERSION = '20261213-135448';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -332,6 +332,7 @@
       render();
     }, function () {}));
     if (me.role !== 'agent' && !spaOnly()) unsub.push(scanQ.where('done', '==', false).onSnapshot(function (snap) { if (st.loaded) processQueue(snap); else setTimeout(function () { processQueue(snap); }, 2500); }, function () {}));
+    if (me.role !== 'agent' && window.SpaKit) unsub.push(db.collection('meta').where('type', '==', 'spakit').onSnapshot(function (s) { s.docs.forEach(function (d) { SpaKit.learn(d.data()); }); render(); }, function () {}));
     if (isOffice() && !spaOnly()) unsub.push(counterRef.onSnapshot(function (s) { var d = s.exists ? s.data() : null; st.nextSerial = d && d.serial ? d.serial : FIRST_SERIAL; showSerial(); }, function () {}));
     if (SH && !spaOnly()) SH.onStart();
     if (isOffice() && !spaOnly()) unsub.push(usersCol.onSnapshot(function (snap) { users = snap.docs.map(function (d) { return Object.assign({ email: d.id }, d.data()); }); st.usersDirty = true; render(); }, function () {}));
@@ -715,6 +716,15 @@
   }
   // Kobi approved the spa and the customer asked for delivery: the spa is at "הכנת קיט", and the office (the service
   // account) has to prepare its kit. Shown on every tab until the kit stage is done (Meir, 13/12/2026).
+  // The kit that went out to picking becomes the base for the next spa of the same model and level (Meir, 13/12/2026):
+  // an item removed, added or changed here is learned for next time. Saved in meta/spakit~<model|level>.
+  function learnSpaKit(o, list) {
+    if (!window.SpaKit || !o.model) return;
+    var key = SpaKit.ownKey(o), lines = SpaKit.toBase(o, list); if (!lines.length) return;
+    var d = new Date(), label = (o.tubNum ? 'ספא מס\' ' + o.tubNum + ' · ' : '') + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
+    var rec = { type: 'spakit', key: key, label: label, lines: lines.map(function (l) { return { sku: l.sku || '', q: +l.q || 0, n: l.n || '' }; }), orderId: o.id, at: d.toISOString(), by: me.email, byName: me.name || me.email };
+    db.collection('meta').doc('spakit~' + key.replace(/\//g, '-')).set(rec).then(function () { SpaKit.learn(rec); }).catch(function () {});
+  }
   function spaKitBox() {
     if (!me || !(me.role === 'admin' || me.role === 'office')) return '';
     var list = (st.all || []).filter(function (o) { return kindOf(o) === 'spa' && o.stage === 'kitList'; }); if (!list.length) return '';
@@ -1257,7 +1267,8 @@
         if (kindOf(o) === 'jacuzzi' && o.stage === 'toAshdod') ex = { tubLoc: locMark('ashdod') };
         if (kindOf(o) === 'shower') ex = SH.stepSave(cur.k, ask.vals, o);
         var to = nx.k; if (ex && ex._to) { to = ex._to; delete ex._to; } // a shower measured but not closed goes to the office's follow-up list
-        write(o.id, function () { return move(o, to, null, ex); }); });
+        write(o.id, function () { return move(o, to, null, ex); });
+        if (kindOf(o) === 'spa' && o.stage === TR.kitStage && ex && ex.kitList) learnSpaKit(o, ex.kitList); });
     })(o, nx, cur); }
     else if (d.kitadd && (o = find(d.kitadd))) { var kn = $('kn-' + o.id).value.trim().slice(0, 80), kq = parseInt($('kq-' + o.id).value, 10) || 1, ks = $('ks-' + o.id).value.trim().slice(0, 20); if (!kn) return; document.activeElement && document.activeElement.blur(); write(o.id, function () { return col.doc(o.id).update({ kitExtra: (o.kitExtra || []).concat([{ n: kn, q: kq, sku: ks }]) }); }); }
     else if (d.skdel && (o = find(d.skdel))) { var l1 = spaCurCopy(o); l1.splice(+d.i, 1); saveSpaKit(o, l1); }

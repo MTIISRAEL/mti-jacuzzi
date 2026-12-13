@@ -67,10 +67,29 @@ window.SpaKit = (function () {
     if (to !== 'ml' && qty(out, '49012') && !qty(out, '49014')) add(out, '49014', qty(out, '49012'));
     return { lines: out, miss: miss };
   }
+  // ---- learning (Meir, 13/12/2026): the kit that actually went out becomes the base for the next spa of the same model and level.
+  // What Kobi or the office removed, added or changed stays; the items the order itself decides are taken out, since the
+  // proposal adds them again from the order: ozone / UV / WIFI, the waterfall set, the cladding drain tap, the blower upgrade.
+  function ownKey(o) { return o.model + '|' + level(o); }
+  function toBase(o, lines) {
+    var out = [];
+    lines.forEach(function (l) { var q = +l.q || 0; if (q > 0 && (l.sku || l.n)) add(out, l.sku || '', q, l.n); });
+    function cut(sku, q) { var l = out.find(function (x) { return x.sku === sku; }); if (!l) return; l.q = q == null ? 0 : Math.max(0, l.q - q); }
+    ['49215', '49216', '43582', '49214', '60008', '49520'].forEach(function (s) { cut(s); });
+    if (o.waterfall) { cut('48530', 1); cut('48546', 2); cut(qty(out, '48545') ? '48545' : '48547', 1); }
+    if (o.blower) { cut('40400', 1); cut('49304', 1); cut('49305', 13); }
+    return out.filter(function (l) { return l.q > 0; });
+  }
+  // a learned kit from the database replaces the delivery-note template for its model + level
+  function learn(r) {
+    if (!r || !r.key || !r.lines || !r.lines.length) return;
+    var old = BASE[r.key];
+    BASE[r.key] = { src: ' · ' + (r.label || ''), n: old ? old.n : 1, learned: true, lines: r.lines.map(function (l) { return [l.sku || '', +l.q || 0, l.n || '']; }) };
+  }
   // the proposal: template + rules + what the order says
   function gen(o, key, series) {
     var b = BASE[key], lines = [];
-    if (b) b.lines.forEach(function (l) { add(lines, l[0], l[1], l[2]); });
+    if (b) b.lines.forEach(function (l) { if (l[0]) add(lines, l[0], l[1], l[2]); else lines.push({ sku: '', q: l[1], n: l[2] }); });
     if (!lines.length) return lines;
     if (!qty(lines, '48670')) add(lines, '48670', 1);                                   // the 5" light, always
     if (FLOAT_SKIM.indexOf(o.model) > -1 && !qty(lines, '49000') && !qty(lines, '49001')) { add(lines, '49000', 1); if (!qty(lines, '49091')) add(lines, '49091', 1); } // the ML swap below makes it light grey
@@ -129,6 +148,6 @@ window.SpaKit = (function () {
   }
   // the item list for the "add" field: "12345 · name"
   function catalog() { return Object.keys(ITEMS).sort().map(function (k) { return k + ' · ' + ITEMS[k]; }); }
-  return { gen: gen, grouped: grouped, groupOf: groupOf, ozoneStd: ozoneStd, swap: swap, warn: warn, defaultBase: defaultBase, bases: bases, baseLabel: baseLabel, seriesOf: seriesOf, catalog: catalog, nameOf: nameOf,
+  return { ownKey: ownKey, toBase: toBase, learn: learn, gen: gen, grouped: grouped, groupOf: groupOf, ozoneStd: ozoneStd, swap: swap, warn: warn, defaultBase: defaultBase, bases: bases, baseLabel: baseLabel, seriesOf: seriesOf, catalog: catalog, nameOf: nameOf,
     SER: SER, SER_ORDER: SER_ORDER, BASE: BASE };
 })();
