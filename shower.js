@@ -168,6 +168,11 @@
     if (sd) {
       if (sd.l && !sd.r) dir = 'L';            // glass on the left: the corner is on the left, measured from the right wall
       else if (sd.r && !sd.l) dir = 'R';
+      else if (sd.b.some(function (p) { return p.t === 'L'; })) {
+        // sliding: the dot is on the fixed glass, not on the door (Meir, 13/12/2026): the inner corner on the first fixed panel's side
+        var fi = -1; sd.b.forEach(function (p, j) { if (fi < 0 && p.t === 'S') fi = j; });
+        dir = fi >= 0 && fi < (sd.b.length - 1) / 2 ? 'L' : 'R';
+      }
       else { var b = sd.b, k = -1; b.forEach(function (p, j) { if (k < 0 && p.t !== 'S') k = j; }); var mid = (b.length - 1) / 2;
         // front only: the corner on the door's side (a door on the left half → the left corner, measured from the right wall)
         dir = k >= 0 && (k < mid || (k === mid && !b[k].hr)) ? 'L' : 'R'; }
