@@ -17,7 +17,7 @@ window.SpaKit = (function () {
   var SLOT = { '49634': ['lw', 'r3'] }; // LW 3" double rotating
   SER_ORDER.forEach(function (s) { Object.keys(SER[s]).forEach(function (k) { if (k !== 'n') SLOT[SER[s][k]] = [s, k]; }); });
   // light grey accessories that go with ML: dark item → light item (the double window skimmer 49016 replaces 49012 and its front 49014)
-  var ML_ACC = { '49660': '49510', '48547': '48545', '49012': '49016', '49000': '49001' }; // + the floating skimmer: graphite 49000 → light grey 49001
+  var ML_ACC = { '49660': '49510', '48547': '48545', '49012': '49016', '49000': '49001', '49410': '49416', '49415': '49416' }; // + floating skimmer 49000 → 49001, 3/4" angled drain (stainless 49410 / dark grey 49415) → 49416; back from ML the drain returns to stainless
   var CIRC = ['40490', '40075', '40475'];            // filter (circulation) motors: WTC50, JA75, WPPE75
   var WP = ['40230', '40240', '40250', '40260', '40300', '40320', '40410']; // WP series pumps: each takes a 2" suction
   var TWO = ['40240', '40260', '40320'];             // two-speed pumps: the low speed circulates, so never with a filter motor or a 1.5" suction (Meir, 9/12/2026)
