@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261213-135038';
+  var APP_VERSION = '20261213-135118';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -183,6 +183,10 @@
   function isOffice() { return me && (me.role === 'admin' || me.role === 'office' || me.role === 'spasales'); }
   function canWrite() { return me && me.role !== 'agent'; }
   function doneTxt(stage) { return (me && me.role === 'barkan' && stage.doneBk) || stage.done; }
+  // Customer phone: an Israeli mobile, 10 digits starting 05 (Meir, 13/12/2026). Spaces, dashes and +972 are cleaned up.
+  // Returns the clean number, '' when empty, or null when it is not a valid mobile.
+  function cleanPhone(s) { var d = String(s || '').replace(/\D/g, ''); if (!d) return ''; if (/^972/.test(d)) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : null; }
+  var PHONE_ERR = 'טלפון הלקוח צריך להיות נייד של 10 ספרות שמתחיל ב-05, למשל 0501234567.';
   function canAct(stage) { return isAdmin() || (me && stage.roles.indexOf(me.role) > -1); }
   // jacuzzi: drawn until the customer approves; spa: until the technical review is signed off
   function canDraw(o) { return isOffice() && IDX[o.stage] <= (kindOf(o) === 'spa' ? IDX.tech : IDX.approval); }
@@ -526,7 +530,7 @@
     if (st.kind === 'shower') h += SH.formHtml(o, v, { fInp: fInp, fSel: fSel }, agentSel);
     else if (st.kind === 'spa') {
       h += fInp('nNum', 'מס\' הזמנה באינטגרל', v('num'), ' inputmode="numeric"') + (o ? '' : fInp('nTub', 'ספא מס\'', '', ' inputmode="numeric" maxlength="8"')) +
-        fInp('nCust', 'לקוח/ה', v('customer')) + fInp('nStore', 'חנות (לא חובה)', v('store')) + fInp('nPhone', 'טלפון הלקוח', v('phone'), ' inputmode="tel" dir="ltr"') +
+        fInp('nCust', 'לקוח/ה', v('customer')) + fInp('nStore', 'חנות (לא חובה)', v('store')) + fInp('nPhone', 'טלפון הלקוח (נייד, 05XXXXXXXX)', v('phone'), ' inputmode="tel" dir="ltr" maxlength="16" placeholder="05XXXXXXXX"') +
         fSel('nModel', 'דגם', SPA.models.map(function (m) { return [m.id, m.name + ' · ' + m.dims + (m.swim ? ' · בריכת זרמים' : '')]; }), v('model'), 'בחירת דגם') +
         '<label for="nEquip">איבזור<select id="nEquip">' + equipOpts(v('model'), v('equipName')) + '</select></label>' +
         fSel('nAcrylic', 'צבע אקריל', SPA.acrylics.map(function (a) { return [a[0], a[1] + ' · ' + a[0]]; }), v('acrylic'), 'בחירה') + fSel('nCabinet', 'חיפוי', SPA.cabinets, v('cabinet'), 'בחירה') +
@@ -544,7 +548,7 @@
         fInp('nStore', 'לקוח', v('store')) + fInp('nCust', 'לקוח סופי (לא חובה)', v('customer')) +
         fSel('nModel', 'דגם אמבטיה', MODELS.map(function (m) { return [m.code, (m.name || m.code) + ' · ' + m.dims]; }), v('model'), 'בחירת דגם') +
         fSel('nSys', 'מערכת', [['BASIC', 'BASIC'], ['TITANIUM', 'TITANIUM'], ['אחר', 'אחר']], v('system') || 'BASIC') + agentSel +
-        fInp('nPhone', 'טלפון הלקוח', v('phone'), ' inputmode="tel" dir="ltr"') + fInp('nEmail', 'מייל הלקוח', v('custEmail'), ' type="email" dir="ltr"') +
+        fInp('nPhone', 'טלפון הלקוח (נייד, 05XXXXXXXX)', v('phone'), ' inputmode="tel" dir="ltr" maxlength="16" placeholder="05XXXXXXXX"') + fInp('nEmail', 'מייל הלקוח', v('custEmail'), ' type="email" dir="ltr"') +
         fChk('nPanel', 'הלקוח הזמין פאנל', v('panel')) + addonsForm(v);
     }
     h += '<label class="wide" for="nNotes">הערות<textarea id="nNotes" rows="2">' + esc(v('notes')) + '</textarea></label></div>' +
@@ -574,7 +578,7 @@
       return '<div class="sendbox"><strong>שליחת השרטוט ללקוח לאישור</strong>' +
         (ca && ca.status === 'changes' ? '<div class="st chg">הלקוח ביקש שינוי (' + fmt(ca.answeredAt) + '): ' + esc(ca.comment) + '<br>אחרי תיקון ושמירת השרטוט שולחים שוב.</div>'
           : o.approvalSentAt ? '<div class="st">נשלח ב-' + fmt(o.approvalSentAt) + '. ממתין לתשובת הלקוח.</div>' : '') +
-        '<div class="row"><input id="' + pfx + 'ph-' + id + '" inputmode="tel" dir="ltr" placeholder="טלפון הלקוח" aria-label="טלפון הלקוח" value="' + esc(o.phone || '') + '">' +
+        '<div class="row"><input id="' + pfx + 'ph-' + id + '" inputmode="tel" dir="ltr" maxlength="16" placeholder="טלפון נייד 05XXXXXXXX" aria-label="טלפון הלקוח" value="' + esc(o.phone || '') + '">' +
         '<input id="' + pfx + 'em-' + id + '" type="email" dir="ltr" placeholder="מייל הלקוח" aria-label="מייל הלקוח" value="' + esc(o.custEmail || '') + '">' +
         '<button class="btn small" type="button" data-savecontact="' + id + '" data-pfx="' + pfx + '">שמור</button></div><div class="row">' +
         (ph ? '<a class="btn small primary" target="_blank" rel="noopener" data-send="' + id + '" data-ch="WhatsApp" href="https://wa.me/' + ph + '?text=' + txt + '">WhatsApp</a>' +
@@ -1229,7 +1233,7 @@
     if (d.reload) { hardReload(); return; }
     if (d.apseen) { b.disabled = true; apCol.doc(d.apseen).update({ seenAt: new Date().toISOString(), seenBy: me.email, seenByName: me.name || me.email }).catch(function () { b.disabled = false; }); return; }
     if (d.savetub && (o = find(d.savetub))) { var tv = $('tn-' + o.id).value.trim(), spaSer = kindOf(o) === 'spa'; if (!(spaSer ? /^\d{1,8}$/ : /^\d{4}$/).test(tv)) { $('banner').hidden = false; $('banner').textContent = spaSer ? 'מספר הספא הוא ספרות בלבד.' : 'מספר סידורי הוא 4 ספרות.'; return; } document.activeElement && document.activeElement.blur(); write(o.id, function () { return col.doc(o.id).update({ tubNum: tv }); }); }
-    else if (d.savecontact && (o = find(d.savecontact))) { var P = d.pfx || '', pv = $(P + 'ph-' + o.id).value.trim(), em = $(P + 'em-' + o.id).value.trim(); document.activeElement && document.activeElement.blur(); write(o.id, function () { return col.doc(o.id).update({ phone: pv, custEmail: em }); }); }
+    else if (d.savecontact && (o = find(d.savecontact))) { var P = d.pfx || '', pv = cleanPhone($(P + 'ph-' + o.id).value), em = $(P + 'em-' + o.id).value.trim(); if (pv === null) { $('banner').hidden = false; $('banner').textContent = PHONE_ERR; return; } document.activeElement && document.activeElement.blur(); write(o.id, function () { return col.doc(o.id).update({ phone: pv, custEmail: em }); }); }
     else if (d.copy && (o = find(d.copy))) { var link = custLink(o); (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { b.textContent = 'הקישור הועתק'; }, function () { b.outerHTML = '<input readonly dir="ltr" value="' + esc(link) + '" onfocus="this.select()">'; }); }
     else if (d.edit && (o = find(d.edit))) { st.editId = o.id; st.form = false; st.usersOpen = false; $('form').innerHTML = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (d.open) { st.openId = st.openId === d.open ? null : d.open; st.holdFor = null; var oo = st.openId && find(st.openId); if (oo && oo.stage === 'delivered') st.tab = 'done'; render(); if (WIDE) $('side').scrollTop = 0; }
@@ -1368,6 +1372,7 @@
     if (!d.customer && !d.num && !d.store && !(st.kind === 'shower' && (d.phone || d.city || d.address))) { $('nErr').textContent = st.kind === 'shower' ? 'צריך לפחות פרט אחד: לקוח, חנות, טלפון או עיר.' : 'צריך לפחות לקוח או מספר הזמנה.'; return; }
     var mdl = MODEL[d.model]; if (st.kind === 'jacuzzi' && mdl && d.system === 'TITANIUM' && mdl.jb && !mdl.jt) { $('nErr').textContent = 'לפי הקטלוג אין ל-' + mdl.code + ' מערכת TITANIUM.'; return; }
     var tub = st.kind === 'spa' && !o ? ($('nTub').value || '').trim() : ''; if (tub && !/^\d{1,8}$/.test(tub)) { $('nErr').textContent = 'מספר הספא הוא ספרות בלבד.'; return; }
+    if (d.phone) { var cp = cleanPhone(d.phone); if (cp === null) { $('nErr').textContent = PHONE_ERR; var pe = $('nPhone'); if (pe) pe.focus(); return; } d.phone = cp; }
     ev.target.disabled = true;
     try {
       if (o) { // a changed model makes the old drawing meaningless: drop it and its customer link

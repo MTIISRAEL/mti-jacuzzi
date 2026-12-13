@@ -483,7 +483,7 @@
     var m = v('measure') || {}, g = v('glass') || {}, ins = v('inst') || {};
     var x = h.fInp('nNum', 'מס\' הזמנה / רכש (לא חובה, אפשר להוסיף אחר כך)', v('num')) +
       h.fInp('nStore', 'חנות (לא חובה)', v('store')) + h.fInp('nCust', 'לקוח', v('customer')) +
-      h.fInp('nPhone', 'טלפון הלקוח', v('phone'), ' inputmode="tel" dir="ltr"') +
+      h.fInp('nPhone', 'טלפון הלקוח (נייד, 05XXXXXXXX)', v('phone'), ' inputmode="tel" dir="ltr" maxlength="16" placeholder="05XXXXXXXX"') +
       h.fInp('nCity', 'עיר', v('city')) + h.fInp('nAddr', 'כתובת (רחוב, קומה, דירה)', v('address')) + agentSel +
       h.fSel('nThick', 'עובי זכוכית', THICK, v('thick') || '8') +
       '<div class="shbox"><h3>המדידה</h3><div class="grid">' +
