@@ -35,9 +35,11 @@
   // ---------- what goes to the calendar ----------
   function link(o) { return location.origin + location.pathname.replace(/[^\/]*$/, ''); }
   function title(kind, o) { var who = [o.store, o.customer, o.city].filter(Boolean).join(' - '); return (kind === 'measure' ? 'מדידה- ' : 'שירות- ') + who; }
+  var DEFAULT_TIME = '08:00';
   function when(date, time) {
     if (!date) return null;
-    if (!time) { var d = new Date(date + 'T12:00'); d.setDate(d.getDate() + 1); return { start: { date: date }, end: { date: ymd(d) } }; }
+    // no time set: the measurer fixes the hour with the customer, so the event goes in at 08:00 (Meir, 13/12/2026)
+    if (!time) time = DEFAULT_TIME;
     var h = +time.slice(0, 2) + 1, end = (h > 23 ? '23:59' : pad(h) + time.slice(2, 5));
     return { start: { dateTime: date + 'T' + time + ':00', timeZone: TZ }, end: { dateTime: date + 'T' + end + ':00', timeZone: TZ } };
   }

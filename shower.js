@@ -313,7 +313,7 @@
       h.fInp('nCity', 'עיר', v('city')) + h.fInp('nAddr', 'כתובת (רחוב, קומה, דירה)', v('address')) + agentSel +
       h.fSel('nThick', 'עובי זכוכית', THICK, v('thick') || '8') +
       '<div class="shbox"><h3>המדידה</h3><div class="grid">' +
-      h.fInp('nMDate', 'תאריך', m.date, ' type="date"') + h.fInp('nMTime', 'שעה', m.time, ' type="time"') +
+      h.fInp('nMDate', 'תאריך', m.date, ' type="date"') + h.fInp('nMTime', 'שעה (לא חובה, המודד מתאם)', m.time, ' type="time"') +
       h.fInp('nMeasurer', 'מודד', v('measurer') || '') +
       h.fInp('nFee', 'דמי מדידה (₪)', m.fee != null && m.fee !== '' ? String(m.fee) : '150', ' inputmode="numeric"') + h.fSel('nCollect', 'גבייה', COLLECT, m.collect || 'eli') +
       '<label class="wide" for="nMNotes">הערות למודד (חניה, כניסה, מה לבדוק)<textarea id="nMNotes" rows="2">' + esc(m.notes || '') + '</textarea></label></div></div>' +
@@ -464,7 +464,7 @@
   function stepFields(k, o, all) {
     var g = o.glass || {}, ins = o.inst || {}, m = o.measure || {};
     if (k === 'wSched') return lbl('תאריך המדידה', '<input type="date" id="xMDate" value="' + esc(m.date || '') + '">') +
-      lbl('שעה', '<input type="time" id="xMTime" value="' + esc(m.time || '') + '">') +
+      lbl('שעה (לא חובה, המודד מתאם)', '<input type="time" id="xMTime" value="' + esc(m.time || '') + '">') +
       lbl('דמי מדידה (₪)', '<input inputmode="numeric" id="xFee" value="' + esc(m.fee != null && m.fee !== '' ? m.fee : 150) + '">') +
       lbl('גבייה', sel('xCollect', COLLECT, m.collect || 'eli')) +
       lbl('הערות למודד (חניה, כניסה, מה לבדוק)', '<textarea id="xMNotes" rows="2">' + esc(m.notes || '') + '</textarea>');
