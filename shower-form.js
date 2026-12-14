@@ -70,8 +70,8 @@
       '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>' +
       '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
       // the top view and the elevation side by side: the tablet is used in landscape (Meir, 14/12/2026)
-      '<div class="wf-views"><div><div class="wf-lbl">מבט על</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(s, true) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div></div>' +
-      '<div><div class="wf-lbl">היטל</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(s, true) + '</div></div></div>' +
+      '<div class="wf-views"><div><div class="wf-lbl">מבט על</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(withAuto(s), true) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div></div>' +
+      '<div><div class="wf-lbl">היטל</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(withAuto(s), true) + '</div></div></div>' +
       // the order on the tablet (Meir, 14/12/2026): the drawings, then the red dot, then the panels A B C
       dotHtml(i) + partsHtml(i) +
       (x.sketch || x.padOn ? '<div class="wf-lbl">שרטוט ידני</div><div class="wf-pad"><canvas width="1100" height="700" data-pad="' + i + '"></canvas></div>' +
@@ -95,14 +95,16 @@
     var x = F.showers[i], s = x.s, ps = SH.panels(s);
     if (!SH.tplOf(s)) return '<p class="who">בוחרים דגם מהרשימה. החלקים, הדלתות וכיוון הידיות נקבעים לפי הדגם.</p>';
     x.adv = x.adv || {};
-    var sl = ps.filter(function (p) { return p.t === 'L'; }).length;
+    var sl = ps.filter(function (p) { return p.t === 'L'; }).length, aw = autoWidths(s);
     return '<div class="wf-parts"><div class="wf-lbl">חלקים</div>' +
       (sl ? '<div class="who">חפיפה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת</div>' : '') + '<div class="wf-prow3">' + ps.map(function (p) {
       var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch;
       return '<div class="wf-panel' + (p.t !== 'S' ? ' door' : '') + '"><div class="wf-prow"><b class="wf-let">' + p.letter + '</b><span>' + SH.sideName(p.side) + ' · ' + SH.PART[p.t] + (p.t !== 'S' ? ' · ' + SH.handleText(p) : '') + '</span>' +
         // every size is typed by the measurer: nothing is filled in or suggested (Meir, 14/12/2026)
-        '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" dir="ltr" inputmode="numeric" required value="' + esc(pv.w || '') + '"></label>' +
-        '<label>גובה (מ"מ)<input data-pv="' + p.i + ':h" dir="ltr" inputmode="numeric" required value="' + esc(pv.h || '') + '"></label>' +
+        (p.i in aw ? '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" data-auto="1" class="wf-auto' + (aw[p.i] < 0 ? ' bad' : '') + '" dir="ltr" readonly tabindex="-1" value="' + (aw[p.i] > 0 ? aw[p.i] : '') + '"></label>'
+          : '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" dir="ltr" inputmode="numeric" required value="' + esc(pv.w || '') + '"></label>') +
+        (!pv.h && hAuto(s, p) ? '<label>גובה (מ"מ)<input data-pv="' + p.i + ':h" data-auto="1" class="wf-hauto" dir="ltr" inputmode="numeric" required value="' + hAuto(s, p) + '"></label>'
+          : '<label>גובה (מ"מ)<input data-pv="' + p.i + ':h" dir="ltr" inputmode="numeric" required value="' + esc(pv.h || '') + '"></label>') +
         '<button class="btn small" type="button" data-pvadv="' + p.i + '">' + (open ? 'הסתרת שיפוע / חיתוך' : 'שיפוע / חיתוך') + '</button></div>' +
         // the hardware Shira adds by hand in the Designer
         (p.t === 'D' || p.t === 'L' ? '<div class="wf-prow wf-hw"><label>ידית<select data-pv="' + p.i + ':hd">' + SH.pairOpts(SH.HANDLES, pv.hd || 'b') + '</select></label></div>'
@@ -128,8 +130,13 @@
 
   function replan(sec) {
     var x = F.showers[+sec.dataset.i], el = sec.querySelector('[data-plan]'); if (!x) return;
-    if (el) el.innerHTML = SH.planSvg(x.s, true) || '';
-    var ev = sec.querySelector('[data-elev]'); if (ev) ev.innerHTML = SH.elevSvg(x.s, true);
+    if (el) el.innerHTML = SH.planSvg(withAuto(x.s), true) || '';
+    var ev = sec.querySelector('[data-elev]'); if (ev) ev.innerHTML = SH.elevSvg(withAuto(x.s), true);
+    // the last glass of a side fills in by itself; it empties again when it is no longer the last one
+    var aw = autoWidths(x.s);
+    Object.keys(aw).forEach(function (i) { var f = sec.querySelector('[data-pv="' + i + ':w"]'); if (!f) return; f.value = aw[i] > 0 ? aw[i] : ''; f.classList.toggle('bad', aw[i] < 0); });
+    SH.panels(x.s).forEach(function (p) { var f = sec.querySelector('[data-pv="' + p.i + ':h"]'); if (!f || (f.value && !f.dataset.auto) || f === document.activeElement) return;
+      var v = hAuto(x.s, p); f.value = v || ''; if (v) { f.dataset.auto = '1'; f.classList.add('wf-hauto'); } else { delete f.dataset.auto; f.classList.remove('wf-hauto'); } });
     var uw = sec.querySelector('[data-unit]'); if (uw) { uw.textContent = SH.unitWarn(x.s); uw.hidden = !uw.textContent; }
   }
   // what the store ordered for this shower, so Eli sees what he is changing
@@ -170,7 +177,9 @@
   function box() { var b = $('wForm'); if (!b) { b = document.createElement('div'); b.id = 'wForm'; b.className = 'overlay'; b.hidden = true; document.body.appendChild(b);
     b.addEventListener('click', onFormClick); b.addEventListener('change', onFormChange);
     // the top view follows the typing; choosing wall / glass for a side redraws the form (the panels appear for glass)
-    b.addEventListener('input', function (ev) { var sec = ev.target.closest('.wf-sh'); if (!sec || !F) return; readFields(); replan(sec);
+    b.addEventListener('input', function (ev) { var sec = ev.target.closest('.wf-sh'); if (!sec || !F) return;
+      if (ev.target.dataset.auto && !ev.target.readOnly) { delete ev.target.dataset.auto; ev.target.classList.remove('wf-hauto'); } // he changed this height: now his
+      readFields(); replan(sec);
       var hd = sec.querySelector('[data-wftoggle]'); if (hd) hd.innerHTML = headHtml(+sec.dataset.i); }); } return b; }
   function draw() {
     readFields();
@@ -182,15 +191,41 @@
     var b = $('wForm'); if (!b || b.hidden || !F) return;
     b.querySelectorAll('.wf-sh').forEach(function (sec) { var x = F.showers[+sec.dataset.i]; if (!x) return; sec.querySelectorAll('[data-k]').forEach(function (el) { x.s[el.dataset.k] = el.value.trim().slice(0, 300); });
       sec.querySelectorAll('[data-pv]').forEach(function (el) { var a = el.dataset.pv.split(':'), j = +a[0]; if (!Array.isArray(x.s.pv)) x.s.pv = [];
-        while (x.s.pv.length <= j) x.s.pv.push({}); var v = el.tagName === 'SELECT' ? el.value : el.value.replace(/[^\d-]/g, '').slice(0, 5); x.s.pv[j][a[1]] = v; });
+        while (x.s.pv.length <= j) x.s.pv.push({}); var v = el.tagName === 'SELECT' ? el.value : el.dataset.auto ? '' : el.value.replace(/[^\d-]/g, '').slice(0, 5); x.s.pv[j][a[1]] = v; });
       if (x.pad && x.pad.dirty) x.padDirty = true; });
     ['wfThick', 'wfDate', 'wfDoor', 'wfDoorNote', 'wfChg', 'wfChgNote', 'wfClosed', 'wfNcNote', 'wfPayWay', 'wfPaid', 'wfSigner', 'wfSignName'].forEach(function (id) { var el = $(id); if (el) F.v[id] = el.value.trim(); });
+  }
+  // The measurer types every glass of a side but the last; the last one is never typed: the program works it out as the rest of
+  // X (front) or Y (side), with 30 mm per sliding door (Meir, 14/12/2026). out[i] = the width, 0 = not known yet, -1 = too much typed.
+  function autoWidths(s) {
+    var out = {}, by = {}; if (!s) return out;
+    SH.panels(s).forEach(function (p) { (by[p.side] = by[p.side] || []).push(p); });
+    Object.keys(by).forEach(function (k) {
+      var list = by[k], last = list[list.length - 1], len, pv = s.pv || [];
+      len = parseInt(String((k === 'b' ? s.dx : s.dy) || '').replace(/\D/g, ''), 10) || 0;
+      var sum = 0, all = true;
+      list.slice(0, -1).forEach(function (p) { var w = parseInt(String((pv[p.i] || {}).w || '').replace(/\D/g, ''), 10); if (w) sum += w; else all = false; });
+      if (!len || !all) { out[last.i] = 0; return; }
+      var rem = len + list.filter(function (p) { return p.t === 'L'; }).length * SH.SLIDE_OVERLAP - sum;
+      out[last.i] = rem > 0 ? rem : -1;
+    });
+    return out;
+  }
+  // a panel's height from the general H until the measurer changes it: a fixed glass H, a door H − 15 (as the Designer)
+  function hAuto(s, p) { var h = parseInt(String(s.h || '').replace(/\D/g, ''), 10); return h ? (p.t === 'S' ? h : h - 15) : 0; }
+  function withAuto(s) {
+    var a = autoWidths(s), ks = Object.keys(a), ps = SH.panels(s);
+    var c = Object.assign({}, s), pv = (s.pv || []).map(function (o) { return Object.assign({}, o); });
+    ks.forEach(function (i) { while (pv.length <= i) pv.push({}); pv[i].w = a[i] > 0 ? String(a[i]) : ''; });
+    ps.forEach(function (p) { while (pv.length <= p.i) pv.push({}); if (!pv[p.i].h && hAuto(s, p)) pv[p.i].h = String(hAuto(s, p)); });
+    c.pv = pv; return c;
   }
   function missingOne(x) {
     var s = x.s, m = [];
     if (!SH.tplOf(s)) return ['דגם'];
     [['h', 'גובה'], ['dx', 'X של הנקודה'], ['dy', 'Y של הנקודה']].forEach(function (f) { if (!/\d/.test(s[f[0]] || '')) m.push(f[1]); });
-    SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (!/\d/.test(v.w || '')) m.push('רוחב ' + p.letter); if (!/\d/.test(v.h || '')) m.push('גובה ' + p.letter); });
+    var aw = autoWidths(s);
+    SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (p.i in aw) { if (aw[p.i] < 0) m.push('הרוחבים ב' + SH.sideName(p.side) + ' גדולים מהמידה הכללית'); } else if (!/\d/.test(v.w || '')) m.push('רוחב ' + p.letter); if (!/\d/.test(v.h || '') && !hAuto(s, p)) m.push('גובה ' + p.letter); });
     return m;
   }
   function missing() {
@@ -253,7 +288,7 @@
       msg('שומר תמונות…');
       var col = media(o), showers = [], sketches = [];
       for (var i = 0; i < F.showers.length; i++) {
-        var x = F.showers[i], s = Object.assign({}, x.s); delete s.sketch; delete s.photos;
+        var x = F.showers[i], s = Object.assign({}, withAuto(x.s)); delete s.sketch; delete s.photos;
         s.mir = !!s.mir; if (s.tpl) { s.bw = s.dx || ''; s.d = s.dy || ''; SH.syncSides(s); } else delete s.mir; // the red dot is the width and the depth
         if (x.pad && x.pad.dirty && !x.pad.empty()) { var sd = x.pad.data(), sref = col.doc(); await sref.set({ type: 'sketch', data: sd, at: now, by: me.email }); x.sketch = { id: sref.id, data: sd }; x.pad.dirty = false; x.padDirty = false; }
         else if (x.pad && x.pad.empty()) x.sketch = null;

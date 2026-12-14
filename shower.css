@@ -195,3 +195,8 @@ body.wmine .board2 { display: block; }
 .wf-xyh input { font-size: 20px; font-weight: 700; }
 /* "X ?" stays "X ?" on a right-to-left page */
 .shplan text, .shelev text { unicode-bidi: plaintext; }
+/* the last glass of a side, worked out from X / Y (Meir, 14/12/2026) */
+.wf input.wf-auto { color: #1f7a3c; background: #eef8f1; border-color: #9fd3b0; font-weight: 700; }
+.wf input.wf-auto.bad { color: var(--bad); background: #fdf0f0; border-color: var(--bad); }
+.wf input.wf-auto[readonly] { cursor: default; }
+.wf input.wf-hauto { color: #1f7a3c; }
