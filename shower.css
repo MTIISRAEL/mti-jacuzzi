@@ -189,3 +189,6 @@ body.wmine .board2 { display: block; }
 .wf-sh:not(.open) { gap: 0; }
 .wf-sh-body { display: flex; flex-direction: column; gap: 10px; }
 .wf-sh-body[hidden] { display: none; }
+.shelev text.red { fill: #c62828; font-weight: 700; }
+.wf-xyh { grid-template-columns: repeat(3, 1fr); }
+.wf-xyh label { font-size: 18px; font-weight: 700; color: #c62828; }

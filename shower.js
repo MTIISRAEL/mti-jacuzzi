@@ -216,7 +216,7 @@
       // the direction is the measurer's (his form, data-k); the office's order form does not ask it (Meir, 13/12/2026), it only keeps what Eli set
       (attr === 'data-k' ? '<label>כיוון<select ' + attr + '="mir"><option value="">כמו בשם</option><option value="1"' + (s.mir ? ' selected' : '') + '>הפוך (מראה)</option></select></label>' : s.mir ? '<input type="hidden" ' + attr + '="mir" value="1">' : '') +
       (t && !t.sys && /הזזה/.test(t.g + t.n) ? '<label>מערכת הזזה<select ' + attr + '="sys">' + keepOpts(SLIDE, s.sys, 'בחירה') + '</select></label>' : '') +
-      (attr === 'data-k' ? '' : inp('bw', 'רוחב חזית (מ"מ)') + inp('d', 'עומק (מ"מ)')) + inp('h', 'גובה (מ"מ)') +
+      (attr === 'data-k' ? '' : inp('bw', 'רוחב חזית (מ"מ)') + inp('d', 'עומק (מ"מ)') + inp('h', 'גובה (מ"מ)')) + // the measurer's H is in his general sizes box
       (!t && s.struct ? '<input type="hidden" ' + attr + '="struct" value="' + esc(s.struct) + '"><div class="who shold">מבנה מההזמנה: ' + esc(s.struct) + '</div>' : '') +
       (s.w && !hasSides(s) ? '<input type="hidden" ' + attr + '="w" value="' + esc(s.w) + '"><div class="who shold">מההזמנה (ס"מ): ' + esc([s.w, s.h].filter(Boolean).join(' × ')) + '</div>' : '');
   }
@@ -396,6 +396,7 @@
       x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0);
     });
     box[2] = x;
+    if (strict) { txt(x + gapS * 0.7, H / 2, 'H ' + (nums(s.h)[0] || '?'), 'red', fs, -90); box[2] = x + gapS * 0.9; } // the overall height, as X / Y on the top view
     out.push('<line x1="' + r(-gapS * 0.3) + '" y1="' + r(H) + '" x2="' + r(x + gapS * 0.3) + '" y2="' + r(H) + '" class="efl" stroke-width="' + r(S * 0.004) + '"/>');
     groups.forEach(function (g) {
       out.push('<path d="M' + r(g.x0) + ' ' + r(H + fs * 0.6) + ' V' + r(H + fs * 0.9) + ' H' + r(g.x1) + ' V' + r(H + fs * 0.6) + '" class="ebr" stroke-width="' + r(S * 0.003) + '"/>');
@@ -409,7 +410,7 @@
     var bad = ['bw', 'd', 'h', 'dx', 'dy'].filter(function (k) { var v = nums(s && s[k])[0]; return v > 0 && v < 300; });
     return bad.length ? 'נראה שחלק מהמידות בס"מ. כל המידות כאן במ"מ (למשל 1600 ולא 160, 1900 ולא 190).' : '';
   }
-  var PLAN_LEGEND = '<div class="shlegend"><span class="lw">קיר</span><span class="lg">זכוכית קבועה</span><span class="ld">דלת (נפתחת החוצה) / דלת נגררת (החץ) / הרמוניקה</span><span class="lr">הנקודה האדומה: הנקודה הפנימית שממנה מתוכננת הזכוכית</span></div>';
+  var PLAN_LEGEND = ''; // the legend was removed (Meir, 14/12/2026: not needed)
   // structures as the office writes them in the measuring calendar; free text is allowed too
   var STRUCT = ['חזית קבוע ודלת', 'חזית 2 קבועים ודלת', 'חזית קבוע ו-2 דלתות', 'חזית הזזה', 'חזית הזזה מסילה מוסתרת', 'פינתי קבוע ודלת', 'פינתי 2 קבועים 2 דלתות',
     'פינתי 2 דלתות הרמוניקה', 'פינתי קבוע ודלת מתקפלת', 'אמבטיון קבוע ודלת', 'אמבטיון 2 קבועים 2 דלתות', 'דופן קבועה', 'דלת הרמוניקה'];

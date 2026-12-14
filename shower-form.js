@@ -70,8 +70,8 @@
       '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>' +
       '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
       // the top view and the elevation side by side: the tablet is used in landscape (Meir, 14/12/2026)
-      '<div class="wf-views"><div><div class="wf-lbl">מבט על, כמו ב-Designer</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(s, true) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div></div>' +
-      '<div><div class="wf-lbl">היטל: כל זכוכית מבחוץ, לפי סדר האותיות</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(s, true) + '</div></div></div>' + SH.PLAN_LEGEND +
+      '<div class="wf-views"><div><div class="wf-lbl">מבט על</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(s, true) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div></div>' +
+      '<div><div class="wf-lbl">היטל</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(s, true) + '</div></div></div>' +
       // the order on the tablet (Meir, 14/12/2026): the drawings, then the red dot, then the panels A B C
       dotHtml(i) + partsHtml(i) +
       (x.sketch || x.padOn ? '<div class="wf-lbl">שרטוט ידני</div><div class="wf-pad"><canvas width="1100" height="700" data-pad="' + i + '"></canvas></div>' +
@@ -96,8 +96,8 @@
     if (!SH.tplOf(s)) return '<p class="who">בוחרים דגם מהרשימה. החלקים, הדלתות וכיוון הידיות נקבעים לפי הדגם.</p>';
     x.adv = x.adv || {};
     var sl = ps.filter(function (p) { return p.t === 'L'; }).length;
-    return '<div class="wf-parts"><div class="wf-lbl">החלקים (האותיות כמו ב-Designer: צד שמאל, חזית, צד ימין, משמאל לימין במבט מבחוץ)</div>' +
-      (sl ? '<div class="who">בהזזה הזכוכיות עולות אחת על השנייה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת, ולכן סך הזכוכיות = הפתח + ' + (sl * SH.SLIDE_OVERLAP) + ' מ"מ.</div>' : '') + '<div class="wf-prow3">' + ps.map(function (p) {
+    return '<div class="wf-parts"><div class="wf-lbl">חלקים</div>' +
+      (sl ? '<div class="who">חפיפה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת</div>' : '') + '<div class="wf-prow3">' + ps.map(function (p) {
       var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch;
       return '<div class="wf-panel' + (p.t !== 'S' ? ' door' : '') + '"><div class="wf-prow"><b class="wf-let">' + p.letter + '</b><span>' + SH.sideName(p.side) + ' · ' + SH.PART[p.t] + (p.t !== 'S' ? ' · ' + SH.handleText(p) : '') + '</span>' +
         // every size is typed by the measurer: nothing is filled in or suggested (Meir, 14/12/2026)
@@ -120,14 +120,12 @@
   }
   // the red dot: the inner point the glass is planned from, so the measurer and the installer speak the same language
   function dotHtml(i) {
+    // the general sizes: X, Y (the red dot) and H, and no explanations: the measurer knows his job (Meir, 14/12/2026)
     var s = F.showers[i].s; if (!SH.tplOf(s)) return '';
-    var d = SH.dotOf(s);
-    return '<div class="wf-dot"><div class="wf-lbl"><span class="dotmark"></span> הנקודה האדומה: הנקודה הפנימית שממנה מתוכננת הזכוכית (' + (SH.panels(s).some(function (p) { return p.t === 'L'; }) ? 'בהזזה: על קו הזכוכית הקבועה, לא על הדלת' : 'בדרך כלל בפינה הפנימית ליד הדלת') + ')</div><div class="wf-grid">' +
-      '<label>X (מ"מ)<input data-k="dx" dir="ltr" inputmode="numeric" required value="' + esc(s.dx || '') + '"></label>' +
-      '<label>X נמדד מ…<select data-k="dd"><option value="">' + (d.dir === 'L' ? 'הקיר הימני' : 'הקיר השמאלי') + ' (לפי המבנה)</option><option value="R"' + (s.dd === 'R' ? ' selected' : '') + '>הקיר השמאלי</option><option value="L"' + (s.dd === 'L' ? ' selected' : '') + '>הקיר הימני</option></select></label>' +
-      '<label>Y מהקיר האחורי (מ"מ)<input data-k="dy" dir="ltr" inputmode="numeric" required value="' + esc(s.dy || '') + '"></label></div>' +
-      '<div class="who">X ו-Y הן המידות של הזכוכית: X לאורך החזית, Y לעומק. אין רוחב ועומק נפרדים.</div></div>';
+    function f(k, l) { return '<label>' + l + '<input data-k="' + k + '" dir="ltr" inputmode="numeric" required value="' + esc(s[k] || '') + '"></label>'; }
+    return '<div class="wf-dot"><div class="wf-lbl"><span class="dotmark"></span> מידות כלליות</div><div class="wf-grid wf-xyh">' + f('dx', 'X') + f('dy', 'Y') + f('h', 'H') + '</div></div>';
   }
+
   function replan(sec) {
     var x = F.showers[+sec.dataset.i], el = sec.querySelector('[data-plan]'); if (!x) return;
     if (el) el.innerHTML = SH.planSvg(x.s, true) || '';
