@@ -68,8 +68,9 @@
       '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>' +
       '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
       partsHtml(i) + dotHtml(i) +
-      '<div class="wf-lbl">מבט על, כמו ב-Designer (נבנה לבד מהדגם והמידות)</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(s) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div>' + SH.PLAN_LEGEND +
-      '<div class="wf-lbl">היטל: כל זכוכית במבט מבחוץ, לפי סדר האותיות (צד שמאל, חזית, צד ימין)</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(s) + '</div>' +
+      // the top view and the elevation side by side: the tablet is used in landscape (Meir, 14/12/2026)
+      '<div class="wf-views"><div><div class="wf-lbl">מבט על, כמו ב-Designer</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(s) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div></div>' +
+      '<div><div class="wf-lbl">היטל: כל זכוכית מבחוץ, לפי סדר האותיות</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(s) + '</div></div></div>' + SH.PLAN_LEGEND +
       (x.sketch || x.padOn ? '<div class="wf-lbl">שרטוט ידני</div><div class="wf-pad"><canvas width="1100" height="700" data-pad="' + i + '"></canvas></div>' +
         '<div class="row"><button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>'
         : '<div class="row"><button class="btn small" type="button" data-wfpadon="' + i + '">+ שרטוט ידני (רק למקרה מיוחד)</button></div>') +
@@ -86,7 +87,7 @@
     x.adv = x.adv || {};
     var sl = ps.filter(function (p) { return p.t === 'L'; }).length;
     return '<div class="wf-parts"><div class="wf-lbl">החלקים (האותיות כמו ב-Designer: צד שמאל, חזית, צד ימין, משמאל לימין במבט מבחוץ)</div>' +
-      (sl ? '<div class="who">בהזזה הזכוכיות עולות אחת על השנייה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת, ולכן סך הזכוכיות = הפתח + ' + (sl * SH.SLIDE_OVERLAP) + ' מ"מ. הרוחב האוטומטי כבר כולל את זה.</div>' : '') + ps.map(function (p) {
+      (sl ? '<div class="who">בהזזה הזכוכיות עולות אחת על השנייה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת, ולכן סך הזכוכיות = הפתח + ' + (sl * SH.SLIDE_OVERLAP) + ' מ"מ. הרוחב האוטומטי כבר כולל את זה.</div>' : '') + '<div class="wf-prow3">' + ps.map(function (p) {
       var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch;
       return '<div class="wf-panel' + (p.t !== 'S' ? ' door' : '') + '"><div class="wf-prow"><b class="wf-let">' + p.letter + '</b><span>' + SH.sideName(p.side) + ' · ' + SH.PART[p.t] + (p.t !== 'S' ? ' · ' + SH.handleText(p) : '') + (p.h ? ' · גובה ' + p.h : '') + '</span>' +
         '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" dir="ltr" inputmode="numeric" placeholder="אוטו׳ ' + (p.manual ? '' : p.w || '') + '" value="' + esc(pv.w || '') + '"></label>' +
@@ -103,7 +104,7 @@
           '<label>חיתוך: גובה (מ"מ)<input data-pv="' + p.i + ':ch" dir="ltr" inputmode="numeric" value="' + esc(pv.ch || '') + '"></label>' +
           '<label>חיתוך: מרחק מלמטה (מ"מ)<input data-pv="' + p.i + ':cy" dir="ltr" inputmode="numeric" value="' + esc(pv.cy || '') + '"></label>' +
           '<label>כיוון החיתוך<select data-pv="' + p.i + ':cd">' + SH.pairOpts(SH.DIRS, pv.cd || 'L') + '</select></label></div>' : '') + '</div>';
-    }).join('') + '</div>';
+    }).join('') + '</div></div>';
   }
   // the red dot: the inner point the glass is planned from, so the measurer and the installer speak the same language
   function dotHtml(i) {

@@ -158,3 +158,19 @@ body.wmine .board2 { display: block; }
 .shord { border: 1.5px dashed var(--line); border-radius: 10px; padding: 6px 10px; margin-top: 8px; background: var(--bg); }
 .shord summary { cursor: pointer; font-weight: 600; }
 .shord .who { font-size: 13px; }
+
+/* the tablet works in landscape (Meir, 14/12/2026): the top view and the elevation side by side, the panels A B C side by side */
+.wf-views { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.wf-views .wf-plan { padding: 6px; }
+.wf-prow3 { direction: ltr; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 6px; }
+.wf-prow3 .wf-panel { direction: rtl; margin-top: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.wf-prow3 .wf-prow { gap: 6px; }
+.wf-prow3 .wf-prow > span { flex: 1 1 100%; font-size: 14px; }
+.wf-prow3 .wf-prow label { flex: 1 1 100%; }
+.wf-prow3 .wf-prow input, .wf-prow3 .wf-hw select, .wf-prow3 .wf-prow select { width: 100%; min-width: 0; }
+.wf-prow3 .wf-prow > .btn { flex: 1 1 100%; min-height: 40px; }
+.wf-prow3 .wf-adv { grid-template-columns: 1fr 1fr; }
+@media (min-width: 760px) {
+  .wf-views { grid-template-columns: 1fr 1.35fr; align-items: start; }
+  .wf-views .shplan, .wf-views .shelev { max-height: 340px; }
+}
