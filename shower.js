@@ -246,7 +246,8 @@
     // the red dot sets where the glass stands (Meir, 13/12/2026): the front glass on its Y line, the glass side on its X line,
     // so when the installer moves the dot (Y 800 instead of the depth) the glass moves with it
     var dt = dotOf(s), ps = panels(s), W = dt.x > 0 ? dt.x : nums(s.bw)[0] || 1000, D = dt.y > 0 ? dt.y : nums(s.d)[0] || 900, S = Math.max(W, D);
-    var gl = S * 0.016, wb = S * 0.05, fs = S / 18, out = [], box = [0, 0, W, D];
+    var gl = S * 0.016, wb = S * 0.05, fs = S / (strict ? 11 : 18), // bigger letters on the tablet (Meir, 14/12/2026)
+      out = [], box = [0, 0, W, D];
     function grow(x, y) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }
     function line(x1, y1, x2, y2, cls, sw, dash) { grow(x1, y1); grow(x2, y2); out.push('<line x1="' + r(x1) + '" y1="' + r(y1) + '" x2="' + r(x2) + '" y2="' + r(y2) + '" class="' + cls + '" stroke-width="' + r(sw) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>'); }
     function text(x, y, t, cls, size, rot) { grow(x - (size || fs) * 1.5, y - (size || fs)); grow(x + (size || fs) * 1.5, y + (size || fs) * 0.4);
@@ -319,7 +320,7 @@
     if (!strict) text(sd.l ? box[2] + fs * 0.9 : box[0] - fs * 0.9, D / 2, 'עומק ' + (nums(s.d)[0] || '?'), '', fs, sd.l ? 90 : -90); void dl;
     text(W / 2, -wb - fs * 0.5, 'קיר אחורי' + (s.h ? ' · גובה ' + s.h : ''), 'sm', fs * 0.8);
     // the red dot
-    if (dt.x || dt.y) {
+    if (strict || dt.x || dt.y) { // the measurer always sees where X and Y are, with ? until he types them
       var cx = dt.dir === 'L' ? W - (dt.x || W) : (dt.x || W), cy = dt.y || D, wx = dt.dir === 'L' ? W : 0;
       line(wx, cy, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
       line(cx, 0, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
@@ -339,7 +340,7 @@
     s = s || {};
     var ps = panels(s); if (!ps.length) return '';
     var H = nums(s.h)[0] || 1900, tot = ps.reduce(function (a, p) { return a + (p.w || 500); }, 0), S = Math.max(H, tot);
-    var fs = S / 26, gapP = S * 0.012, gapS = S * 0.06, out = [], x = 0, groups = [], box = [0, -fs * 3, 0, H + fs * 2.6];
+    var fs = S / (strict ? 15 : 26), gapP = S * 0.012, gapS = S * 0.06, out = [], x = 0, groups = [], box = [0, -fs * 3, 0, H + fs * 2.6];
     function r(n) { return Math.round(n * 10) / 10; }
     function txt(x, y, t, cls, size, rot) { out.push('<text x="' + r(x) + '" y="' + r(y) + '" font-size="' + r(size || fs) + '" text-anchor="middle"' + (cls ? ' class="' + cls + '"' : '') + (rot ? ' transform="rotate(' + rot + ' ' + r(x) + ' ' + r(y) + ')"' : '') + '>' + esc(t) + '</text>'); }
     function rect(x, y, w, h, cls) { out.push('<rect x="' + r(x) + '" y="' + r(y) + '" width="' + r(w) + '" height="' + r(h) + '" class="' + cls + '"/>'); }
@@ -396,7 +397,7 @@
       x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0);
     });
     box[2] = x;
-    if (strict) { txt(x + gapS * 0.7, H / 2, 'H ' + (nums(s.h)[0] || '?'), 'red', fs, -90); box[2] = x + gapS * 0.9; } // the overall height, as X / Y on the top view
+    if (strict) { txt(x + fs * 1.1, H / 2, 'H ' + (nums(s.h)[0] || '?'), 'red', fs, -90); box[2] = x + fs * 1.5; } // the overall height, as X / Y on the top view
     out.push('<line x1="' + r(-gapS * 0.3) + '" y1="' + r(H) + '" x2="' + r(x + gapS * 0.3) + '" y2="' + r(H) + '" class="efl" stroke-width="' + r(S * 0.004) + '"/>');
     groups.forEach(function (g) {
       out.push('<path d="M' + r(g.x0) + ' ' + r(H + fs * 0.6) + ' V' + r(H + fs * 0.9) + ' H' + r(g.x1) + ' V' + r(H + fs * 0.6) + '" class="ebr" stroke-width="' + r(S * 0.003) + '"/>');

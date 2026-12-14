@@ -192,3 +192,6 @@ body.wmine .board2 { display: block; }
 .shelev text.red { fill: #c62828; font-weight: 700; }
 .wf-xyh { grid-template-columns: repeat(3, 1fr); }
 .wf-xyh label { font-size: 18px; font-weight: 700; color: #c62828; }
+.wf-xyh input { font-size: 20px; font-weight: 700; }
+/* "X ?" stays "X ?" on a right-to-left page */
+.shplan text, .shelev text { unicode-bidi: plaintext; }

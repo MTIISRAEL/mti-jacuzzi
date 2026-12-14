@@ -123,7 +123,7 @@
     // the general sizes: X, Y (the red dot) and H, and no explanations: the measurer knows his job (Meir, 14/12/2026)
     var s = F.showers[i].s; if (!SH.tplOf(s)) return '';
     function f(k, l) { return '<label>' + l + '<input data-k="' + k + '" dir="ltr" inputmode="numeric" required value="' + esc(s[k] || '') + '"></label>'; }
-    return '<div class="wf-dot"><div class="wf-lbl"><span class="dotmark"></span> מידות כלליות</div><div class="wf-grid wf-xyh">' + f('dx', 'X') + f('dy', 'Y') + f('h', 'H') + '</div></div>';
+    return '<div class="wf-dot"><div class="wf-lbl"><span class="dotmark"></span> מידות כלליות</div><div class="wf-grid wf-xyh">' + f('dx', 'X רוחב') + f('dy', 'Y עומק') + f('h', 'H גובה') + '</div></div>';
   }
 
   function replan(sec) {
