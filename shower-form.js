@@ -67,10 +67,11 @@
       '<label>סוג זכוכית<select data-k="glass">' + SH.keepOpts(SH.GLASS, s.glass, 'בחירה') + '</select></label>' +
       '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>' +
       '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
-      partsHtml(i) + dotHtml(i) +
       // the top view and the elevation side by side: the tablet is used in landscape (Meir, 14/12/2026)
-      '<div class="wf-views"><div><div class="wf-lbl">מבט על, כמו ב-Designer</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(s) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div></div>' +
-      '<div><div class="wf-lbl">היטל: כל זכוכית מבחוץ, לפי סדר האותיות</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(s) + '</div></div></div>' + SH.PLAN_LEGEND +
+      '<div class="wf-views"><div><div class="wf-lbl">מבט על, כמו ב-Designer</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(s, true) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div></div>' +
+      '<div><div class="wf-lbl">היטל: כל זכוכית מבחוץ, לפי סדר האותיות</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(s, true) + '</div></div></div>' + SH.PLAN_LEGEND +
+      // the order on the tablet (Meir, 14/12/2026): the drawings, then the red dot, then the panels A B C
+      dotHtml(i) + partsHtml(i) +
       (x.sketch || x.padOn ? '<div class="wf-lbl">שרטוט ידני</div><div class="wf-pad"><canvas width="1100" height="700" data-pad="' + i + '"></canvas></div>' +
         '<div class="row"><button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>'
         : '<div class="row"><button class="btn small" type="button" data-wfpadon="' + i + '">+ שרטוט ידני (רק למקרה מיוחד)</button></div>') +
@@ -87,10 +88,12 @@
     x.adv = x.adv || {};
     var sl = ps.filter(function (p) { return p.t === 'L'; }).length;
     return '<div class="wf-parts"><div class="wf-lbl">החלקים (האותיות כמו ב-Designer: צד שמאל, חזית, צד ימין, משמאל לימין במבט מבחוץ)</div>' +
-      (sl ? '<div class="who">בהזזה הזכוכיות עולות אחת על השנייה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת, ולכן סך הזכוכיות = הפתח + ' + (sl * SH.SLIDE_OVERLAP) + ' מ"מ. הרוחב האוטומטי כבר כולל את זה.</div>' : '') + '<div class="wf-prow3">' + ps.map(function (p) {
+      (sl ? '<div class="who">בהזזה הזכוכיות עולות אחת על השנייה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת, ולכן סך הזכוכיות = הפתח + ' + (sl * SH.SLIDE_OVERLAP) + ' מ"מ.</div>' : '') + '<div class="wf-prow3">' + ps.map(function (p) {
       var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch;
-      return '<div class="wf-panel' + (p.t !== 'S' ? ' door' : '') + '"><div class="wf-prow"><b class="wf-let">' + p.letter + '</b><span>' + SH.sideName(p.side) + ' · ' + SH.PART[p.t] + (p.t !== 'S' ? ' · ' + SH.handleText(p) : '') + (p.h ? ' · גובה ' + p.h : '') + '</span>' +
-        '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" dir="ltr" inputmode="numeric" placeholder="אוטו׳ ' + (p.manual ? '' : p.w || '') + '" value="' + esc(pv.w || '') + '"></label>' +
+      return '<div class="wf-panel' + (p.t !== 'S' ? ' door' : '') + '"><div class="wf-prow"><b class="wf-let">' + p.letter + '</b><span>' + SH.sideName(p.side) + ' · ' + SH.PART[p.t] + (p.t !== 'S' ? ' · ' + SH.handleText(p) : '') + '</span>' +
+        // every size is typed by the measurer: nothing is filled in or suggested (Meir, 14/12/2026)
+        '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" dir="ltr" inputmode="numeric" required value="' + esc(pv.w || '') + '"></label>' +
+        '<label>גובה (מ"מ)<input data-pv="' + p.i + ':h" dir="ltr" inputmode="numeric" required value="' + esc(pv.h || '') + '"></label>' +
         '<button class="btn small" type="button" data-pvadv="' + p.i + '">' + (open ? 'הסתרת שיפוע / חיתוך' : 'שיפוע / חיתוך') + '</button></div>' +
         // the hardware Shira adds by hand in the Designer
         (p.t === 'D' || p.t === 'L' ? '<div class="wf-prow wf-hw"><label>ידית<select data-pv="' + p.i + ':hd">' + SH.pairOpts(SH.HANDLES, pv.hd || 'b') + '</select></label></div>'
@@ -111,18 +114,15 @@
     var s = F.showers[i].s; if (!SH.tplOf(s)) return '';
     var d = SH.dotOf(s);
     return '<div class="wf-dot"><div class="wf-lbl"><span class="dotmark"></span> הנקודה האדומה: הנקודה הפנימית שממנה מתוכננת הזכוכית (' + (SH.panels(s).some(function (p) { return p.t === 'L'; }) ? 'בהזזה: על קו הזכוכית הקבועה, לא על הדלת' : 'בדרך כלל בפינה הפנימית ליד הדלת') + ')</div><div class="wf-grid">' +
-      '<label>X (מ"מ)<input data-k="dx" dir="ltr" inputmode="numeric" placeholder="' + esc(d.x || '') + '" value="' + esc(s.dx || '') + '"></label>' +
+      '<label>X (מ"מ)<input data-k="dx" dir="ltr" inputmode="numeric" required value="' + esc(s.dx || '') + '"></label>' +
       '<label>X נמדד מ…<select data-k="dd"><option value="">' + (d.dir === 'L' ? 'הקיר הימני' : 'הקיר השמאלי') + ' (לפי המבנה)</option><option value="R"' + (s.dd === 'R' ? ' selected' : '') + '>הקיר השמאלי</option><option value="L"' + (s.dd === 'L' ? ' selected' : '') + '>הקיר הימני</option></select></label>' +
-      '<label>Y מהקיר האחורי (מ"מ)<input data-k="dy" dir="ltr" inputmode="numeric" placeholder="' + esc(d.y || '') + '" value="' + esc(s.dy || '') + '"></label></div>' +
-      '<div class="who">ריק = לפי רוחב החזית והעומק. משנים רק אם הנקודה במקום אחר.</div></div>';
+      '<label>Y מהקיר האחורי (מ"מ)<input data-k="dy" dir="ltr" inputmode="numeric" required value="' + esc(s.dy || '') + '"></label></div></div>';
   }
   function replan(sec) {
     var x = F.showers[+sec.dataset.i], el = sec.querySelector('[data-plan]'); if (!x) return;
-    if (el) el.innerHTML = SH.planSvg(x.s) || '';
-    var ev = sec.querySelector('[data-elev]'); if (ev) ev.innerHTML = SH.elevSvg(x.s);
+    if (el) el.innerHTML = SH.planSvg(x.s, true) || '';
+    var ev = sec.querySelector('[data-elev]'); if (ev) ev.innerHTML = SH.elevSvg(x.s, true);
     var uw = sec.querySelector('[data-unit]'); if (uw) { uw.textContent = SH.unitWarn(x.s); uw.hidden = !uw.textContent; }
-    SH.panels(x.s).forEach(function (p) { var f = sec.querySelector('[data-pv="' + p.i + ':w"]'); if (f) f.placeholder = 'אוטו׳ ' + (p.manual ? '' : p.w || ''); });
-    var d = SH.dotOf(x.s), fx = sec.querySelector('[data-k="dx"]'), fy = sec.querySelector('[data-k="dy"]'); if (fx) fx.placeholder = d.x || ''; if (fy) fy.placeholder = d.y || '';
   }
   // what the store ordered for this shower, so Eli sees what he is changing
   function orderedHtml(i) {
@@ -133,7 +133,7 @@
   function photosHtml(i) { return F.showers[i].photos.map(function (p, k) { return '<div class="wf-ph"><img src="' + p.data + '" alt=""><button type="button" class="btn small danger" data-wfphdel="' + i + '" data-k="' + k + '" aria-label="הסרת התמונה">✕</button></div>'; }).join(''); }
   function formHtml() {
     var o = F.o, m = o.measure || {}, sg = o.sign || {}, door = o.door || {}, r = o.result || {};
-    var h = '<div class="wrap wf"><div class="wf-top"><h1>טופס מדידה</h1><button class="btn" type="button" data-wfclose="1">סגירה</button></div>' +
+    var h = '<div class="wrap wf' + (F.check ? ' check' : '') + '"><div class="wf-top"><h1>טופס מדידה</h1><button class="btn" type="button" data-wfclose="1">סגירה</button></div>' +
       '<div class="wf-card"><div class="wf-title">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</div><div class="who">' + esc([o.address, o.city].filter(Boolean).join(', ')) + (o.phone ? ' · ' + esc(o.phone) : '') + (o.num ? ' · הזמנה ' + esc(o.num) : '') + '</div>' +
       '<div class="wf-grid"><label>עובי זכוכית<select id="wfThick">' + opts(SH.THICK, o.thick || '8') + '</select></label><label>תאריך המדידה<input type="date" id="wfDate" value="' + esc(m.date || today()) + '"></label></div></div>';
     h += F.showers.map(function (x, i) { return showerBlock(i); }).join('') + '<div class="row"><button class="btn" type="button" data-wfadd="1">+ עוד מקלחון</button></div>';
@@ -175,6 +175,17 @@
       if (x.pad && x.pad.dirty) x.padDirty = true; });
     ['wfThick', 'wfDate', 'wfDoor', 'wfDoorNote', 'wfChg', 'wfChgNote', 'wfClosed', 'wfNcNote', 'wfPayWay', 'wfPaid', 'wfSigner', 'wfSignName'].forEach(function (id) { var el = $(id); if (el) F.v[id] = el.value.trim(); });
   }
+  function missing() {
+    var out = [];
+    F.showers.forEach(function (x, i) {
+      var s = x.s, n = 'מקלחון ' + (i + 1) + ': ', m = [];
+      if (!SH.tplOf(s)) { out.push(n + 'דגם'); return; }
+      [['bw', 'רוחב חזית'], ['d', 'עומק'], ['h', 'גובה'], ['dx', 'X של הנקודה'], ['dy', 'Y של הנקודה']].forEach(function (f) { if (!/\d/.test(s[f[0]] || '')) m.push(f[1]); });
+      SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (!/\d/.test(v.w || '')) m.push('רוחב ' + p.letter); if (!/\d/.test(v.h || '')) m.push('גובה ' + p.letter); });
+      if (m.length) out.push(n + m.join(', '));
+    });
+    return out;
+  }
   function msg(s) { var m = $('wfMsg'); if (m) m.textContent = s; }
   async function open(o) {
     var c = SH.ctx(); if (!c) return;
@@ -214,6 +225,10 @@
   async function save(mode, btn) {
     var c = SH.ctx(), o = F.o, me = c.me(), by = me.name || me.email, now = new Date().toISOString(); readFields();
     var v = F.v, signed = !!(o.sign && o.sign.at), nc = v.wfClosed === 'no';
+    // nothing is taken as given: every size of every shower must be typed before the measurement is finished (Meir, 14/12/2026)
+    var miss = mode === 'draft' || nc ? [] : missing();
+    if (miss.length) { F.check = true; var wf = box().querySelector('.wf'); if (wf) wf.classList.add('check');
+      msg('חסר למלא: ' + miss.join(' · ')); var bad = box().querySelector('.wf :invalid'); if (bad) bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (mode === 'sign' && !signed && !nc && (!F.sig || F.sig.empty())) { msg('חסרה חתימה. מחתימים את הלקוח, או שולחים לו קישור לחתימה.'); return; }
     if (mode === 'sign' && !signed && !nc && !v.wfSignName) { msg('חסר שם החותם.'); return; }
     if (mode === 'link' && !o.phone) { msg('אין טלפון ללקוח בהזמנה. אפשר להוסיף אותו במשרד, או להחתים בטאבלט.'); }

@@ -146,7 +146,7 @@
         // a fixed panel gets 2 clamps on each outer edge unless the measurer says otherwise (Meir, 13/12/2026)
         var clAuto = le === 'wall' || re === 'wall' ? 'w' : le === 'glass' || re === 'glass' ? 'g' : '';
         var cl = p.t !== 'S' ? '' : v.cl === 'none' ? '' : v.cl || clAuto;
-        out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: w || each, manual: !!w, h: h ? (p.t === 'S' ? h : h - 15) : 0,
+        out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: w || each, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
           sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L',
           hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', cl: cl, le: le, re: re, sb: p.t === 'S' ? v.sb || '' : '' });
         i++;
@@ -211,7 +211,7 @@
   // the structure and size fields of one shower; attr is data-f (the order form) or data-k (Eli's form)
   function sizeFields(s, attr) {
     s = s || {};
-    var t = tplOf(s), inp = function (k, label, ph) { return '<label>' + label + '<input ' + attr + '="' + k + '" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="' + (ph || 'מ&quot;מ') + '" value="' + esc(s[k]) + '"></label>'; };
+    var t = tplOf(s), inp = function (k, label, ph) { return '<label>' + label + '<input ' + attr + '="' + k + '" dir="ltr" inputmode="numeric" autocomplete="off"' + (attr === 'data-k' ? ' required' : '') + ' placeholder="' + (ph || 'מ&quot;מ') + '" value="' + esc(s[k]) + '"></label>'; };
     return '<label class="sh-struct">דגם<select ' + attr + '="tpl">' + tplOpts(s.tpl) + '</select></label>' +
       // the direction is the measurer's (his form, data-k); the office's order form does not ask it (Meir, 13/12/2026), it only keeps what Eli set
       (attr === 'data-k' ? '<label>כיוון<select ' + attr + '="mir"><option value="">כמו בשם</option><option value="1"' + (s.mir ? ' selected' : '') + '>הפוך (מראה)</option></select></label>' : s.mir ? '<input type="hidden" ' + attr + '="mir" value="1">' : '') +
@@ -239,7 +239,8 @@
   // ---------- the top view, drawn like the Designer's (back wall on top, the front at the bottom) ----------
   // Hatched walls, glass panels with their letters, a door drawn open outwards with its swing, a sliding door with its arrow,
   // a harmonica as a zigzag, and the red dot with its two measures. The glass is drawn outside the line it is planned from.
-  function planSvg(s) {
+  // strict (the measurer's form): a size he has not typed is drawn but labelled "?", so nothing is taken as given (Meir, 14/12/2026)
+  function planSvg(s, strict) {
     s = s || {};
     var sd = sidesOf(s); if (!sd) return '';
     // the red dot sets where the glass stands (Meir, 13/12/2026): the front glass on its Y line, the glass side on its X line,
@@ -322,9 +323,9 @@
       var cx = dt.dir === 'L' ? W - (dt.x || W) : (dt.x || W), cy = dt.y || D, wx = dt.dir === 'L' ? W : 0;
       line(wx, cy, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
       line(cx, 0, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
-      text((wx + cx) / 2, cy - fs * 0.45, 'X ' + (dt.x || '?'), 'red', fs * 0.75);
+      text((wx + cx) / 2, cy - fs * 0.45, 'X ' + ((strict ? nums(s.dx)[0] : dt.x) || '?'), 'red', fs * 0.75);
       grow(cx + (dt.dir === 'L' ? fs * 3 : -fs * 3), cy / 2);
-      out.push('<text x="' + r(cx + (dt.dir === 'L' ? fs * 0.3 : -fs * 0.3)) + '" y="' + r(cy / 2) + '" font-size="' + r(fs * 0.75) + '" text-anchor="' + (dt.dir === 'L' ? 'start' : 'end') + '" class="red">Y ' + (dt.y || '?') + '</text>');
+      out.push('<text x="' + r(cx + (dt.dir === 'L' ? fs * 0.3 : -fs * 0.3)) + '" y="' + r(cy / 2) + '" font-size="' + r(fs * 0.75) + '" text-anchor="' + (dt.dir === 'L' ? 'start' : 'end') + '" class="red">Y ' + ((strict ? nums(s.dy)[0] : dt.y) || '?') + '</text>');
       out.push('<circle cx="' + r(cx) + '" cy="' + r(cy) + '" r="' + r(S * 0.02) + '" class="pr"/>');
     }
     var pad = fs * 0.5, vb = [box[0] - pad, box[1] - pad, box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2].map(r);
@@ -334,7 +335,7 @@
   // Every glass panel as seen from outside facing its side, unfolded in letter order: the left side, the front, the right side.
   // A panel shows its letter, width and height; a door its hinges and handle; a sliding door its arrow; a slope as the lowered
   // top corner on its side; a cut as the notch at the bottom. Drawn in mm (slopes are drawn larger so they can be seen).
-  function elevSvg(s) {
+  function elevSvg(s, strict) {
     s = s || {};
     var ps = panels(s); if (!ps.length) return '';
     var H = nums(s.h)[0] || 1900, tot = ps.reduce(function (a, p) { return a + (p.w || 500); }, 0), S = Math.max(H, tot);
@@ -387,10 +388,10 @@
         out.push('<path d="M' + r(mx + al * dir) + ' ' + r(ay) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay - fs * 0.4) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay + fs * 0.4) + 'Z" class="ehd"/>');
       }
       txt((x0 + x1) / 2, -fs * 1.5, p.letter, 'plet', fs * 1.3);
-      txt((x0 + x1) / 2, -fs * 0.35, String(p.w || '?'), 'ew', fs * 0.85);
+      txt((x0 + x1) / 2, -fs * 0.35, String((strict && !p.manual ? 0 : p.w) || '?'), 'ew', fs * 0.85);
       // the height on the side away from the handle (the hinge side of a door)
       var hx2 = p.t === 'S' ? x0 + fs * 0.9 : (hdx === x1 ? x0 + fs * 0.9 : x1 - fs * 0.6);
-      txt(hx2, ph / 2, 'H ' + ph, 'ew', fs * 0.75, -90);
+      txt(hx2, ph / 2, 'H ' + (strict && !p.hManual ? '?' : ph), 'ew', fs * 0.75, -90);
       groups[groups.length - 1].x1 = x1;
       x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0);
     });

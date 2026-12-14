@@ -174,3 +174,5 @@ body.wmine .board2 { display: block; }
   .wf-views { grid-template-columns: 1fr 1.35fr; align-items: start; }
   .wf-views .shplan, .wf-views .shelev { max-height: 340px; }
 }
+/* a size not typed yet, after "finish" was pressed: every size is the measurer's (Meir, 14/12/2026) */
+.wf.check input:invalid { border-color: var(--bad); background: #fdf0f0; }
