@@ -109,7 +109,7 @@
   function dotHtml(i) {
     var s = F.showers[i].s; if (!SH.tplOf(s)) return '';
     var d = SH.dotOf(s);
-    return '<div class="wf-dot"><div class="wf-lbl"><span class="dotmark"></span> הנקודה האדומה: הנקודה הפנימית שממנה מתוכננת הזכוכית (בדרך כלל בפינה הפנימית ליד הדלת)</div><div class="wf-grid">' +
+    return '<div class="wf-dot"><div class="wf-lbl"><span class="dotmark"></span> הנקודה האדומה: הנקודה הפנימית שממנה מתוכננת הזכוכית (' + (SH.panels(s).some(function (p) { return p.t === 'L'; }) ? 'בהזזה: על קו הזכוכית הקבועה, לא על הדלת' : 'בדרך כלל בפינה הפנימית ליד הדלת') + ')</div><div class="wf-grid">' +
       '<label>X (מ"מ)<input data-k="dx" dir="ltr" inputmode="numeric" placeholder="' + esc(d.x || '') + '" value="' + esc(s.dx || '') + '"></label>' +
       '<label>X נמדד מ…<select data-k="dd"><option value="">' + (d.dir === 'L' ? 'הקיר הימני' : 'הקיר השמאלי') + ' (לפי המבנה)</option><option value="R"' + (s.dd === 'R' ? ' selected' : '') + '>הקיר השמאלי</option><option value="L"' + (s.dd === 'L' ? ' selected' : '') + '>הקיר הימני</option></select></label>' +
       '<label>Y מהקיר האחורי (מ"מ)<input data-k="dy" dir="ltr" inputmode="numeric" placeholder="' + esc(d.y || '') + '" value="' + esc(s.dy || '') + '"></label></div>' +

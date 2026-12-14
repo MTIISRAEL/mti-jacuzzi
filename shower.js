@@ -175,6 +175,7 @@
   function dotOf(s) {
     var sd = sidesOf(s), bw = nums(s.bw)[0] || 0, d = nums(s.d)[0] || 0, dir = 'R';
     if (sd) {
+      // corner sliding too (832, 881, 882; Meir, 14/12/2026): the dot is on the fixed glass line, the doors run outside it
       if (sd.l && !sd.r) dir = 'L';            // glass on the left: the corner is on the left, measured from the right wall
       else if (sd.r && !sd.l) dir = 'R';
       else if (sd.b.some(function (p) { return p.t === 'L'; })) {
@@ -548,6 +549,7 @@
     if (!r.w1 || !r.h || (corner && !r.w2) || !color || !glass) return r;
     var ps = panels(s), cuts = ps.filter(function (p) { return p.cw && p.ch; }).length;
     var acc = ps.filter(function (p) { return p.tw || p.hd === 'h' || p.hd === 's'; }).length; // towel bars and long handles, 50 each in the catalog
+    r.cuts = Math.min(cuts, 2); r.acc = acc;
     r.price = showerRetailPrice({ model: model, width1: r.w1, width2: r.w2, height: r.h, color: color, glassCostPerM2: glass.cost,
       nano: nanoOf(s) ? 150 : 0, cut: Math.min(cuts, 2) * 50, accessory: acc * 50 * color.mult });
     r.install = typeof showerInstall === 'function' ? showerInstall(model, r.w1, r.w2, r.h).price : null;
@@ -575,12 +577,13 @@
         if (pa.w2 && pb.w2 && pa.w2 !== pb.w2) row.why.push('עומק בקטלוג ' + pa.w2 + ' ← ' + pb.w2);
         if (pa.h && pb.h && pa.h !== pb.h) row.why.push('גובה בקטלוג ' + pa.h + ' ← ' + pb.h);
         if (pb.out) row.why.push('מידה מחוץ לטווח הדגם בקטלוג');
+        if (pa.cuts != null && pb.cuts != null && pa.cuts !== pb.cuts) row.why.push('חיתוכים ' + pa.cuts + ' ← ' + pb.cuts);
+        if (pa.acc != null && pb.acc != null && pa.acc !== pb.acc) row.why.push('מתלה מגבת / ידית מוארכת ' + pa.acc + ' ← ' + pb.acc);
         if (pa.price != null && pb.price != null && pa.price !== pb.price) row.dp = pb.price - pa.price;
       }
-      if (row.why.length || row.dp) {
-        out.material = true;
-        out.lines.push('מקלחון ' + (i + 1) + ': ' + row.why.join(', ') + (row.dp ? ' · מחיר לצרכן ' + (row.dp > 0 ? '+' : '−') + nis(Math.abs(row.dp)) : ''));
-      }
+      // the price decides what counts as a change, but no price is shown anywhere (Meir, 14/12/2026): only what changed
+      if (row.dp && !row.why.length) row.why.push('שינוי בפרטים שקובעים מחיר');
+      if (row.why.length) { out.material = true; out.lines.push('מקלחון ' + (i + 1) + ': ' + row.why.join(', ')); }
       out.rows.push(row);
     }
     return out;
@@ -593,14 +596,14 @@
   function orderBox(o) {
     var ord = o.ordered && o.ordered.showers; if (!ord || !ord.length) return '';
     var df = diffShowers(ord, o.showers || [], o.thick);
-    return '<details class="shord"' + (df.material && !(o.result && o.result.changesAck) ? ' open' : '') + '><summary>מה החנות מכרה' + (df.material ? ' · יש שינוי לעדכן' : ' · בלי שינוי שמשנה מחיר') + '</summary><ol class="shlist">' +
+    return '<details class="shord"' + (df.material && !(o.result && o.result.changesAck) ? ' open' : '') + '><summary>מה החנות מכרה' + (df.material ? ' · יש שינוי לעדכן את החנות' : ' · אין שינוי לעדכן') + '</summary><ol class="shlist">' +
       ord.map(function (a, i) {
         var r = df.rows[i] || {}, pa = r.pa, pb = r.pb;
         return '<li><b>' + esc(a.room || 'מקלחון ' + (i + 1)) + '</b><span>' + esc(shText(a)) + '</span>' +
-          (pa && pa.price != null ? '<div class="who">לפי ההזמנה: ' + esc(sizeTxt(pa)) + ' · ' + nis(pa.price) + '</div>' : '') +
-          (pb && pb.price != null ? '<div class="who">לפי המדידה: ' + esc(sizeTxt(pb)) + ' · ' + nis(pb.price) + '</div>' : '') +
-          (r.why && r.why.length || r.dp ? '<div class="wchg big">' + esc(r.why.join(', ')) + (r.dp ? ' · ' + (r.dp > 0 ? '+' : '−') + nis(Math.abs(r.dp)) : '') + '</div>' : r.removed ? '<div class="wchg big">ירד במדידה</div>' : '') + '</li>';
-      }).join('') + '</ol>' + (cat() ? '<div class="who">המחירים מהקטלוג הדיגיטלי, מחיר לצרכן בלי התקנה. מידה בין מדרגות מעוגלת למטה.</div>' : '<div class="who">הקטלוג לא נטען, ולכן ההשוואה לפי מדרגות של 5 ס"מ בלי מחיר.</div>') + '</details>';
+          (pa && pa.w1 ? '<div class="who">במידות הקטלוג, לפי ההזמנה: ' + esc(sizeTxt(pa)) + '</div>' : '') +
+          (pb && pb.w1 ? '<div class="who">במידות הקטלוג, לפי המדידה: ' + esc(sizeTxt(pb)) + '</div>' : '') +
+          (r.why && r.why.length ? '<div class="wchg big">' + esc(r.why.join(', ')) + '</div>' : r.removed ? '<div class="wchg big">ירד במדידה</div>' : '') + '</li>';
+      }).join('') + '</ol>' + '<div class="who">משווים לפי מדרגות הקטלוג הדיגיטלי (מידה בין מדרגות מעוגלת למטה). שינוי מסומן רק כשהוא משנה את מה שהחנות גובה.</div>' + '</details>';
   }
 
   // ---------- the card ----------
