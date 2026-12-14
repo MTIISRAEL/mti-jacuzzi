@@ -216,7 +216,7 @@
       // the direction is the measurer's (his form, data-k); the office's order form does not ask it (Meir, 13/12/2026), it only keeps what Eli set
       (attr === 'data-k' ? '<label>כיוון<select ' + attr + '="mir"><option value="">כמו בשם</option><option value="1"' + (s.mir ? ' selected' : '') + '>הפוך (מראה)</option></select></label>' : s.mir ? '<input type="hidden" ' + attr + '="mir" value="1">' : '') +
       (t && !t.sys && /הזזה/.test(t.g + t.n) ? '<label>מערכת הזזה<select ' + attr + '="sys">' + keepOpts(SLIDE, s.sys, 'בחירה') + '</select></label>' : '') +
-      inp('bw', 'רוחב חזית (מ"מ)') + inp('d', 'עומק (מ"מ)') + inp('h', 'גובה (מ"מ)') +
+      (attr === 'data-k' ? '' : inp('bw', 'רוחב חזית (מ"מ)') + inp('d', 'עומק (מ"מ)')) + inp('h', 'גובה (מ"מ)') +
       (!t && s.struct ? '<input type="hidden" ' + attr + '="struct" value="' + esc(s.struct) + '"><div class="who shold">מבנה מההזמנה: ' + esc(s.struct) + '</div>' : '') +
       (s.w && !hasSides(s) ? '<input type="hidden" ' + attr + '="w" value="' + esc(s.w) + '"><div class="who shold">מההזמנה (ס"מ): ' + esc([s.w, s.h].filter(Boolean).join(' × ')) + '</div>' : '');
   }
@@ -314,9 +314,9 @@
       line(m.x, m.y, m.x + dx * t, m.y + dy * t, 'psb', S * 0.008, S * 0.02 + ',' + S * 0.01);
     });
     // sizes: the front width under the front, the depth by a side, the height and thickness on top
-    text(W / 2, box[3] + fs * 1.2, 'רוחב ' + (nums(s.bw)[0] || '?'), '');
+    if (!strict) text(W / 2, box[3] + fs * 1.2, 'רוחב ' + (nums(s.bw)[0] || '?'), '');
     var dl = sd.l ? W + wb + fs * 1.1 : -wb - fs * 1.1;
-    text(sd.l ? box[2] + fs * 0.9 : box[0] - fs * 0.9, D / 2, 'עומק ' + (nums(s.d)[0] || '?'), '', fs, sd.l ? 90 : -90); void dl;
+    if (!strict) text(sd.l ? box[2] + fs * 0.9 : box[0] - fs * 0.9, D / 2, 'עומק ' + (nums(s.d)[0] || '?'), '', fs, sd.l ? 90 : -90); void dl;
     text(W / 2, -wb - fs * 0.5, 'קיר אחורי' + (s.h ? ' · גובה ' + s.h : ''), 'sm', fs * 0.8);
     // the red dot
     if (dt.x || dt.y) {

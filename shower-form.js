@@ -59,7 +59,9 @@
   function opts(list, cur, empty) { return (empty ? '<option value="">' + empty + '</option>' : '') + list.map(function (x) { var v = Array.isArray(x) ? x[0] : x, n = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join(''); }
   function showerBlock(i) {
     var x = F.showers[i], s = x.s;
-    return '<section class="wf-sh" data-i="' + i + '"><div class="wf-sh-head"><h3>מקלחון ' + (i + 1) + '</h3><button class="btn small danger" type="button" data-wfdel="' + i + '">הסרת המקלחון</button></div>' +
+    // folded by default (Meir, 14/12/2026): the measurer first sees the customer and how many showers there are, and opens one to measure it
+    return '<section class="wf-sh' + (x.open ? ' open' : '') + '" data-i="' + i + '"><div class="wf-sh-head"><button class="wf-tog" type="button" data-wftoggle="' + i + '" aria-expanded="' + !!x.open + '">' + headHtml(i) + '</button>' +
+      '<button class="btn small danger" type="button" data-wfdel="' + i + '">הסרת המקלחון</button></div><div class="wf-sh-body"' + (x.open ? '' : ' hidden') + '>' +
       '<div class="wf-grid">' +
       '<label>חדר<input data-k="room" value="' + esc(s.room) + '" placeholder="למשל: הורים"></label>' +
       SH.sizeFields(s, 'data-k') +
@@ -78,7 +80,14 @@
       '<div class="wf-lbl">תמונות מהשטח (עד ' + MAX_PHOTOS + ')</div><div class="wf-photos" data-photos="' + i + '">' + photosHtml(i) + '</div>' +
       '<label class="wf-file btn">📷 צילום / הוספת תמונה<input type="file" accept="image/*" capture="environment" multiple data-wfphoto="' + i + '" hidden></label>' +
       orderedHtml(i) +
-      '<label class="wf-wide">הערות למקלחון<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label></section>';
+      '<label class="wf-wide">הערות למקלחון<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label></div></section>';
+  }
+  // the folded line: "מקלחון 1 · בנות · MTI-724 שני קבועים ודלת" and what is left to measure
+  function headHtml(i) {
+    var x = F.showers[i], s = x.s, t = SH.tplOf(s), m = missingOne(x);
+    return '<span class="wf-chev" aria-hidden="true">' + (x.open ? '▾' : '◂') + '</span><span class="wf-hname"><b>מקלחון ' + (i + 1) + '</b>' + (s.room ? ' · ' + esc(s.room) : '') +
+      (t ? ' · ' + esc(/^\d+$/.test(t.k) ? 'MTI-' + t.k + ' ' + t.n : t.n) : '') + '</span>' +
+      '<span class="wf-hstat' + (m.length ? '' : ' ok') + '">' + (m.length ? (t ? 'חסרות ' + m.length + ' מידות' : 'עוד לא נבחר דגם') : '✓ כל המידות מולאו') + '</span>';
   }
   // the panels, lettered as in the Designer: the width (empty = the side shared equally, as the Designer's "auto"),
   // and, only when needed, a slope or a cut (notch) as in the Designer's advanced panel options
@@ -116,7 +125,8 @@
     return '<div class="wf-dot"><div class="wf-lbl"><span class="dotmark"></span> הנקודה האדומה: הנקודה הפנימית שממנה מתוכננת הזכוכית (' + (SH.panels(s).some(function (p) { return p.t === 'L'; }) ? 'בהזזה: על קו הזכוכית הקבועה, לא על הדלת' : 'בדרך כלל בפינה הפנימית ליד הדלת') + ')</div><div class="wf-grid">' +
       '<label>X (מ"מ)<input data-k="dx" dir="ltr" inputmode="numeric" required value="' + esc(s.dx || '') + '"></label>' +
       '<label>X נמדד מ…<select data-k="dd"><option value="">' + (d.dir === 'L' ? 'הקיר הימני' : 'הקיר השמאלי') + ' (לפי המבנה)</option><option value="R"' + (s.dd === 'R' ? ' selected' : '') + '>הקיר השמאלי</option><option value="L"' + (s.dd === 'L' ? ' selected' : '') + '>הקיר הימני</option></select></label>' +
-      '<label>Y מהקיר האחורי (מ"מ)<input data-k="dy" dir="ltr" inputmode="numeric" required value="' + esc(s.dy || '') + '"></label></div></div>';
+      '<label>Y מהקיר האחורי (מ"מ)<input data-k="dy" dir="ltr" inputmode="numeric" required value="' + esc(s.dy || '') + '"></label></div>' +
+      '<div class="who">X ו-Y הן המידות של הזכוכית: X לאורך החזית, Y לעומק. אין רוחב ועומק נפרדים.</div></div>';
   }
   function replan(sec) {
     var x = F.showers[+sec.dataset.i], el = sec.querySelector('[data-plan]'); if (!x) return;
@@ -126,15 +136,17 @@
   }
   // what the store ordered for this shower, so Eli sees what he is changing
   function orderedHtml(i) {
+    // what the store sold, without its sizes: the measurer's sizes are the only sizes shown (Meir, 14/12/2026)
     var a = F.ordered[i]; if (!a) return '<div class="wf-ord">מקלחון שלא היה בהזמנה</div>';
-    var t = SH.shText(a);
-    return t ? '<div class="wf-ord">מה החנות מכרה (מידות כלליות, לא למדידה): ' + esc(t) + '</div>' : '';
+    var t = [a.struct, a.sys ? 'מערכת ' + a.sys : '', SH.canon(a.glass), a.finish ? 'פרזול ' + SH.canon(a.finish) : '', SH.nanoName(a)].filter(Boolean).join(' · ');
+    return t ? '<div class="wf-ord">מה החנות מכרה: ' + esc(t) + '</div>' : '';
   }
+
   function photosHtml(i) { return F.showers[i].photos.map(function (p, k) { return '<div class="wf-ph"><img src="' + p.data + '" alt=""><button type="button" class="btn small danger" data-wfphdel="' + i + '" data-k="' + k + '" aria-label="הסרת התמונה">✕</button></div>'; }).join(''); }
   function formHtml() {
     var o = F.o, m = o.measure || {}, sg = o.sign || {}, door = o.door || {}, r = o.result || {};
     var h = '<div class="wrap wf' + (F.check ? ' check' : '') + '"><div class="wf-top"><h1>טופס מדידה</h1><button class="btn" type="button" data-wfclose="1">סגירה</button></div>' +
-      '<div class="wf-card"><div class="wf-title">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</div><div class="who">' + esc([o.address, o.city].filter(Boolean).join(', ')) + (o.phone ? ' · ' + esc(o.phone) : '') + (o.num ? ' · הזמנה ' + esc(o.num) : '') + '</div>' +
+      '<div class="wf-card"><div class="wf-title">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</div><div class="wf-count">' + (F.showers.length === 1 ? 'מקלחון אחד למדידה' : F.showers.length + ' מקלחונים למדידה') + '</div><div class="who">' + esc([o.address, o.city].filter(Boolean).join(', ')) + (o.phone ? ' · ' + esc(o.phone) : '') + (o.num ? ' · הזמנה ' + esc(o.num) : '') + '</div>' +
       '<div class="wf-grid"><label>עובי זכוכית<select id="wfThick">' + opts(SH.THICK, o.thick || '8') + '</select></label><label>תאריך המדידה<input type="date" id="wfDate" value="' + esc(m.date || today()) + '"></label></div></div>';
     h += F.showers.map(function (x, i) { return showerBlock(i); }).join('') + '<div class="row"><button class="btn" type="button" data-wfadd="1">+ עוד מקלחון</button></div>';
     h += '<section class="wf-card"><h3>בדיקת טווח פתיחת הדלת</h3><div class="wf-grid"><label>תוצאה<select id="wfDoor">' + opts([['ok', 'תקין'], ['limited', 'פתיחה מוגבלת']], door.ok === false ? 'limited' : 'ok') + '</select></label>' +
@@ -160,12 +172,13 @@
   function box() { var b = $('wForm'); if (!b) { b = document.createElement('div'); b.id = 'wForm'; b.className = 'overlay'; b.hidden = true; document.body.appendChild(b);
     b.addEventListener('click', onFormClick); b.addEventListener('change', onFormChange);
     // the top view follows the typing; choosing wall / glass for a side redraws the form (the panels appear for glass)
-    b.addEventListener('input', function (ev) { var sec = ev.target.closest('.wf-sh'); if (!sec || !F) return; readFields(); replan(sec); }); } return b; }
+    b.addEventListener('input', function (ev) { var sec = ev.target.closest('.wf-sh'); if (!sec || !F) return; readFields(); replan(sec);
+      var hd = sec.querySelector('[data-wftoggle]'); if (hd) hd.innerHTML = headHtml(+sec.dataset.i); }); } return b; }
   function draw() {
     readFields();
     var b = box(), y = b.scrollTop; b.innerHTML = formHtml(); b.hidden = false; b.scrollTop = y;
     F.showers.forEach(function (x, i) { var c = b.querySelector('[data-pad="' + i + '"]'); if (!c) { x.pad = null; return; } var base = x.pad && !x.pad.empty() && x.pad.dirty ? x.pad.data() : x.sketch && x.sketch.data; x.pad = new Pad(c, base); if (x.padDirty) x.pad.dirty = true; });
-    var sc = $('wfSig'); if (sc) F.sig = new Pad(sc);
+    var sc = $('wfSig'); if (sc) F.sig = new Pad(sc, F.sig && !F.sig.empty() ? F.sig.data() : null); // a redraw keeps the signature
   }
   function readFields() {
     var b = $('wForm'); if (!b || b.hidden || !F) return;
@@ -175,15 +188,16 @@
       if (x.pad && x.pad.dirty) x.padDirty = true; });
     ['wfThick', 'wfDate', 'wfDoor', 'wfDoorNote', 'wfChg', 'wfChgNote', 'wfClosed', 'wfNcNote', 'wfPayWay', 'wfPaid', 'wfSigner', 'wfSignName'].forEach(function (id) { var el = $(id); if (el) F.v[id] = el.value.trim(); });
   }
+  function missingOne(x) {
+    var s = x.s, m = [];
+    if (!SH.tplOf(s)) return ['דגם'];
+    [['h', 'גובה'], ['dx', 'X של הנקודה'], ['dy', 'Y של הנקודה']].forEach(function (f) { if (!/\d/.test(s[f[0]] || '')) m.push(f[1]); });
+    SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (!/\d/.test(v.w || '')) m.push('רוחב ' + p.letter); if (!/\d/.test(v.h || '')) m.push('גובה ' + p.letter); });
+    return m;
+  }
   function missing() {
     var out = [];
-    F.showers.forEach(function (x, i) {
-      var s = x.s, n = 'מקלחון ' + (i + 1) + ': ', m = [];
-      if (!SH.tplOf(s)) { out.push(n + 'דגם'); return; }
-      [['bw', 'רוחב חזית'], ['d', 'עומק'], ['h', 'גובה'], ['dx', 'X של הנקודה'], ['dy', 'Y של הנקודה']].forEach(function (f) { if (!/\d/.test(s[f[0]] || '')) m.push(f[1]); });
-      SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (!/\d/.test(v.w || '')) m.push('רוחב ' + p.letter); if (!/\d/.test(v.h || '')) m.push('גובה ' + p.letter); });
-      if (m.length) out.push(n + m.join(', '));
-    });
+    F.showers.forEach(function (x, i) { var m = missingOne(x); if (m.length) { x.open = true; out.push('מקלחון ' + (i + 1) + ': ' + m.join(', ')); } });
     return out;
   }
   function msg(s) { var m = $('wfMsg'); if (m) m.textContent = s; }
@@ -193,7 +207,8 @@
     var b = box(); b.hidden = false; b.innerHTML = '<div class="wrap"><div class="state">טוען את טופס המדידה…</div></div>';
     try { var snap = await media(o).get(); snap.docs.forEach(function (d) { F.byId[d.id] = d.data().data; }); } catch (e) {}
     var list = (o.showers && o.showers.length ? o.showers : [{}]);
-    F.showers = list.map(function (s) { return { s: Object.assign({}, s), sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
+    F.showers = list.map(function (s) { s = Object.assign({}, s); if (!o.form) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
+      return { s: s, sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
     F.v = {}; b.innerHTML = ''; draw(); b.scrollTop = 0;
   }
   function onFormChange(ev) {
@@ -208,7 +223,10 @@
   function onFormClick(ev) {
     var b = ev.target.closest('button'); if (!b || !F) return; var d = b.dataset;
     if (d.wfclose) { SH.ctx().ask('לסגור את הטופס?', '<p>מה שלא נשמר יימחק. כדי לשמור, לוחצים "שמירת טיוטה".</p>', 'כן, לסגור', true).then(function (ok) { if (ok) close(); }); return; }
-    if (d.wfadd) { readFields(); F.showers.push({ s: {}, sketch: null, photos: [] }); draw(); box().lastElementChild && setTimeout(function () { var secs = box().querySelectorAll('.wf-sh'); secs[secs.length - 1].scrollIntoView({ behavior: 'smooth' }); }, 50); return; }
+    if (d.wftoggle) { var tx = F.showers[+d.wftoggle], sec2 = b.closest('.wf-sh'); readFields(); tx.open = !tx.open;
+      sec2.classList.toggle('open', tx.open); sec2.querySelector('.wf-sh-body').hidden = !tx.open; b.setAttribute('aria-expanded', tx.open); b.innerHTML = headHtml(+d.wftoggle);
+      if (tx.open) replan(sec2); return; }
+    if (d.wfadd) { readFields(); F.showers.push({ s: {}, sketch: null, photos: [], open: true }); draw(); box().lastElementChild && setTimeout(function () { var secs = box().querySelectorAll('.wf-sh'); secs[secs.length - 1].scrollIntoView({ behavior: 'smooth' }); }, 50); return; }
     if (d.wfdel) { var i = +d.wfdel; SH.ctx().ask('להסיר את מקלחון ' + (i + 1) + '?', '', 'כן, להסיר', true).then(function (ok) { if (!ok) return; readFields(); F.showers.splice(i, 1); if (!F.showers.length) F.showers.push({ s: {}, sketch: null, photos: [] }); draw(); }); return; }
     if (d.pvadv) { readFields(); var xs = F.showers[+b.closest('.wf-sh').dataset.i]; xs.adv = xs.adv || {}; var pv0 = (xs.s.pv || [])[+d.pvadv] || {};
       xs.adv[+d.pvadv] = !(xs.adv[+d.pvadv] || pv0.sl || pv0.cw || pv0.ch); if (!xs.adv[+d.pvadv] && pv0) { delete pv0.sl; delete pv0.cw; delete pv0.ch; delete pv0.cy; } draw(); return; }
@@ -227,7 +245,7 @@
     var v = F.v, signed = !!(o.sign && o.sign.at), nc = v.wfClosed === 'no';
     // nothing is taken as given: every size of every shower must be typed before the measurement is finished (Meir, 14/12/2026)
     var miss = mode === 'draft' || nc ? [] : missing();
-    if (miss.length) { F.check = true; var wf = box().querySelector('.wf'); if (wf) wf.classList.add('check');
+    if (miss.length) { F.check = true; draw();
       msg('חסר למלא: ' + miss.join(' · ')); var bad = box().querySelector('.wf :invalid'); if (bad) bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (mode === 'sign' && !signed && !nc && (!F.sig || F.sig.empty())) { msg('חסרה חתימה. מחתימים את הלקוח, או שולחים לו קישור לחתימה.'); return; }
     if (mode === 'sign' && !signed && !nc && !v.wfSignName) { msg('חסר שם החותם.'); return; }
@@ -238,7 +256,7 @@
       var col = media(o), showers = [], sketches = [];
       for (var i = 0; i < F.showers.length; i++) {
         var x = F.showers[i], s = Object.assign({}, x.s); delete s.sketch; delete s.photos;
-        s.mir = !!s.mir; if (s.tpl) SH.syncSides(s); else delete s.mir;
+        s.mir = !!s.mir; if (s.tpl) { s.bw = s.dx || ''; s.d = s.dy || ''; SH.syncSides(s); } else delete s.mir; // the red dot is the width and the depth
         if (x.pad && x.pad.dirty && !x.pad.empty()) { var sd = x.pad.data(), sref = col.doc(); await sref.set({ type: 'sketch', data: sd, at: now, by: me.email }); x.sketch = { id: sref.id, data: sd }; x.pad.dirty = false; x.padDirty = false; }
         else if (x.pad && x.pad.empty()) x.sketch = null;
         if (x.sketch) { s.sketch = x.sketch.id; sketches.push({ i: i, data: x.sketch.data }); }

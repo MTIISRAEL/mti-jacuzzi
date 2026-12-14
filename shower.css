@@ -176,3 +176,16 @@ body.wmine .board2 { display: block; }
 }
 /* a size not typed yet, after "finish" was pressed: every size is the measurer's (Meir, 14/12/2026) */
 .wf.check input:invalid { border-color: var(--bad); background: #fdf0f0; }
+
+/* each shower folds (Meir, 14/12/2026): folded at first, so the measurer sees the customer and how many showers; a tap opens one */
+.wf-count { font-weight: 600; color: var(--ashdod); }
+.wf-sh-head { gap: 10px; }
+.wf-tog { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 52px; background: none; border: 0; padding: 4px 0; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.wf-chev { font-size: 20px; color: var(--ashdod); width: 1em; }
+.wf-hname { font-size: 17px; }
+.wf-hname b { font-size: 18px; }
+.wf-hstat { font-size: 14px; background: var(--warn-bg); color: var(--warn); border-radius: 999px; padding: 2px 10px; }
+.wf-hstat.ok { background: #e3f4e8; color: #1f7a3c; }
+.wf-sh:not(.open) { gap: 0; }
+.wf-sh-body { display: flex; flex-direction: column; gap: 10px; }
+.wf-sh-body[hidden] { display: none; }
