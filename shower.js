@@ -512,75 +512,95 @@
     return d;
   }
 
-  // ---------- ordered vs measured ----------
-  // o.ordered: a copy of the showers as ordered, kept when Eli first saves the measuring form.
-  // A change in structure, glass, finish, nano or the number of showers is a change from the order; so is a size off by
-  // 5 cm (50 mm) or more (2-3 cm makes no difference to the price, 5 cm costs extra: Meir, 10/12/2026). Smaller differences are only shown.
-  // Sizes are compared in mm, side by side; an old order written in cm is turned into mm first.
-  var SIZE_LIMIT = 50, DLBL = { struct: 'מבנה', w: 'רוחב', h: 'גובה', glass: 'סוג זכוכית', finish: 'צבע פרזול', nano: 'ננו',
-    lt: 'צד שמאל', bt: 'חזית', rt: 'צד ימין', lw: 'אורך שמאל', bw: 'אורך חזית', rw: 'אורך ימין', gw: 'אורך הזכוכית בחזית', gd: 'עומק' };
-  function widths(s) { return hasSides(s) ? SIDES.map(function (x) { return nums(s[x[0] + 'w'])[0]; }).filter(function (n) { return n != null; }).map(toMM) : nums(s.w).map(toMM); }
-  function diffShowers(ordered, measured) {
+  // ---------- ordered vs measured: by what the store sells, not by every millimetre (Meir, 14/12/2026) ----------
+  // What the store wrote is a general size; the measurement is the only truth. So the drawings, the card's lines and the PDF
+  // show the measurement alone, and what the store sold is kept apart (o.ordered, shown in its own box on the card).
+  // The order and the measurement are compared the way the store charges, by the digital catalog (catalog.mtibath.co.il,
+  // shared/catalog-data.js): the model, the catalog size step (width, the depth in a corner model, the height; rounded down),
+  // the glass, the hardware colour, nano, cuts and accessories. Only a change there is a change to tell the store about.
+  // The catalog's own file is loaded, never copied: a price changed in the catalog is changed here too.
+  var CAT_URL = 'https://catalog.mtibath.co.il/shared/catalog-data.js', catState = '';
+  function cat() { try { return typeof CATALOG_DATA !== 'undefined' && typeof showerRetailPrice === 'function' ? CATALOG_DATA : null; } catch (e) { return null; } }
+  function loadCatalog() {
+    if (cat() || catState) return; catState = 'loading';
+    var sc = document.createElement('script'); sc.src = CAT_URL + '?d=' + new Date().toISOString().slice(0, 10);
+    sc.onload = function () { catState = 'ok'; if (ctx && ctx.render) ctx.render(); }; sc.onerror = function () { catState = 'err'; };
+    document.head.appendChild(sc);
+  }
+  // a size in mm into the catalog's step (cm), rounded down; below the first step it is the first step
+  function stepDown(list, mm) { if (!mm || !list || !list.length) return null; var cm = mm / 10, best = null; list.forEach(function (w) { if (w <= cm + 0.001) best = w; }); return best != null ? best : list[0]; }
+  function stepOf(n, mm) { return mm ? Math.floor(mm / 10 / n) * n : null; } // without the catalog: 5 cm steps (10 for the height)
+  // { model, w1, w2, h (cm, catalog steps), price, install, out: size outside the catalog's range } or null when it cannot be priced
+  function priceOf(s, thick) {
+    var t = tplOf(s); if (!t || !/^\d+$/.test(t.k)) return null;
+    var dt = dotOf(s), wmm = dt.x || nums(s.bw)[0], dmm = dt.y || nums(s.d)[0], hmm = nums(s.h)[0], C = cat();
+    var corner = !!(t.l || t.r), r = { k: t.k };
+    if (!C) { r.w1 = stepOf(5, wmm); r.w2 = corner ? stepOf(5, dmm) : 0; r.h = stepOf(10, hmm); return r; }
+    var model = null; C.models.forEach(function (m) { if (m.id === t.k) model = m; }); if (!model) return r;
+    var cg = null; C.categories.forEach(function (c) { if (c.name === model.cat) cg = c; }); corner = !!(cg && cg.isCorner);
+    var hl = typeof SHOWER_HEIGHTS !== 'undefined' ? SHOWER_HEIGHTS : [140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260];
+    r.w1 = stepDown(model.widths, wmm); r.w2 = corner ? stepDown(model.depths || model.widths, dmm) : 0; r.h = stepDown(hl, hmm);
+    var ws = model.widths, ds = model.depths || model.widths;
+    r.out = (wmm && (wmm / 10 > ws[ws.length - 1] + 4.9 || wmm / 10 < ws[0])) || (corner && dmm && (dmm / 10 > ds[ds.length - 1] + 4.9 || dmm / 10 < ds[0])) ? true : false;
+    var color = null, glass = null, gl = thick === '10' && typeof GLASSES_10MM !== 'undefined' ? GLASSES_10MM : C.glasses;
+    C.colors.forEach(function (c) { if (canon(c.name) === canon(s.finish)) color = c; });
+    gl.forEach(function (g) { if (canon(g.name) === canon(s.glass)) glass = g; });
+    if (!r.w1 || !r.h || (corner && !r.w2) || !color || !glass) return r;
+    var ps = panels(s), cuts = ps.filter(function (p) { return p.cw && p.ch; }).length;
+    var acc = ps.filter(function (p) { return p.tw || p.hd === 'h' || p.hd === 's'; }).length; // towel bars and long handles, 50 each in the catalog
+    r.price = showerRetailPrice({ model: model, width1: r.w1, width2: r.w2, height: r.h, color: color, glassCostPerM2: glass.cost,
+      nano: nanoOf(s) ? 150 : 0, cut: Math.min(cuts, 2) * 50, accessory: acc * 50 * color.mult });
+    r.install = typeof showerInstall === 'function' ? showerInstall(model, r.w1, r.w2, r.h).price : null;
+    return r;
+  }
+  function sizeTxt(p) { return p ? [p.w1 ? 'רוחב ' + p.w1 : '', p.w2 ? 'עומק ' + p.w2 : '', p.h ? 'גובה ' + p.h : ''].filter(Boolean).join(' · ') + ' ס"מ' : ''; }
+  function nis(n) { return Math.round(n).toLocaleString('he-IL') + ' ₪'; }
+  // rows[i]: { i, a (ordered), b (measured), added, removed, why: [what changed for the store], pa, pb (priceOf), dp (price difference) }
+  function diffShowers(ordered, measured, thick) {
     var out = { rows: [], material: false, lines: [] }; if (!ordered) return out;
     var n = Math.max(ordered.length, measured.length);
     for (var i = 0; i < n; i++) {
-      var a = ordered[i], b = measured[i], row = { i: i, fields: {}, a: a };
+      var a = ordered[i], b = measured[i], row = { i: i, a: a, b: b, why: [] };
       if (!a) { row.added = true; out.material = true; out.lines.push('מקלחון ' + (i + 1) + ' נוסף במדידה'); out.rows.push(row); continue; }
       if (!b) { row.removed = true; out.material = true; out.lines.push('מקלחון ' + (i + 1) + ' (' + (a.room || a.struct || '') + ') ירד'); out.rows.push(row); continue; }
-      function flag(k, from, to, mat, by) {
-        row.fields[k] = { from: from, to: to, material: mat, by: by };
-        if (mat) { out.material = true; out.lines.push('מקלחון ' + (i + 1) + ' · ' + DLBL[k] + ': ' + (from || 'ריק') + ' ← ' + (to || 'ריק') + (by ? ' (' + by + ' מ"מ)' : '')); }
+      var ta = tplOf(a), tb = tplOf(b);
+      if (ta && tb && ta.k !== tb.k) row.why.push('דגם ' + (/^\d+$/.test(ta.k) ? 'MTI-' + ta.k : ta.n) + ' ← ' + (/^\d+$/.test(tb.k) ? 'MTI-' + tb.k : tb.n));
+      else if (!ta && a.struct && String(a.struct).trim() !== String(b.struct || '').trim()) row.why.push('מבנה: ' + a.struct + ' ← ' + (b.struct || ''));
+      if (a.glass && canon(a.glass) !== canon(b.glass)) row.why.push('זכוכית ' + canon(a.glass) + ' ← ' + (canon(b.glass) || 'ריק'));
+      if (a.finish && canon(a.finish) !== canon(b.finish)) row.why.push('פרזול ' + canon(a.finish) + ' ← ' + (canon(b.finish) || 'ריק'));
+      if (nanoOf(a) !== nanoOf(b)) row.why.push('ננו: ' + (nanoName(a) || 'ללא') + ' ← ' + (nanoName(b) || 'ללא'));
+      var pa = priceOf(a, thick), pb = priceOf(b, thick); row.pa = pa; row.pb = pb;
+      if (pa && pb) {
+        if (pa.w1 && pb.w1 && pa.w1 !== pb.w1) row.why.push('רוחב בקטלוג ' + pa.w1 + ' ← ' + pb.w1);
+        if (pa.w2 && pb.w2 && pa.w2 !== pb.w2) row.why.push('עומק בקטלוג ' + pa.w2 + ' ← ' + pb.w2);
+        if (pa.h && pb.h && pa.h !== pb.h) row.why.push('גובה בקטלוג ' + pa.h + ' ← ' + pb.h);
+        if (pb.out) row.why.push('מידה מחוץ לטווח הדגם בקטלוג');
+        if (pa.price != null && pb.price != null && pa.price !== pb.price) row.dp = pb.price - pa.price;
       }
-      ['struct', 'glass', 'finish'].forEach(function (k) {
-        var x = k === 'struct' ? String(a[k] || '').trim() : canon(a[k]), y = k === 'struct' ? String(b[k] || '').trim() : canon(b[k]);
-        if (x && x !== y) flag(k, x, y, true); // nothing ordered for this field: whatever Eli writes is not a change
-      });
-      if (nanoOf(a) !== nanoOf(b)) flag('nano', nanoName(a) || 'ללא', nanoName(b) || 'ללא', true);
-      if (a.tpl && b.tpl) {
-        // the glass as it will be cut: the front is the red dot's X, the depth its Y (they follow the width / depth when the dot is empty).
-        // So whatever the measurer moves (the width, the depth or the dot), the office sees it here (Meir, 13/12/2026).
-        var ea = dotOf(a), eb = dotOf(b), sdb = sidesOf(b) || {};
-        if (ea.x && eb.x && ea.x !== eb.x) { var dw = Math.abs(ea.x - eb.x); flag('gw', String(ea.x), String(eb.x), dw >= SIZE_LIMIT, dw); }
-        // the depth only changes the glass when a side is glass; on a front only it moves the glass (shown, not a price change)
-        if (ea.y && eb.y && ea.y !== eb.y) { var dd = Math.abs(ea.y - eb.y); flag('gd', String(ea.y), String(eb.y), (sdb.l || sdb.r) && dd >= SIZE_LIMIT, dd); }
-        // a panel width the measurer typed himself (not the even split), against what that panel was in the order
-        if (a.tpl === b.tpl && !a.mir === !b.mir) {
-          var pa = panels(a); panels(b).forEach(function (q, j) {
-            var p0 = pa[j]; if (!q.manual || !p0 || !p0.w || p0.w === q.w) return;
-            var dp = Math.abs(p0.w - q.w); row.fields['p' + j] = { from: String(p0.w), to: String(q.w), material: dp >= SIZE_LIMIT, by: dp, letter: q.letter };
-            if (dp >= SIZE_LIMIT) { out.material = true; out.lines.push('מקלחון ' + (i + 1) + ' · חלק ' + q.letter + ': ' + p0.w + ' ← ' + q.w + ' (' + dp + ' מ"מ)'); }
-          });
-        }
-      } else if (hasSides(a) && hasSides(b)) {
-        SIDES.forEach(function (x) {
-          var t = x[0] + 't', w = x[0] + 'w';
-          if (a[t] && a[t] !== b[t]) flag(t, a[t], b[t], true);
-          var p = nums(a[w])[0], q = nums(b[w])[0];
-          if (p != null && q != null && toMM(p) !== toMM(q)) { var d = Math.abs(toMM(p) - toMM(q)); flag(w, a[w], b[w], d >= SIZE_LIMIT, d); }
-        });
-      } else {
-        // an old order (width as "80/90" in cm) against sides: compare the widths as a set
-        var x = widths(a).sort(function (m, n) { return m - n; }), y = widths(b).sort(function (m, n) { return m - n; });
-        if (x.length && y.length) {
-          var big = x.length !== y.length, max = 0; for (var j = 0; j < Math.min(x.length, y.length); j++) max = Math.max(max, Math.abs(x[j] - y[j]));
-          if (big || max) flag('w', x.join('/'), y.join('/'), big || max >= SIZE_LIMIT, big ? 0 : max);
-        }
+      if (row.why.length || row.dp) {
+        out.material = true;
+        out.lines.push('מקלחון ' + (i + 1) + ': ' + row.why.join(', ') + (row.dp ? ' · מחיר לצרכן ' + (row.dp > 0 ? '+' : '−') + nis(Math.abs(row.dp)) : ''));
       }
-      var ph = nums(a.h)[0], qh = nums(b.h)[0];
-      if (ph != null && qh != null && toMM(ph) !== toMM(qh)) { var dh = Math.abs(toMM(ph) - toMM(qh)); flag('h', a.h, b.h, dh >= SIZE_LIMIT, dh); }
       out.rows.push(row);
     }
     return out;
   }
-  // one shower's line on the card / print: measured values, with what was ordered next to whatever differs
-  function shLine(s, row) {
-    var f = (row && row.fields) || {};
-    function val(k, v) { var d = f[k]; if (!d) return esc(v); return '<span class="wchg' + (d.material ? ' big' : '') + '">' + esc(v || 'ריק') + ' <s>' + esc(d.from) + '</s></span>'; }
-    var dk = ['lt', 'bt', 'rt', 'lw', 'bw', 'rw', 'h', 'w', 'gw', 'gd'].filter(function (k) { return f[k]; }), dims = dimsText(s);
-    if (dk.length) dims = '<span class="wchg' + (dk.some(function (k) { return f[k].material; }) ? ' big' : '') + '">' + esc(dims || 'ריק') + ' <s>' + esc(dimsText(row.a)) + '</s></span>';
-    else dims = esc(dims);
-    var pch = Object.keys(f).filter(function (k) { return /^p\d+$/.test(k); }).map(function (k) { var d = f[k]; return '<span class="wchg' + (d.material ? ' big' : '') + '">חלק ' + d.letter + ' ' + esc(d.to) + ' <s>' + esc(d.from) + '</s></span>'; }).join(' ');
-    return [s.struct ? val('struct', s.struct) : '', dims, s.tpl && (s.dx || s.dy) ? esc('נקודה אדומה: ' + dotText(s)) : '', pch, s.glass ? val('glass', canon(s.glass)) : '', s.finish ? 'פרזול ' + val('finish', canon(s.finish)) : '', nanoOf(s) || f.nano ? val('nano', nanoName(s) || 'ללא ננו') : ''].filter(Boolean).join(' · ');
+  // one shower's line on the card: the measurement only
+  function shLine(s) {
+    return [s.struct, dimsText(s), s.tpl && (s.dx || s.dy) ? 'נקודה אדומה: ' + dotText(s) : '', canon(s.glass), s.finish ? 'פרזול ' + canon(s.finish) : '', nanoName(s)].filter(Boolean).map(esc).join(' · ');
+  }
+  // the card's separate box: what the store sold, and what it comes to by the catalog against the measurement
+  function orderBox(o) {
+    var ord = o.ordered && o.ordered.showers; if (!ord || !ord.length) return '';
+    var df = diffShowers(ord, o.showers || [], o.thick);
+    return '<details class="shord"' + (df.material && !(o.result && o.result.changesAck) ? ' open' : '') + '><summary>מה החנות מכרה' + (df.material ? ' · יש שינוי לעדכן' : ' · בלי שינוי שמשנה מחיר') + '</summary><ol class="shlist">' +
+      ord.map(function (a, i) {
+        var r = df.rows[i] || {}, pa = r.pa, pb = r.pb;
+        return '<li><b>' + esc(a.room || 'מקלחון ' + (i + 1)) + '</b><span>' + esc(shText(a)) + '</span>' +
+          (pa && pa.price != null ? '<div class="who">לפי ההזמנה: ' + esc(sizeTxt(pa)) + ' · ' + nis(pa.price) + '</div>' : '') +
+          (pb && pb.price != null ? '<div class="who">לפי המדידה: ' + esc(sizeTxt(pb)) + ' · ' + nis(pb.price) + '</div>' : '') +
+          (r.why && r.why.length || r.dp ? '<div class="wchg big">' + esc(r.why.join(', ')) + (r.dp ? ' · ' + (r.dp > 0 ? '+' : '−') + nis(Math.abs(r.dp)) : '') + '</div>' : r.removed ? '<div class="wchg big">ירד במדידה</div>' : '') + '</li>';
+      }).join('') + '</ol>' + (cat() ? '<div class="who">המחירים מהקטלוג הדיגיטלי, מחיר לצרכן בלי התקנה. מידה בין מדרגות מעוגלת למטה.</div>' : '<div class="who">הקטלוג לא נטען, ולכן ההשוואה לפי מדרגות של 5 ס"מ בלי מחיר.</div>') + '</details>';
   }
 
   // ---------- the card ----------
@@ -627,11 +647,12 @@
     else if (o.wlink && o.wlink.token && ctx && ctx.isOffice()) { var wl = location.origin + location.pathname.replace(/[^\/]*$/, '') + '?w=' + o.wlink.token, ph = String(o.phone || '').replace(/\D/g, '').replace(/^0/, '972');
       h += '<div class="sendbox"><strong>נשלח ללקוח לחתימה · ' + (ctx ? ctx.fmt(o.wlink.at) : '') + '</strong><div class="row">' + (ph ? '<a class="btn small primary" target="_blank" rel="noopener" href="https://wa.me/' + ph + '?text=' + encodeURIComponent('שלום, כאן MTI. תזכורת: נא לחתום על טופס המדידה של המקלחון בקישור:\n' + wl) + '">שליחה שוב ב-WhatsApp</a>' : '') +
         '<input readonly dir="ltr" value="' + esc(wl) + '" onfocus="this.select()" aria-label="הקישור ללקוח"></div></div>'; }
-    var sh = o.showers || [], df = diffShowers(o.ordered && o.ordered.showers, sh);
-    if (sh.length) h += (o.ordered ? '<div class="who">מה שנמדד. ליד כל שינוי מופיע מה שהוזמן (מחוק); בצבע חזק: שינוי שמשפיע על המחיר.</div>' : '') + '<ol class="shlist">' + sh.map(function (s, i) {
-      return '<li><b>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</b>' + (df.rows[i] && df.rows[i].added ? ' <span class="wchg big">נוסף במדידה</span>' : '') + '<span>' + shLine(s, df.rows[i]) + '</span>' + (planSvg(s) ? '<details class="shpl"><summary>מבט על והיטל</summary>' + planSvg(s) + PLAN_LEGEND + elevSvg(s) + '</details>' : '') + '</li>';
+    var sh = o.showers || [], df = diffShowers(o.ordered && o.ordered.showers, sh, o.thick);
+    if (sh.length) h += (o.ordered ? '<div class="who">מה שנמדד:</div>' : '') + '<ol class="shlist">' + sh.map(function (s, i) {
+      return '<li><b>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</b>' + (df.rows[i] && df.rows[i].added ? ' <span class="wchg big">נוסף במדידה</span>' : '') + '<span>' + shLine(s) + '</span>' + (planSvg(s) ? '<details class="shpl"><summary>מבט על והיטל</summary>' + planSvg(s) + PLAN_LEGEND + elevSvg(s) + '</details>' : '') + '</li>';
     }).join('') + '</ol>' + df.rows.filter(function (r) { return r.removed; }).map(function (r) { return '<div class="wchg big">מקלחון ' + (r.i + 1) + ' שהוזמן ירד במדידה</div>'; }).join('');
     else if (!o.legacy) h += '<div class="who">עוד לא נרשמו מקלחונים בהזמנה.</div>';
+    if (ctx && ctx.isOffice()) h += orderBox(o);
     if (o.stage === 'wNotClosed' && ctx && ctx.isOffice()) h += '<button class="btn danger" type="button" data-wcancel="' + esc(o.id) + '">הלקוח ויתר, סוגרים את ההזמנה</button>';
     return h;
   }
@@ -695,7 +716,7 @@
   // ctx: what app.js lends: me(), st, col, db, write, ask, event, move, fmt, render, find, orderLine, isOffice, isAdmin, listen(unsubscribe)
   var ctx = null, tasks = [], view = { mine: false };
   function attach(c) {
-    ctx = c;
+    ctx = c; loadCatalog();
     document.addEventListener('click', onClick);
     // the order form: choosing a structure redraws its row (a sliding structure asks for its system)
     document.addEventListener('change', function (ev) {
@@ -853,5 +874,5 @@
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,
     attach: attach, onStart: onStart, renderMine: renderMine, alertsHtml: alertsHtml,
-    ctx: function () { return ctx; }, tasks: function () { return tasks; }, diffShowers: diffShowers, shLine: shLine };
+    ctx: function () { return ctx; }, tasks: function () { return tasks; }, diffShowers: diffShowers, shLine: shLine, priceOf: priceOf, orderBox: orderBox };
 })();

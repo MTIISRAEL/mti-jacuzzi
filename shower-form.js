@@ -127,7 +127,7 @@
   function orderedHtml(i) {
     var a = F.ordered[i]; if (!a) return '<div class="wf-ord">מקלחון שלא היה בהזמנה</div>';
     var t = SH.shText(a);
-    return t ? '<div class="wf-ord">בהזמנה: ' + esc(t) + '</div>' : '';
+    return t ? '<div class="wf-ord">מה החנות מכרה (מידות כלליות, לא למדידה): ' + esc(t) + '</div>' : '';
   }
   function photosHtml(i) { return F.showers[i].photos.map(function (p, k) { return '<div class="wf-ph"><img src="' + p.data + '" alt=""><button type="button" class="btn small danger" data-wfphdel="' + i + '" data-k="' + k + '" aria-label="הסרת התמונה">✕</button></div>'; }).join(''); }
   function formHtml() {
@@ -235,7 +235,7 @@
       if (m.collect !== 'none' && v.wfPayWay) { var amt = parseInt(v.wfPaid, 10); m.paid = { way: v.wfPayWay, amount: v.wfPayWay === 'לא שילם' || isNaN(amt) ? '' : amt, at: now, byName: by }; }
       // the order as it was before Eli's first save stays in o.ordered; what changed in a way that matters goes into the change note
       var ordered = (o.ordered && o.ordered.showers) || (o.showers || []).map(function (s) { var x = Object.assign({}, s); delete x.sketch; delete x.photos; return x; });
-      var df = SH.diffShowers(ordered, showers), chg = v.wfChg === 'yes' || df.material, note = [v.wfChg === 'yes' ? (v.wfChgNote || '') : '', df.material ? 'לפי ההשוואה להזמנה: ' + df.lines.join('; ') : ''].filter(Boolean).join(' · ').slice(0, 800);
+      var df = SH.diffShowers(ordered, showers, v.wfThick || o.thick || '8'), chg = v.wfChg === 'yes' || df.material, note = [v.wfChg === 'yes' ? (v.wfChgNote || '') : '', df.material ? 'מול מה שהחנות מכרה: ' + df.lines.join('; ') : ''].filter(Boolean).join(' · ').slice(0, 800);
       var u = { showers: showers, thick: v.wfThick || o.thick || '8', measure: m, door: { ok: v.wfDoor !== 'limited', note: v.wfDoor === 'limited' ? (v.wfDoorNote || '').slice(0, 300) : '' },
         result: { at: now, byName: by, changes: chg, changesNote: chg ? note : '', notClosed: nc, notClosedNote: nc ? (v.wfNcNote || '').slice(0, 500) : '',
           changesAck: o.result && o.result.changesAck && o.result.changesNote === note ? o.result.changesAck : null },
@@ -336,25 +336,19 @@
     var facts = [['לקוח', o.customer], ['חנות', o.store], ['הזמנה', o.num], ['טלפון', o.phone], ['כתובת', [o.address, o.city].filter(Boolean).join(', ')], ['תאריך מדידה', dmy(m.date)], ['מודד', (o.form && o.form.byName) || o.measurer], ['עובי זכוכית', o.thick ? o.thick + ' מ"מ' : '']].filter(function (f) { return f[1]; });
     var h = '<div class="p-head"><div><div class="p-brand">MTI</div><h1>טופס מדידה · מקלחונים</h1></div><div class="p-date">' + dmy(today()) + '</div></div>' +
       '<div class="p-facts">' + facts.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b></div>'; }).join('') + '</div>';
-    var ord = (o.ordered && o.ordered.showers) || [], dfp = SH.diffShowers(o.ordered ? ord : null, o.showers || []);
+    var ord = (o.ordered && o.ordered.showers) || [], dfp = SH.diffShowers(o.ordered ? ord : null, o.showers || [], o.thick);
     h += (o.showers || []).map(function (s, i) {
-      var a = ord[i] || {}, fl = (dfp.rows[i] || {}).fields || {};
-      // the rows follow the Designer's project screen: hardware colour, glass type, coating, then the sides in mm
-      function row(lbl, ks, mv, ov) { var d = ks.map(function (k) { return fl[k]; }).filter(Boolean); return '<tr' + (d.length ? ' class="p-chg' + (d.some(function (x) { return x.material; }) ? ' big' : '') + '"' : '') + '><th>' + esc(lbl) + '</th><td>' + esc(mv) + '</td>' + (o.ordered ? '<td>' + esc(ov) + '</td>' : '') + '</tr>'; }
+      // the measurement only (Meir, 14/12/2026): what the store sold is not on the production form; rows in the Designer's order
+      function row(lbl, mv) { return mv ? '<tr><th>' + esc(lbl) + '</th><td>' + esc(mv) + '</td></tr>' : ''; }
       function side(x, k) { return [x[k + 't'], x[k + 'w']].filter(Boolean).join(' '); }
-      var sizes = s.tpl ? row('רוחב חזית (מ"מ)', ['bw'], s.bw || '', a.bw || (a.tpl ? '' : SH.dimsText(a))) + row('עומק (מ"מ)', ['lw', 'rw'], s.d || '', a.d || '') + row('גובה (מ"מ)', ['h', 'w'], s.h || '', a.h || '') +
-          '<tr><th>הנקודה האדומה</th><td' + (o.ordered ? ' colspan="2"' : '') + '>' + esc(SH.dotText(s)) + '</td></tr>' +
-          // the glass by the red dot, against the order (the dot moves the glass: Meir, 13/12/2026)
-          (fl.gw || fl.gd ? row('זכוכית לפי הנקודה (מ"מ)', ['gw', 'gd'], 'חזית ' + SH.dotOf(s).x + ' · עומק ' + SH.dotOf(s).y, 'חזית ' + SH.dotOf(a).x + ' · עומק ' + SH.dotOf(a).y) : '')
-        : SH.hasSides(s) || SH.hasSides(a) ? row('שמאל (מ"מ)', ['lt', 'lw'], side(s, 'l'), side(a, 'l')) + row('חזית (מ"מ)', ['bt', 'bw'], side(s, 'b'), side(a, 'b')) + row('ימין (מ"מ)', ['rt', 'rw'], side(s, 'r'), side(a, 'r')) + row('גובה (מ"מ)', ['h', 'w'], s.h || '', SH.hasSides(a) ? a.h || '' : SH.dimsText(a))
-        : row('מידות', ['w', 'h'], SH.dimsText(s), SH.dimsText(a));
-      return '<div class="p-sh"><h2 class="p-sec">' + esc(s.room || 'מקלחון ' + (i + 1)) + ((dfp.rows[i] || {}).added ? ' · נוסף במדידה' : '') + '</h2><table class="p-kit">' + (o.ordered ? '<thead><tr><th></th><th>נמדד</th><th>הוזמן</th></tr></thead>' : '') + '<tbody>' +
-        row('מבנה', ['struct'], s.struct || '', a.struct || '') + row('צבע פרזול', ['finish'], SH.canon(s.finish), SH.canon(a.finish)) + row('סוג זכוכית', ['glass'], SH.canon(s.glass), SH.canon(a.glass)) +
-        row('ציפוי ננו', ['nano'], SH.nanoName(s) || 'ללא', SH.nanoName(a) || 'ללא') + sizes +
-        (s.sys ? '<tr><th>מערכת הזזה</th><td' + (o.ordered ? ' colspan="2"' : '') + '>' + esc(s.sys) + '</td></tr>' : '') + (s.notes ? '<tr><th>הערות</th><td colspan="2">' + esc(s.notes) + '</td></tr>' : '') + '</tbody></table>' +
+      var sizes = s.tpl ? row('רוחב חזית (מ"מ)', s.bw || '') + row('עומק (מ"מ)', s.d || '') + row('גובה (מ"מ)', s.h || '') + row('הנקודה האדומה', SH.dotText(s))
+        : SH.hasSides(s) ? row('שמאל (מ"מ)', side(s, 'l')) + row('חזית (מ"מ)', side(s, 'b')) + row('ימין (מ"מ)', side(s, 'r')) + row('גובה (מ"מ)', s.h || '')
+        : row('מידות', SH.dimsText(s));
+      return '<div class="p-sh"><h2 class="p-sec">' + esc(s.room || 'מקלחון ' + (i + 1)) + ((dfp.rows[i] || {}).added ? ' · נוסף במדידה' : '') + '</h2><table class="p-kit"><tbody>' +
+        row('דגם', s.struct || '') + row('צבע פרזול', SH.canon(s.finish)) + row('סוג זכוכית', SH.canon(s.glass)) +
+        row('ציפוי ננו', SH.nanoName(s) || 'ללא') + sizes + row('מערכת הזזה', s.sys || '') + row('הערות', s.notes || '') + '</tbody></table>' +
         (SH.panels(s).length ? '<table class="p-kit p-parts"><thead><tr><th>חלק</th><th>צד</th><th>סוג</th><th>רוחב</th><th>גובה</th><th>ידית / כיוון</th><th>שיפוע</th><th>חיתוך</th><th>פרזול</th></tr></thead><tbody>' + SH.panels(s).map(function (p) {
-          var pc = fl['p' + p.i];
-          return '<tr' + (pc ? ' class="p-chg' + (pc.material ? ' big' : '') + '"' : '') + '><th>' + p.letter + '</th><td>' + SH.sideName(p.side) + '</td><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + (p.manual ? '' : ' (אוטו׳)') + (pc ? ' (הוזמן ' + pc.from + ')' : '') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + esc(SH.hwText(p)) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+          return '<tr><th>' + p.letter + '</th><td>' + SH.sideName(p.side) + '</td><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + (p.manual ? '' : ' (אוטו׳)') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + esc(SH.hwText(p)) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
         (SH.planSvg(s) ? '<div class="p-views"><div class="p-plan">' + SH.planSvg(s) + '</div><div class="p-plan">' + SH.elevSvg(s) + '</div></div>' : '') + (s.sketch && by[s.sketch] ? '<img class="p-skimg" src="' + by[s.sketch] + '" alt="">' : '') +
         ((s.photos || []).length ? '<div class="p-photos">' + s.photos.filter(function (id) { return by[id]; }).map(function (id) { return '<img src="' + by[id] + '" alt="">'; }).join('') + '</div>' : '') + '</div>';
     }).join('');

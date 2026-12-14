@@ -153,3 +153,8 @@ body.wmine .board2 { display: block; }
 .shplan .psb { stroke: #5f6b75; }
 .wf-hw { margin-top: 6px; }
 .wf-hw select { min-width: 12em; }
+
+/* what the store sold: its own box on the card, apart from the measurement */
+.shord { border: 1.5px dashed var(--line); border-radius: 10px; padding: 6px 10px; margin-top: 8px; background: var(--bg); }
+.shord summary { cursor: pointer; font-weight: 600; }
+.shord .who { font-size: 13px; }
