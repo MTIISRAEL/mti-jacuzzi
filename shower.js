@@ -343,6 +343,18 @@
     var fs = S / (strict ? 15 : 26), gapP = S * 0.012, gapS = S * 0.06, out = [], x = 0, groups = [], box = [0, -fs * 3, 0, H + fs * 2.6];
     function r(n) { return Math.round(n * 10) / 10; }
     function txt(x, y, t, cls, size, rot) { out.push('<text x="' + r(x) + '" y="' + r(y) + '" font-size="' + r(size || fs) + '" text-anchor="middle"' + (cls ? ' class="' + cls + '"' : '') + (rot ? ' transform="rotate(' + rot + ' ' + r(x) + ' ' + r(y) + ')"' : '') + '>' + esc(t) + '</text>'); }
+    // a clamp (זווית): a "D" on the edge, its round side into the glass (inw: +1 into the glass to the right, −1 to the left)
+    var marks = []; // fittings are drawn last, so the next glass does not cover a hinge on the edge they share
+    function clampMark(ex, y, inw, cls) {
+      var a = ex - 18 * inw, b = ex + 22 * inw;
+      marks.push('<path d="M' + r(a) + ' ' + r(y) + ' L' + r(b) + ' ' + r(y) + ' A38 38 0 0 ' + (inw > 0 ? 1 : 0) + ' ' + r(b) + ' ' + r(y + 76) + ' L' + r(a) + ' ' + r(y + 76) + 'Z" class="emk ' + cls + '"/>');
+    }
+    // a hinge (ציר): a bone across the edge, lobes top and bottom
+    function hingeMark(ex, y) {
+      marks.push('<path d="M' + r(ex - 22) + ' ' + r(y + 18) + ' a18 18 0 1 1 18 -18 h8 a18 18 0 1 1 18 18 v54 a18 18 0 1 1 -18 18 h-8 a18 18 0 1 1 -18 -18 Z" class="emk ehinge"/>');
+    }
+    // a harmonica hinge: two circles on the edge
+    function harmonicaMark(ex, y) { [y + 18, y + 72].forEach(function (cy) { marks.push('<circle cx="' + r(ex) + '" cy="' + r(cy) + '" r="24" class="emk ehm"/>'); }); }
     function rect(x, y, w, h, cls) { out.push('<rect x="' + r(x) + '" y="' + r(y) + '" width="' + r(w) + '" height="' + r(h) + '" class="' + cls + '"/>'); }
     var side = null;
     ps.forEach(function (p, j) {
@@ -371,7 +383,8 @@
       if (p.t === 'L') { hdx = p.hr ? x0 : x1; }
       if (p.t === 'D' || p.t === 'L') {
         // a door: hinges 200 from the top and the bottom, on the hinge side; the handle on the other side
-        if (p.t === 'D') [200, ph - 200 - 90].forEach(function (y) { rect(hgx + (p.hr ? 0 : -60), y, 60, 90, 'ehg'); });
+        // the Designer's marks (Meir, 15/12/2026): a hinge is a "bone" across the edge; a harmonica hinge is two circles
+        if (p.t === 'D') [200, ph - 200 - 90].forEach(function (y) { if (p.hm) harmonicaMark(hgx, y); else hingeMark(hgx, y); });
         var hs = hdx === x1 ? 1 : -1;
         // the handle at 945 from the floor, as the Designer puts it: a knob, a straight handle, or a towel bar across the door
         var hy0 = ph - 945;
@@ -389,7 +402,7 @@
         var cTop = cut ? bot - (p.cy || 0) - p.ch : 0, cBot = cut ? bot - (p.cy || 0) : 0;
         edges.forEach(function (e) { var onCut = cut && (e[0] === x0) === cl;
           [200, ph - 215 - 70].forEach(function (y) { if (onCut && y + 70 > cTop && y < cBot) y = Math.max(0, cTop - 70 - 100);
-            rect(e[0] - (e[0] === x1 ? 50 : 0), y, 50, 70, e[1] === 'glass' ? 'ecg' : 'ecw'); }); });
+            clampMark(e[0], y, e[0] === x0 ? 1 : -1, e[1] === 'glass' ? 'ecg' : 'ecw'); }); });
       }
       if (p.sb) {
         // the support bar leaves the top of the glass towards the wall: drawn as its round end and its name
@@ -411,7 +424,7 @@
       groups[groups.length - 1].x1 = x1;
       x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0);
     });
-    box[2] = x;
+    box[2] = x; out = out.concat(marks);
     if (strict) { txt(x + fs * 1.1, H / 2, 'H ' + (nums(s.h)[0] || '?'), 'red', fs, -90); box[2] = x + fs * 1.5; } // the overall height, as X / Y on the top view
     out.push('<line x1="' + r(-gapS * 0.3) + '" y1="' + r(H) + '" x2="' + r(x + gapS * 0.3) + '" y2="' + r(H) + '" class="efl" stroke-width="' + r(S * 0.004) + '"/>');
     groups.forEach(function (g) {

@@ -200,3 +200,9 @@ body.wmine .board2 { display: block; }
 .wf input.wf-auto.bad { color: var(--bad); background: #fdf0f0; border-color: var(--bad); }
 .wf input.wf-auto[readonly] { cursor: default; }
 .wf input.wf-hauto { color: #1f7a3c; }
+/* the Designer's fitting marks (Meir, 15/12/2026): hinge = bone, clamp = D shape, harmonica hinge = two circles */
+.shelev .emk { stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.shelev .ehinge { fill: #dfe2f6; stroke: #6e76c4; }
+.shelev .ehm { fill: none; stroke: #6e76c4; stroke-width: 2px; }
+.shelev .ecw.emk { fill: #c9ced3; stroke: #5f6b75; }
+.shelev .ecg.emk { fill: #e7d6b8; stroke: #8d6e3f; }
