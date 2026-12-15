@@ -156,11 +156,9 @@
       '<div class="wf-card"><div class="wf-title">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</div><div class="wf-count">' + (F.showers.length === 1 ? 'מקלחון אחד למדידה' : F.showers.length + ' מקלחונים למדידה') + '</div><div class="who">' + esc([o.address, o.city].filter(Boolean).join(', ')) + (o.phone ? ' · ' + esc(o.phone) : '') + (o.num ? ' · הזמנה ' + esc(o.num) : '') + '</div>' +
       '<div class="wf-grid"><label>עובי זכוכית<select id="wfThick">' + opts(SH.THICK, o.thick || '8') + '</select></label><label>תאריך המדידה<input type="date" id="wfDate" value="' + esc(m.date || today()) + '"></label></div></div>';
     h += F.showers.map(function (x, i) { return showerBlock(i); }).join('') + '<div class="row"><button class="btn" type="button" data-wfadd="1">+ עוד מקלחון</button></div>';
-    h += '<section class="wf-card"><h3>שינוי לעומת ההזמנה וסגירה</h3><div class="wf-grid">' +
+    h += '<section class="wf-card"><h3>שינוי לעומת ההזמנה</h3><div class="wf-grid">' +
       '<label>יש שינוי לעומת ההזמנה?<select id="wfChg">' + opts([['no', 'לא, הכול כמו בהזמנה'], ['yes', 'כן, יש שינוי']], r.changes ? 'yes' : 'no') + '</select></label>' +
-      '<label class="wf-wide">מה השתנה?<input id="wfChgNote" value="' + esc(r.changesNote || '') + '"></label>' +
-      '<label>הלקוח סגר את ההזמנה?<select id="wfClosed">' + opts([['yes', 'כן, סגר'], ['no', 'לא נסגר']], r.notClosed ? 'no' : 'yes') + '</select></label>' +
-      '<label class="wf-wide">אם לא נסגר: למה?<input id="wfNcNote" value="' + esc(r.notClosedNote || '') + '"></label></div></section>';
+      '<label class="wf-wide">מה השתנה?<input id="wfChgNote" value="' + esc(r.changesNote || '') + '"></label></div></section>'; // "did the customer close?" was removed (Meir, 15/12/2026)
     if (m.collect !== 'none') h += '<section class="wf-card"><h3>דמי מדידה' + (m.fee ? ': ' + esc(m.fee) + ' ₪' : '') + '</h3><div class="wf-grid"><label>איך שולם?<select id="wfPayWay">' + opts(['מזומן', 'אשראי', 'העברה / ביט', 'לא שילם'], (m.paid || {}).way || 'מזומן') + '</select></label>' +
       '<label>סכום שנגבה (₪)<input id="wfPaid" inputmode="numeric" value="' + esc((m.paid && m.paid.amount !== undefined && m.paid.amount !== '') ? m.paid.amount : (m.fee || '')) + '"></label></div></section>';
     h += '<section class="wf-card"><h3>תנאים וחתימה</h3><ol class="wf-terms">' + TERMS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p class="wf-decl">' + esc(DECLARE) + '</p>' +
