@@ -350,13 +350,17 @@
       var w = p.w || 500, ph = p.h || (p.t === 'S' ? H : H - 15), x0 = x, x1 = x + w, top = 0, bot = ph;
       // the outline: a slope lowers the top corner on its side; a cut at the bottom corner is a notch
       // a slope is the side edge, never the top (Meir, 15/12/2026): the wall is not plumb, so the glass is narrower at the top on that side
-      var vis = p.sl ? Math.max(Math.abs(p.sl), w * 0.06) : 0, tl = [x0 + (p.sl && p.sd !== 'R' ? vis : 0), top], tr = [x1 - (p.sl && p.sd === 'R' ? vis : 0), top];
+      // as in the Designer (Meir, 15/12/2026): the glass stays a rectangle; a small triangle at the top corner shows the slope's side,
+      // the width is written at the top and the width less the slope at the bottom
+      var tl = [x0, top], tr = [x1, top];
+      if (p.sl) { var ta = fs * 0.8, tcx = p.sd === 'R' ? x1 : x0, tdx = p.sd === 'R' ? 1 : -1;
+        out.push('<path d="M' + r(tcx) + ' ' + r(top) + ' L' + r(tcx + tdx * ta) + ' ' + r(top) + ' L' + r(tcx) + ' ' + r(top + ta) + 'Z" class="eslope"/>'); }
       var pts = [tl, tr], cut = p.cw && p.ch, cl = p.cd !== 'R';
       if (cut && !p.cy && !cl) pts.push([x1, bot - p.ch], [x1 - p.cw, bot - p.ch], [x1 - p.cw, bot]); else pts.push([x1, bot]);
       if (cut && !p.cy && cl) pts.push([x0 + p.cw, bot], [x0 + p.cw, bot - p.ch], [x0, bot - p.ch]); else pts.push([x0, bot]);
       out.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
       if (cut && p.cy) rect(cl ? x0 : x1 - p.cw, bot - p.cy - p.ch, p.cw, p.ch, 'ecut');
-      if (p.sl) txt(p.sd === 'R' ? x1 - vis / 2 - fs * 0.55 : x0 + vis / 2 + fs * 0.55, ph * 0.22, String(p.sl), 'ew', fs * 0.72); // just the number, by the slanted edge
+      if (p.sl && w - Math.abs(p.sl) > 0) txt((x0 + x1) / 2, bot - fs * 0.3, String(w - Math.abs(p.sl)), 'ew', fs * 0.85);
       // a cut is measured as in the Designer's manufacture report (Meir, 15/12/2026): the cut's width along its top, its height along
       // its inner edge, what is left of the bottom, and what is left of the outer edge above it
       if (cut) {

@@ -200,3 +200,4 @@ body.wmine .board2 { display: block; }
 .wf input.wf-auto.bad { color: var(--bad); background: #fdf0f0; border-color: var(--bad); }
 .wf input.wf-auto[readonly] { cursor: default; }
 .wf input.wf-hauto { color: #1f7a3c; }
+.shelev .eslope { fill: none; stroke: #1d4ed8; stroke-width: 2px; vector-effect: non-scaling-stroke; }
