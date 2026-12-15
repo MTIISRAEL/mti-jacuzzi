@@ -151,13 +151,11 @@
 
   function photosHtml(i) { return F.showers[i].photos.map(function (p, k) { return '<div class="wf-ph"><img src="' + p.data + '" alt=""><button type="button" class="btn small danger" data-wfphdel="' + i + '" data-k="' + k + '" aria-label="הסרת התמונה">✕</button></div>'; }).join(''); }
   function formHtml() {
-    var o = F.o, m = o.measure || {}, sg = o.sign || {}, door = o.door || {}, r = o.result || {};
+    var o = F.o, m = o.measure || {}, sg = o.sign || {}, r = o.result || {};
     var h = '<div class="wrap wf' + (F.check ? ' check' : '') + '"><div class="wf-top"><h1>טופס מדידה</h1><button class="btn" type="button" data-wfclose="1">סגירה</button></div>' +
       '<div class="wf-card"><div class="wf-title">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</div><div class="wf-count">' + (F.showers.length === 1 ? 'מקלחון אחד למדידה' : F.showers.length + ' מקלחונים למדידה') + '</div><div class="who">' + esc([o.address, o.city].filter(Boolean).join(', ')) + (o.phone ? ' · ' + esc(o.phone) : '') + (o.num ? ' · הזמנה ' + esc(o.num) : '') + '</div>' +
       '<div class="wf-grid"><label>עובי זכוכית<select id="wfThick">' + opts(SH.THICK, o.thick || '8') + '</select></label><label>תאריך המדידה<input type="date" id="wfDate" value="' + esc(m.date || today()) + '"></label></div></div>';
     h += F.showers.map(function (x, i) { return showerBlock(i); }).join('') + '<div class="row"><button class="btn" type="button" data-wfadd="1">+ עוד מקלחון</button></div>';
-    h += '<section class="wf-card"><h3>בדיקת טווח פתיחת הדלת</h3><div class="wf-grid"><label>תוצאה<select id="wfDoor">' + opts([['ok', 'תקין'], ['limited', 'פתיחה מוגבלת']], door.ok === false ? 'limited' : 'ok') + '</select></label>' +
-      '<label class="wf-wide">אם מוגבלת: מה מגביל?<input id="wfDoorNote" value="' + esc(door.note || '') + '"></label></div></section>';
     h += '<section class="wf-card"><h3>שינוי לעומת ההזמנה וסגירה</h3><div class="wf-grid">' +
       '<label>יש שינוי לעומת ההזמנה?<select id="wfChg">' + opts([['no', 'לא, הכול כמו בהזמנה'], ['yes', 'כן, יש שינוי']], r.changes ? 'yes' : 'no') + '</select></label>' +
       '<label class="wf-wide">מה השתנה?<input id="wfChgNote" value="' + esc(r.changesNote || '') + '"></label>' +
@@ -316,7 +314,7 @@
       // the order as it was before Eli's first save stays in o.ordered; what changed in a way that matters goes into the change note
       var ordered = (o.ordered && o.ordered.showers) || (o.showers || []).map(function (s) { var x = Object.assign({}, s); delete x.sketch; delete x.photos; return x; });
       var df = SH.diffShowers(ordered, showers, v.wfThick || o.thick || '8'), chg = v.wfChg === 'yes' || df.material, note = [v.wfChg === 'yes' ? (v.wfChgNote || '') : '', df.material ? 'מול מה שהחנות מכרה: ' + df.lines.join('; ') : ''].filter(Boolean).join(' · ').slice(0, 800);
-      var u = { showers: showers, thick: v.wfThick || o.thick || '8', measure: m, door: { ok: v.wfDoor !== 'limited', note: v.wfDoor === 'limited' ? (v.wfDoorNote || '').slice(0, 300) : '' },
+      var u = { showers: showers, thick: v.wfThick || o.thick || '8', measure: m,
         result: { at: now, byName: by, changes: chg, changesNote: chg ? note : '', notClosed: nc, notClosedNote: nc ? (v.wfNcNote || '').slice(0, 500) : '',
           changesAck: o.result && o.result.changesAck && o.result.changesNote === note ? o.result.changesAck : null },
         form: { at: now, by: me.email, byName: by, draft: mode === 'draft' } };
@@ -353,7 +351,7 @@
     var room = 800000, pics = []; sketches.forEach(function (x) { if (x.data && x.data.length < room) { pics.push(x); room -= x.data.length; } });
     return { orderId: o.id, status: 'pending', customer: o.customer || '', store: o.store || '', address: [o.address, o.city].filter(Boolean).join(', '), thick: u.thick, date: u.measure.date,
       showers: u.showers.map(function (s) { var c = { nano: SH.nanoOf(s) }; ['room', 'struct', 'tpl', 'sys', 'lt', 'lw', 'bt', 'bw', 'rt', 'rw', 'd', 'w', 'h', 'dx', 'dy', 'dd', 'glass', 'finish', 'notes'].forEach(function (k) { c[k] = s[k] || ''; }); c.mir = !!s.mir; if (Array.isArray(s.pv) && s.pv.length) c.pv = s.pv; return c; }),
-      sketches: pics, door: u.door, terms: TERMS, declare: DECLARE, signer: u.wlink.signer, createdAt: now };
+      sketches: pics, terms: TERMS, declare: DECLARE, signer: u.wlink.signer, createdAt: now };
   }
 
   // ---------- the customer's page: index.html?w=<token> ----------
@@ -371,8 +369,7 @@
     $('custSketch').innerHTML = '<div class="wrap">' + (d.showers || []).map(function (s, i) {
       return '<div class="wf-card"><h3>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</h3><dl class="spec">' + [['מבנה', s.struct], ['מידות', SH.dimsText(s)], ['זכוכית', s.glass ? SH.canon(s.glass) + (d.thick ? ' · ' + d.thick + ' מ"מ' : '') : ''], ['פרזול', SH.canon(s.finish)], ['ציפוי ננו', SH.nanoName(s)], ['הערות', s.notes]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
         (SH.planSvg(s) ? '<div class="wf-plan">' + SH.planSvg(s) + '</div>' + SH.PLAN_LEGEND + '<div class="wf-plan">' + SH.elevSvg(s) + '</div>' : '') + (sk[i] ? '<img class="wf-skimg" src="' + sk[i] + '" alt="שרטוט">' : '') + '</div>';
-    }).join('') + (d.door ? '<div class="wf-card"><b>טווח פתיחת הדלת:</b> ' + (d.door.ok ? 'תקין' : 'פתיחה מוגבלת' + (d.door.note ? ': ' + esc(d.door.note) : '')) + '</div>' : '') +
-      '<div class="wf-card"><h3>תנאים</h3><ol class="wf-terms">' + (d.terms || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p class="wf-decl">' + esc(d.declare || '') + '</p></div></div>';
+    }).join('') + '<div class="wf-card"><h3>תנאים</h3><ol class="wf-terms">' + (d.terms || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p class="wf-decl">' + esc(d.declare || '') + '</p></div></div>';
     var bx = $('custApprove'); bx.hidden = false;
     if (d.status !== 'pending') { bx.innerHTML = '<div class="stamp">הטופס אושר ונחתם' + (d.answeredName ? ' על ידי ' + esc(d.answeredName) : '') + '. תודה!</div>'; return; }
     bx.innerHTML = '<h2 style="margin:0">אישור וחתימה</h2><label class="f">שם החותם/ת<input id="cwName" autocomplete="name" value="' + esc(d.customer || '') + '"></label>' +
@@ -432,7 +429,7 @@
         (SH.planSvg(s) ? '<div class="p-views"><div class="p-plan">' + SH.planSvg(s) + '</div><div class="p-plan">' + SH.elevSvg(s) + '</div></div>' : '') + (s.sketch && by[s.sketch] ? '<img class="p-skimg" src="' + by[s.sketch] + '" alt="">' : '') +
         ((s.photos || []).length ? '<div class="p-photos">' + s.photos.filter(function (id) { return by[id]; }).map(function (id) { return '<img src="' + by[id] + '" alt="">'; }).join('') + '</div>' : '') + '</div>';
     }).join('');
-    h += '<div class="p-sh"><h2 class="p-sec">טווח פתיחת הדלת</h2><p>' + (o.door ? (o.door.ok ? 'תקין' : 'פתיחה מוגבלת' + (o.door.note ? ': ' + esc(o.door.note) : '')) : '—') + '</p>' +
+    h += '<div class="p-sh">' +
       '<h2 class="p-sec">תנאים</h2><ol class="p-terms">' + TERMS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p>' + esc(DECLARE) + '</p>' +
       '<div class="p-sign"><div>החותם: <b>' + esc(sg.name || (a && a.answeredName) || '') + '</b>' + (signer ? ' (' + esc(signer) + ')' : '') + '</div><div>' + (sg.at ? (sg.mode === 'link' ? 'נחתם בקישור · ' : 'נחתם בטאבלט · ') + esc(c.fmt(sg.at)) : 'לא נחתם') + '</div>' +
       ((sg.media && by[sg.media]) || (a && a.signature) ? '<img class="p-sig" src="' + ((sg.media && by[sg.media]) || a.signature) + '" alt="">' : '') + '</div>' +
