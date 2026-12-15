@@ -356,7 +356,16 @@
       out.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
       if (cut && p.cy) rect(cl ? x0 : x1 - p.cw, bot - p.cy - p.ch, p.cw, p.ch, 'ecut');
       if (p.sl) txt((x0 + x1) / 2, top + vis + fs * 1.1, 'שיפוע ' + p.sl, 'sm', fs * 0.7);
-      if (cut) txt(cl ? x0 + p.cw / 2 : x1 - p.cw / 2, bot - (p.cy || 0) - p.ch - fs * 0.3, 'חיתוך ' + p.cw + '×' + p.ch, 'sm', fs * 0.65);
+      // a cut is measured as in the Designer's manufacture report (Meir, 15/12/2026): the cut's width along its top, its height along
+      // its inner edge, what is left of the bottom, and what is left of the outer edge above it
+      if (cut) {
+        var cf = fs * 0.72, cx0 = cl ? x0 : x1 - p.cw, cx1 = cl ? x0 + p.cw : x1, ctop = bot - (p.cy || 0) - p.ch, cbot = bot - (p.cy || 0);
+        txt((cx0 + cx1) / 2, ctop + cf * 1.25, String(p.cw), 'ew', cf);
+        txt(cl ? cx1 - cf * 0.55 : cx0 + cf * 1.05, (ctop + cbot) / 2, String(p.ch), 'ew', cf, -90);
+        if (!p.cy && w - p.cw > 0) txt(cl ? (cx1 + x1) / 2 : (x0 + cx0) / 2, bot - cf * 0.35, String(w - p.cw), 'ew', cf);
+        if (p.cy) txt((cx0 + cx1) / 2, cbot + cf * 1.1, '↓' + p.cy, 'ew', cf);
+        txt(cl ? x0 + cf * 1.0 : x1 - cf * 0.45, ctop / 2, String(Math.round(ctop)), 'ew', cf, -90);
+      }
       var hgx = p.hr ? x0 : x1, hdx = p.hr ? x1 : x0, dir = p.hr ? 1 : -1;
       if (p.t === 'L') { hdx = p.hr ? x0 : x1; }
       if (p.t === 'D' || p.t === 'L') {
@@ -392,6 +401,7 @@
       txt((x0 + x1) / 2, -fs * 0.35, String((strict && !p.manual ? 0 : p.w) || '?'), 'ew', fs * 0.85);
       // the height on the side away from the handle (the hinge side of a door)
       var hx2 = p.t === 'S' ? x0 + fs * 0.9 : (hdx === x1 ? x0 + fs * 0.9 : x1 - fs * 0.6);
+      if (cut && (hx2 < (x0 + x1) / 2) === cl) hx2 = hx2 < (x0 + x1) / 2 ? x1 - fs * 0.6 : x0 + fs * 0.9; // the H moves away from the cut's side
       txt(hx2, ph / 2, 'H ' + (strict && !p.hManual ? '?' : ph), 'ew', fs * 0.75, -90);
       groups[groups.length - 1].x1 = x1;
       x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0);

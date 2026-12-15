@@ -132,9 +132,11 @@
     var x = F.showers[+sec.dataset.i], el = sec.querySelector('[data-plan]'); if (!x) return;
     if (el) el.innerHTML = SH.planSvg(withAuto(x.s), true) || '';
     var ev = sec.querySelector('[data-elev]'); if (ev) ev.innerHTML = SH.elevSvg(withAuto(x.s), true);
-    // the last glass of a side fills in by itself; it empties again when it is no longer the last one
+    // the one glass left empty on a side fills in by itself; it is free again once another one is emptied
     var aw = autoWidths(x.s);
-    Object.keys(aw).forEach(function (i) { var f = sec.querySelector('[data-pv="' + i + ':w"]'); if (!f) return; f.value = aw[i] > 0 ? aw[i] : ''; f.classList.toggle('bad', aw[i] < 0); });
+    SH.panels(x.s).forEach(function (p) { var f = sec.querySelector('[data-pv="' + p.i + ':w"]'); if (!f) return;
+      if (p.i in aw) { f.readOnly = true; f.required = false; f.tabIndex = -1; f.dataset.auto = '1'; f.classList.add('wf-auto'); f.value = aw[p.i] > 0 ? aw[p.i] : ''; f.classList.toggle('bad', aw[p.i] < 0); }
+      else if (f.dataset.auto) { f.readOnly = false; f.required = true; f.tabIndex = 0; delete f.dataset.auto; f.classList.remove('wf-auto', 'bad'); f.value = ''; } });
     SH.panels(x.s).forEach(function (p) { var f = sec.querySelector('[data-pv="' + p.i + ':h"]'); if (!f || (f.value && !f.dataset.auto) || f === document.activeElement) return;
       var v = hAuto(x.s, p); f.value = v || ''; if (v) { f.dataset.auto = '1'; f.classList.add('wf-hauto'); } else { delete f.dataset.auto; f.classList.remove('wf-hauto'); } });
     var uw = sec.querySelector('[data-unit]'); if (uw) { uw.textContent = SH.unitWarn(x.s); uw.hidden = !uw.textContent; }
@@ -195,20 +197,27 @@
       if (x.pad && x.pad.dirty) x.padDirty = true; });
     ['wfThick', 'wfDate', 'wfDoor', 'wfDoorNote', 'wfChg', 'wfChgNote', 'wfClosed', 'wfNcNote', 'wfPayWay', 'wfPaid', 'wfSigner', 'wfSignName'].forEach(function (id) { var el = $(id); if (el) F.v[id] = el.value.trim(); });
   }
-  // The measurer types every glass of a side but the last; the last one is never typed: the program works it out as the rest of
-  // X (front) or Y (side), with 30 mm per sliding door (Meir, 14/12/2026). out[i] = the width, 0 = not known yet, -1 = too much typed.
+  // On each side the measurer types every glass but one, whichever he likes (the fixed one or the door: Meir, 15/12/2026); the one
+  // left empty is worked out as the rest of X (front) or Y (side), with 30 mm per sliding door.
+  // out[i] = its width, 0 = not known yet (no X / Y, or more than one left), -1 = what was typed is more than X / Y.
+  function sideLen(s, k, list) { var len = parseInt(String((k === 'b' ? s.dx : s.dy) || '').replace(/\D/g, ''), 10) || 0; return len ? len + list.filter(function (p) { return p.t === 'L'; }).length * SH.SLIDE_OVERLAP : 0; }
+  function typedW(s, p) { return parseInt(String(((s.pv || [])[p.i] || {}).w || '').replace(/\D/g, ''), 10) || 0; }
+  function sidesOfPanels(s) { var by = {}; SH.panels(s).forEach(function (p) { (by[p.side] = by[p.side] || []).push(p); }); return by; }
   function autoWidths(s) {
-    var out = {}, by = {}; if (!s) return out;
-    SH.panels(s).forEach(function (p) { (by[p.side] = by[p.side] || []).push(p); });
+    var out = {}; if (!s) return out; var by = sidesOfPanels(s);
     Object.keys(by).forEach(function (k) {
-      var list = by[k], last = list[list.length - 1], len, pv = s.pv || [];
-      len = parseInt(String((k === 'b' ? s.dx : s.dy) || '').replace(/\D/g, ''), 10) || 0;
-      var sum = 0, all = true;
-      list.slice(0, -1).forEach(function (p) { var w = parseInt(String((pv[p.i] || {}).w || '').replace(/\D/g, ''), 10); if (w) sum += w; else all = false; });
-      if (!len || !all) { out[last.i] = 0; return; }
-      var rem = len + list.filter(function (p) { return p.t === 'L'; }).length * SH.SLIDE_OVERLAP - sum;
-      out[last.i] = rem > 0 ? rem : -1;
+      var list = by[k], open = list.filter(function (p) { return !typedW(s, p); }); if (open.length !== 1) return;
+      var len = sideLen(s, k, list); if (!len) { out[open[0].i] = 0; return; }
+      var rem = len - list.reduce(function (a, p) { return a + typedW(s, p); }, 0);
+      out[open[0].i] = rem > 0 ? rem : -1;
     });
+    return out;
+  }
+  // a side where every glass was typed and they do not add up to X / Y
+  function sideBad(s) {
+    var out = [], by = sidesOfPanels(s);
+    Object.keys(by).forEach(function (k) { var list = by[k], len = sideLen(s, k, list);
+      if (len && list.every(function (p) { return typedW(s, p); }) && list.reduce(function (a, p) { return a + typedW(s, p); }, 0) !== len) out.push(k); });
     return out;
   }
   // a panel's height from the general H until the measurer changes it: a fixed glass H, a door H − 15 (as the Designer)
@@ -216,7 +225,7 @@
   function withAuto(s) {
     var a = autoWidths(s), ks = Object.keys(a), ps = SH.panels(s);
     var c = Object.assign({}, s), pv = (s.pv || []).map(function (o) { return Object.assign({}, o); });
-    ks.forEach(function (i) { while (pv.length <= i) pv.push({}); pv[i].w = a[i] > 0 ? String(a[i]) : ''; });
+    ks.forEach(function (i) { while (pv.length <= i) pv.push({}); pv[i].w = a[i] > 0 ? String(a[i]) : ''; pv[i].wa = '1'; }); // wa: worked out, not typed
     ps.forEach(function (p) { while (pv.length <= p.i) pv.push({}); if (!pv[p.i].h && hAuto(s, p)) pv[p.i].h = String(hAuto(s, p)); });
     c.pv = pv; return c;
   }
@@ -225,7 +234,11 @@
     if (!SH.tplOf(s)) return ['דגם'];
     [['h', 'גובה'], ['dx', 'X של הנקודה'], ['dy', 'Y של הנקודה']].forEach(function (f) { if (!/\d/.test(s[f[0]] || '')) m.push(f[1]); });
     var aw = autoWidths(s);
-    SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (p.i in aw) { if (aw[p.i] < 0) m.push('הרוחבים ב' + SH.sideName(p.side) + ' גדולים מהמידה הכללית'); } else if (!/\d/.test(v.w || '')) m.push('רוחב ' + p.letter); if (!/\d/.test(v.h || '') && !hAuto(s, p)) m.push('גובה ' + p.letter); });
+    var by = sidesOfPanels(s);
+    Object.keys(by).forEach(function (k) { var open = by[k].filter(function (p) { return !typedW(s, p); });
+      if (open.length > 1) m.push('רוחב ' + open.slice(0, -1).map(function (p) { return p.letter; }).join(', ') + ' (חסרות ' + (open.length - 1) + ' מתוך ' + open.map(function (p) { return p.letter; }).join('/') + ')'); });
+    sideBad(s).forEach(function (k) { m.push('הרוחבים ב' + SH.sideName(k) + ' לא מסתכמים למידה הכללית'); });
+    SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (aw[p.i] < 0) m.push('הרוחבים ב' + SH.sideName(p.side) + ' גדולים מהמידה הכללית'); if (!/\d/.test(v.h || '') && !hAuto(s, p)) m.push('גובה ' + p.letter); });
     return m;
   }
   function missing() {
@@ -240,7 +253,7 @@
     var b = box(); b.hidden = false; b.innerHTML = '<div class="wrap"><div class="state">טוען את טופס המדידה…</div></div>';
     try { var snap = await media(o).get(); snap.docs.forEach(function (d) { F.byId[d.id] = d.data().data; }); } catch (e) {}
     var list = (o.showers && o.showers.length ? o.showers : [{}]);
-    F.showers = list.map(function (s) { s = Object.assign({}, s); if (!o.form) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
+    F.showers = list.map(function (s) { s = Object.assign({}, s); if (Array.isArray(s.pv)) s.pv = s.pv.map(function (v) { v = Object.assign({}, v); if (v.wa) { delete v.w; delete v.wa; } return v; }); if (!o.form) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
       return { s: s, sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
     F.v = {}; b.innerHTML = ''; draw(); b.scrollTop = 0;
   }
