@@ -385,7 +385,11 @@
         // clamps 200 from the top and 215 from the bottom, on the panel's outer edges (to the wall or the next glass)
         var edges = [];
         if (p.le) edges.push([x0, p.le]); if (p.re) edges.push([x1, p.re]); if (!edges.length) edges.push([x0, p.cl === 'g' ? 'glass' : 'wall']);
-        edges.forEach(function (e) { [200, ph - 215 - 70].forEach(function (y) { rect(e[0] - (e[0] === x1 ? 50 : 0), y, 50, 70, e[1] === 'glass' ? 'ecg' : 'ecw'); }); });
+        // a clamp sits on the glass: one that would fall in a cut on its side goes just above the cut (Meir, 15/12/2026)
+        var cTop = cut ? bot - (p.cy || 0) - p.ch : 0, cBot = cut ? bot - (p.cy || 0) : 0;
+        edges.forEach(function (e) { var onCut = cut && (e[0] === x0) === cl;
+          [200, ph - 215 - 70].forEach(function (y) { if (onCut && y + 70 > cTop && y < cBot) y = Math.max(0, cTop - 70 - 100);
+            rect(e[0] - (e[0] === x1 ? 50 : 0), y, 50, 70, e[1] === 'glass' ? 'ecg' : 'ecw'); }); });
       }
       if (p.sb) {
         // the support bar leaves the top of the glass towards the wall: drawn as its round end and its name
