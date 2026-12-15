@@ -349,13 +349,14 @@
       if (p.side !== side) { if (side !== null) x += gapS; side = p.side; groups.push({ k: side, x0: x, x1: x }); }
       var w = p.w || 500, ph = p.h || (p.t === 'S' ? H : H - 15), x0 = x, x1 = x + w, top = 0, bot = ph;
       // the outline: a slope lowers the top corner on its side; a cut at the bottom corner is a notch
-      var vis = p.sl ? Math.max(Math.abs(p.sl), H * 0.025) : 0, tl = [x0, top + (p.sl && p.sd !== 'R' ? vis : 0)], tr = [x1, top + (p.sl && p.sd === 'R' ? vis : 0)];
+      // a slope is the side edge, never the top (Meir, 15/12/2026): the wall is not plumb, so the glass is narrower at the top on that side
+      var vis = p.sl ? Math.max(Math.abs(p.sl), w * 0.06) : 0, tl = [x0 + (p.sl && p.sd !== 'R' ? vis : 0), top], tr = [x1 - (p.sl && p.sd === 'R' ? vis : 0), top];
       var pts = [tl, tr], cut = p.cw && p.ch, cl = p.cd !== 'R';
       if (cut && !p.cy && !cl) pts.push([x1, bot - p.ch], [x1 - p.cw, bot - p.ch], [x1 - p.cw, bot]); else pts.push([x1, bot]);
       if (cut && !p.cy && cl) pts.push([x0 + p.cw, bot], [x0 + p.cw, bot - p.ch], [x0, bot - p.ch]); else pts.push([x0, bot]);
       out.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
       if (cut && p.cy) rect(cl ? x0 : x1 - p.cw, bot - p.cy - p.ch, p.cw, p.ch, 'ecut');
-      if (p.sl) txt((x0 + x1) / 2, top + vis + fs * 1.1, 'שיפוע ' + p.sl, 'sm', fs * 0.7);
+      if (p.sl) txt(p.sd === 'R' ? x1 - vis / 2 - fs * 0.55 : x0 + vis / 2 + fs * 0.55, ph * 0.22, String(p.sl), 'ew', fs * 0.72); // just the number, by the slanted edge
       // a cut is measured as in the Designer's manufacture report (Meir, 15/12/2026): the cut's width along its top, its height along
       // its inner edge, what is left of the bottom, and what is left of the outer edge above it
       if (cut) {
