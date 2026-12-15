@@ -340,21 +340,30 @@
     s = s || {};
     var ps = panels(s); if (!ps.length) return '';
     var H = nums(s.h)[0] || 1900, tot = ps.reduce(function (a, p) { return a + (p.w || 500); }, 0), S = Math.max(H, tot);
-    var fs = S / (strict ? 15 : 26), gapP = S * 0.012, gapS = S * 0.06, out = [], x = 0, groups = [], box = [0, -fs * 3, 0, H + fs * 2.6];
+    var fs = S / (strict ? 15 : 26), gapP = S * 0.045, gapS = S * 0.06, out = [], x = 0, groups = [], box = [0, -fs * 3, 0, H + fs * 2.6];
     function r(n) { return Math.round(n * 10) / 10; }
     function txt(x, y, t, cls, size, rot) { out.push('<text x="' + r(x) + '" y="' + r(y) + '" font-size="' + r(size || fs) + '" text-anchor="middle"' + (cls ? ' class="' + cls + '"' : '') + (rot ? ' transform="rotate(' + rot + ' ' + r(x) + ' ' + r(y) + ')"' : '') + '>' + esc(t) + '</text>'); }
-    // a clamp (זווית): a "D" on the edge, its round side into the glass (inw: +1 into the glass to the right, −1 to the left)
-    var marks = []; // fittings are drawn last, so the next glass does not cover a hinge on the edge they share
-    function clampMark(ex, y, inw, cls) {
-      var a = ex - 18 * inw, b = ex + 22 * inw;
-      marks.push('<path d="M' + r(a) + ' ' + r(y) + ' L' + r(b) + ' ' + r(y) + ' A38 38 0 0 ' + (inw > 0 ? 1 : 0) + ' ' + r(b) + ' ' + r(y + 76) + ' L' + r(a) + ' ' + r(y + 76) + 'Z" class="emk ' + cls + '"/>');
+    // The fittings as in the Designer's manufacture report (Meir, 15/12/2026): a hinge is a bone across the edge, a clamp a circle on
+    // the edge, a harmonica hinge two circles; each with a thin line from the glass's top or bottom and its distance, the handle
+    // 940 from the top and 50 from the edge. Drawn last, so a neighbouring glass does not cover them.
+    var marks = [], geo = [], df = fs * 0.5;
+    function hingeMark(ex, y) { marks.push('<path d="M' + r(ex - 24) + ' ' + r(y - 18) + ' a12 12 0 1 1 12 -12 h24 a12 12 0 1 1 12 12 v36 a12 12 0 1 1 -12 12 h-24 a12 12 0 1 1 -12 -12 Z" class="emk ehinge"/>'); }
+    function clampMark(ex, y, cls) { marks.push('<circle cx="' + r(ex) + '" cy="' + r(y) + '" r="34" class="emk ' + cls + '"/>'); }
+    function harmonicaMark(ex, y) { [y - 30, y + 30].forEach(function (cy) { marks.push('<circle cx="' + r(ex) + '" cy="' + r(cy) + '" r="26" class="emk ehm"/>'); }); }
+    function dimV(x, y1, y2, inw) { // a line from the glass's edge to a fitting, and its length
+      marks.push('<line x1="' + r(x) + '" y1="' + r(y1) + '" x2="' + r(x) + '" y2="' + r(y2) + '" class="edim"/>');
+      marks.push('<text x="' + r(x + inw * df * 0.25) + '" y="' + r(Math.min(y1, y2) + Math.abs(y2 - y1) * 0.5 + df * 0.35) + '" font-size="' + r(df) + '" text-anchor="' + (inw > 0 ? 'start' : 'end') + '" class="edt">' + Math.round(Math.abs(y2 - y1)) + '</text>');
     }
-    // a hinge (ציר): a bone across the edge, lobes top and bottom
-    function hingeMark(ex, y) {
-      marks.push('<path d="M' + r(ex - 22) + ' ' + r(y + 18) + ' a18 18 0 1 1 18 -18 h8 a18 18 0 1 1 18 18 v54 a18 18 0 1 1 -18 18 h-8 a18 18 0 1 1 -18 -18 Z" class="emk ehinge"/>');
+    function dimH(x1, x2, y) {
+      marks.push('<line x1="' + r(x1) + '" y1="' + r(y) + '" x2="' + r(x2) + '" y2="' + r(y) + '" class="edim"/>');
+      marks.push('<text x="' + r((x1 + x2) / 2) + '" y="' + r(y + df * 1.1) + '" font-size="' + r(df) + '" text-anchor="middle" class="edt">' + Math.round(Math.abs(x2 - x1)) + '</text>');
     }
-    // a harmonica hinge: two circles on the edge
-    function harmonicaMark(ex, y) { [y + 18, y + 72].forEach(function (cy) { marks.push('<circle cx="' + r(ex) + '" cy="' + r(cy) + '" r="24" class="emk ehm"/>'); }); }
+    // a fitting on one edge of one glass, at its centre y, with its lines from the top (and from the bottom when it is the lower one)
+    function fitAt(g, ex, inw, y, kind, cls) {
+      if (kind === 'h') hingeMark(ex, y); else if (kind === 'm') harmonicaMark(ex, y); else clampMark(ex, y, cls);
+      var lx = ex + inw * 40;
+      if (y < g.ph / 2) dimV(lx, 0, y, inw); else dimV(lx, y, g.ph, inw);
+    }
     function rect(x, y, w, h, cls) { out.push('<rect x="' + r(x) + '" y="' + r(y) + '" width="' + r(w) + '" height="' + r(h) + '" class="' + cls + '"/>'); }
     var side = null;
     ps.forEach(function (p, j) {
@@ -381,29 +390,7 @@
       }
       var hgx = p.hr ? x0 : x1, hdx = p.hr ? x1 : x0, dir = p.hr ? 1 : -1;
       if (p.t === 'L') { hdx = p.hr ? x0 : x1; }
-      if (p.t === 'D' || p.t === 'L') {
-        // a door: hinges 200 from the top and the bottom, on the hinge side; the handle on the other side
-        // the Designer's marks (Meir, 15/12/2026): a hinge is a "bone" across the edge; a harmonica hinge is two circles
-        if (p.t === 'D') [200, ph - 200 - 90].forEach(function (y) { if (p.hm) harmonicaMark(hgx, y); else hingeMark(hgx, y); });
-        var hs = hdx === x1 ? 1 : -1;
-        // the handle at 945 from the floor, as the Designer puts it: a knob, a straight handle, or a towel bar across the door
-        var hy0 = ph - 945;
-        var bw2 = Math.min(280, (x1 - x0) / 2 - 40), bd = Math.min(255, bw2 - 25);
-        if (p.hd === 'h') { rect((x0 + x1) / 2 - bw2, hy0 - 12, bw2 * 2, 24, 'ehd'); [-bd, bd].forEach(function (d) { out.push('<circle cx="' + r((x0 + x1) / 2 + d) + '" cy="' + r(hy0) + '" r="22" class="ehg"/>'); }); }
-        else if (p.hd === 's') rect(hdx - hs * 50 - 12, hy0 - 115, 24, 230, 'ehd');
-        else out.push('<circle cx="' + r(hdx - hs * 60) + '" cy="' + r(hy0) + '" r="38" class="ehd"/>');
-      }
-      if (p.tw) { var ty0 = ph - 945, tw2 = Math.min(280, (x1 - x0) / 2 - 40), td = Math.min(255, tw2 - 25); rect((x0 + x1) / 2 - tw2, ty0 - 12, tw2 * 2, 24, 'ehd'); [-td, td].forEach(function (d) { out.push('<circle cx="' + r((x0 + x1) / 2 + d) + '" cy="' + r(ty0) + '" r="22" class="ehg"/>'); }); }
-      if (p.cl) {
-        // clamps 200 from the top and 215 from the bottom, on the panel's outer edges (to the wall or the next glass)
-        var edges = [];
-        if (p.le) edges.push([x0, p.le]); if (p.re) edges.push([x1, p.re]); if (!edges.length) edges.push([x0, p.cl === 'g' ? 'glass' : 'wall']);
-        // a clamp sits on the glass: one that would fall in a cut on its side goes just above the cut (Meir, 15/12/2026)
-        var cTop = cut ? bot - (p.cy || 0) - p.ch : 0, cBot = cut ? bot - (p.cy || 0) : 0;
-        edges.forEach(function (e) { var onCut = cut && (e[0] === x0) === cl;
-          [200, ph - 215 - 70].forEach(function (y) { if (onCut && y + 70 > cTop && y < cBot) y = Math.max(0, cTop - 70 - 100);
-            clampMark(e[0], y, e[0] === x0 ? 1 : -1, e[1] === 'glass' ? 'ecg' : 'ecw'); }); });
-      }
+      geo[j] = { x0: x0, x1: x1, ph: ph, hgx: hgx, hdx: hdx, cut: cut, cl: cl, cTop: cut ? bot - (p.cy || 0) - p.ch : 0, cBot: cut ? bot - (p.cy || 0) : 0 };
       // the support bar is drawn only on the top view, not on the elevation (Meir, 15/12/2026)
       if (p.t === 'L') {
         var ay = H * 0.12, al = w * 0.3, mx = (x0 + x1) / 2;
@@ -413,12 +400,41 @@
       txt((x0 + x1) / 2, -fs * 1.5, p.letter, 'plet', fs * 1.3);
       txt((x0 + x1) / 2, -fs * 0.35, String((strict && !p.manual ? 0 : p.w) || '?'), 'ew', fs * 0.85);
       // the height on the side away from the handle (the hinge side of a door)
-      var hx2 = p.t === 'S' ? x0 + fs * 0.9 : (hdx === x1 ? x0 + fs * 0.9 : x1 - fs * 0.6);
-      if (cut && (hx2 < (x0 + x1) / 2) === cl) hx2 = hx2 < (x0 + x1) / 2 ? x1 - fs * 0.6 : x0 + fs * 0.9; // the H moves away from the cut's side
+      var hx2 = (x0 + x1) / 2 + fs * 0.3;
       txt(hx2, ph / 2, 'H ' + (strict && !p.hManual ? '?' : ph), 'ew', fs * 0.75, -90);
       groups[groups.length - 1].x1 = x1;
       x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0);
     });
+    ps.forEach(function (p, j) {
+      var g = geo[j]; if (!g) return;
+      if (p.t === 'D') {
+        // hinges 200 from the door's top and bottom; a fixed glass (or the other harmonica leaf) it hangs on carries them too
+        var inw = p.hr ? 1 : -1, nb = ps[p.hr ? j - 1 : j + 1], ng = nb && nb.side === p.side ? geo[p.hr ? j - 1 : j + 1] : null, pair = p.hm && nb && nb.hm && ng;
+        [200, g.ph - 200].forEach(function (y) {
+          fitAt(g, g.hgx, inw, y, pair ? 'm' : 'h');
+          if (ng && (nb.t === 'S' || pair)) fitAt(ng, p.hr ? ng.x1 : ng.x0, -inw, y, pair ? 'm' : 'h');
+        });
+      }
+      if (p.t === 'D' || p.t === 'L') {
+        // the handle 940 from the door's top, 50 from its edge: a knob, a straight handle, or a towel bar across the door
+        var hs = g.hdx === g.x1 ? 1 : -1, hx = g.hdx - hs * 50, hy = 940;
+        if (p.hd === 'h') towel(g, hy);
+        else { if (p.hd === 's') marks.push('<rect x="' + r(hx - 12) + '" y="' + r(hy - 115) + '" width="24" height="230" class="ehd"/>'); else marks.push('<circle cx="' + r(hx) + '" cy="' + r(hy) + '" r="30" class="ehd"/>');
+          dimV(hx, 0, hy, -hs); dimH(g.hdx, hx, hy + (p.hd === 's' ? 125 : 45)); }
+      }
+      if (p.tw) towel(g, 940);
+      if (p.cl) {
+        // clamps 200 from the top and 215 from the bottom, on the glass's outer edges; never inside a cut
+        var edges = [];
+        if (p.le) edges.push([g.x0, p.le, 1]); if (p.re) edges.push([g.x1, p.re, -1]); if (!edges.length) edges.push([g.x0, p.cl === 'g' ? 'glass' : 'wall', 1]);
+        edges.forEach(function (e) { var onCut = g.cut && (e[0] === g.x0) === g.cl;
+          [200, g.ph - 215].forEach(function (y) { if (onCut && y + 40 > g.cTop && y - 40 < g.cBot) y = Math.max(60, g.cTop - 150);
+            fitAt(g, e[0], e[2], y, 'c', e[1] === 'glass' ? 'ecg' : 'ecw'); }); });
+      }
+    });
+    function towel(g, y) { var w2 = Math.min(280, (g.x1 - g.x0) / 2 - 40), d = Math.min(255, w2 - 25), cx = (g.x0 + g.x1) / 2;
+      marks.push('<rect x="' + r(cx - w2) + '" y="' + r(y - 12) + '" width="' + r(w2 * 2) + '" height="24" class="ehd"/>');
+      [-d, d].forEach(function (dd) { marks.push('<circle cx="' + r(cx + dd) + '" cy="' + r(y) + '" r="22" class="ehg"/>'); }); dimV(cx - w2 - 20, 0, y, -1); }
     box[2] = x; out = out.concat(marks);
     if (strict) { txt(x + fs * 1.1, H / 2, 'H ' + (nums(s.h)[0] || '?'), 'red', fs, -90); box[2] = x + fs * 1.5; } // the overall height, as X / Y on the top view
     out.push('<line x1="' + r(-gapS * 0.3) + '" y1="' + r(H) + '" x2="' + r(x + gapS * 0.3) + '" y2="' + r(H) + '" class="efl" stroke-width="' + r(S * 0.004) + '"/>');
