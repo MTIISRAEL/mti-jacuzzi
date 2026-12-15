@@ -404,12 +404,7 @@
           [200, ph - 215 - 70].forEach(function (y) { if (onCut && y + 70 > cTop && y < cBot) y = Math.max(0, cTop - 70 - 100);
             clampMark(e[0], y, e[0] === x0 ? 1 : -1, e[1] === 'glass' ? 'ecg' : 'ecw'); }); });
       }
-      if (p.sb) {
-        // the support bar leaves the top of the glass towards the wall: drawn as its round end and its name
-        var mx2 = (x0 + x1) / 2; out.push('<line x1="' + r(mx2) + '" y1="0" x2="' + r(mx2) + '" y2="' + r(-fs * 0.6) + '" class="esb" stroke-width="' + r(S * 0.008) + '"/>');
-        out.push('<circle cx="' + r(mx2) + '" cy="60" r="32" class="ehd"/>');
-        txt(mx2, fs * 2.1 + (p.sl ? fs : 0), pick(BARS, p.sb).replace('מוט תמיכה ', 'מוט '), 'sm', fs * 0.65);
-      }
+      // the support bar is drawn only on the top view, not on the elevation (Meir, 15/12/2026)
       if (p.t === 'L') {
         var ay = H * 0.12, al = w * 0.3, mx = (x0 + x1) / 2;
         out.push('<line x1="' + r(mx - al * dir) + '" y1="' + r(ay) + '" x2="' + r(mx + al * dir) + '" y2="' + r(ay) + '" class="ear" stroke-width="' + r(S * 0.006) + '"/>');
