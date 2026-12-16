@@ -151,6 +151,9 @@ window.SpaKit = (function () {
   function grouped(lines) {
     var out = GROUPS.map(function (g) { return { name: g, items: [] }; });
     lines.forEach(function (l, i) { out[groupOf(l)].items.push({ l: l, i: i }); });
+    // in the motors group: the motors first, then the blower, then the rest (vibration pads) — Meir, 16/12/2026; a motor added later still sits with the motors
+    function mrank(l) { var s = String(l.sku || ''), n = String(l.n || nameOf(s) || ''); return s === '40400' || /בלאוור|מפוח/.test(n) ? 1 : /^40\d{3}$/.test(s) || /מנוע/.test(n) && !/פד/.test(n) ? 0 : 2; }
+    out[1].items.sort(function (a, b) { return mrank(a.l) - mrank(b.l) || a.i - b.i; });
     return out.filter(function (g) { return g.items.length; });
   }
   // the item list for the "add" field: "12345 · name"
