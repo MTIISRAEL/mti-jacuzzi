@@ -81,6 +81,13 @@ window.SpaKit = (function () {
     return out.filter(function (l) { return l.q > 0; });
   }
   // a learned kit from the database replaces the delivery-note template for its model + level
+  var ORIG = {}; Object.keys(BASE).forEach(function (k) { ORIG[k] = BASE[k]; }); // the delivery-note templates, kept to start over from
+  // all learned kits at once: back to the templates, then the newest record per model + level wins
+  function learnAll(recs) {
+    Object.keys(BASE).forEach(function (k) { if (ORIG[k]) BASE[k] = ORIG[k]; else delete BASE[k]; });
+    var best = {}; (recs || []).forEach(function (r) { if (r && r.key && r.lines && r.lines.length && (!best[r.key] || String(r.at || '') > String(best[r.key].at || ''))) best[r.key] = r; });
+    Object.keys(best).forEach(function (k) { learn(best[k]); });
+  }
   function learn(r) {
     if (!r || !r.key || !r.lines || !r.lines.length) return;
     var old = BASE[r.key];
@@ -148,6 +155,6 @@ window.SpaKit = (function () {
   }
   // the item list for the "add" field: "12345 · name"
   function catalog() { return Object.keys(ITEMS).sort().map(function (k) { return k + ' · ' + ITEMS[k]; }); }
-  return { ownKey: ownKey, toBase: toBase, learn: learn, gen: gen, grouped: grouped, groupOf: groupOf, ozoneStd: ozoneStd, swap: swap, warn: warn, defaultBase: defaultBase, bases: bases, baseLabel: baseLabel, seriesOf: seriesOf, catalog: catalog, nameOf: nameOf,
+  return { ownKey: ownKey, toBase: toBase, learn: learn, learnAll: learnAll, gen: gen, grouped: grouped, groupOf: groupOf, ozoneStd: ozoneStd, swap: swap, warn: warn, defaultBase: defaultBase, bases: bases, baseLabel: baseLabel, seriesOf: seriesOf, catalog: catalog, nameOf: nameOf,
     SER: SER, SER_ORDER: SER_ORDER, BASE: BASE };
 })();

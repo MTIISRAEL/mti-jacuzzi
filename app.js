@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261216-071345';
+  var APP_VERSION = '20261216-092827';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -323,7 +323,7 @@
     $('whoami').textContent = (me.name || me.email) + ' · ' + ROLES[me.role];
     var q = me.role === 'agent' ? col.where('agentEmail', '==', me.email) : spaOnly() ? col.where('kind', '==', 'spa') : col;
     unsub.push(q.onSnapshot(function (snap) {
-      st.loaded = true; st.all = snap.docs.map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; if (kindOf(o) === 'jacuzzi' && J_OLD[o.stage]) { var ns = J_OLD[o.stage]; if (isOffice()) col.doc(o.id).update({ stage: ns }).catch(function () {}); o.stage = ns; } return o; }); pickOrders(); render();
+      st.loaded = true; st.all = snap.docs.map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; if (kindOf(o) === 'jacuzzi' && J_OLD[o.stage]) { var ns = J_OLD[o.stage]; if (isOffice()) col.doc(o.id).update({ stage: ns }).catch(function () {}); o.stage = ns; } return o; }); relearn(); pickOrders(); render();
       if (SCAN_ARG && !st.scanDone) { st.scanDone = true; try { history.replaceState(null, '', location.pathname); } catch (e) {} handleScan(SCAN_ARG); }
     }, function () { st.err = 'לא הצלחנו לטעון את ההזמנות. בדקו את החיבור ופתחו שוב.'; render(); }));
     if (me.role !== 'agent' && !spaOnly()) unsub.push(apCol.where('status', 'in', ['approved', 'changes']).onSnapshot(function (snap) {
@@ -332,7 +332,7 @@
       render();
     }, function () {}));
     if (me.role !== 'agent' && !spaOnly()) unsub.push(scanQ.where('done', '==', false).onSnapshot(function (snap) { if (st.loaded) processQueue(snap); else setTimeout(function () { processQueue(snap); }, 2500); }, function () {}));
-    if (me.role !== 'agent' && window.SpaKit) unsub.push(db.collection('meta').where('type', '==', 'spakit').onSnapshot(function (s) { s.docs.forEach(function (d) { SpaKit.learn(d.data()); }); render(); }, function () {}));
+    if (me.role !== 'agent' && window.SpaKit) unsub.push(db.collection('meta').where('type', '==', 'spakit').onSnapshot(function (s) { st.kitMeta = s.docs.map(function (d) { return d.data(); }); relearn(); render(); }, function () {}));
     if (isOffice() && !spaOnly()) unsub.push(counterRef.onSnapshot(function (s) { var d = s.exists ? s.data() : null; st.nextSerial = d && d.serial ? d.serial : FIRST_SERIAL; showSerial(); }, function () {}));
     if (SH && !spaOnly()) SH.onStart();
     if (isOffice() && !spaOnly()) unsub.push(usersCol.onSnapshot(function (snap) { users = snap.docs.map(function (d) { return Object.assign({ email: d.id }, d.data()); }); st.usersDirty = true; render(); }, function () {}));
@@ -716,6 +716,21 @@
   }
   // The kit that went out to picking becomes the base for the next spa of the same model and level (Meir, 13/12/2026):
   // an item removed, added or changed here is learned for next time. Saved in meta/spakit~<model|level>.
+  // The newest spa kit made in the system is the base for the next spa of the same model and level (Meir, 16/12/2026):
+  // a kit saved in an order (Kobi's or the office's changes, or the list passed to picking) counts from the moment it is saved,
+  // not only once it goes out. Kits learned at picking (meta/spakit~) count too; the newest one wins.
+  function relearn() {
+    if (!window.SpaKit || !SpaKit.learnAll) return;
+    var recs = (st.kitMeta || []).slice();
+    (st.all || []).forEach(function (p) {
+      if (kindOf(p) !== 'spa' || !p.model) return;
+      var lines = p.kitList && p.kitList.length ? p.kitList : p.spaKit && p.spaKit.lines && p.spaKit.lines.length ? p.spaKit.lines : null; if (!lines) return;
+      var at = (p.spaKit && p.spaKit.at) || p.createdAt || '', d = at ? new Date(at) : null;
+      recs.push({ key: SpaKit.ownKey(p), at: at, lines: SpaKit.toBase(p, lines),
+        label: (p.tubNum ? 'ספא מס\' ' + p.tubNum : titleOf(p)) + (d && !isNaN(d) ? ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() : '') });
+    });
+    SpaKit.learnAll(recs);
+  }
   function learnSpaKit(o, list) {
     if (!window.SpaKit || !o.model) return;
     var key = SpaKit.ownKey(o), lines = SpaKit.toBase(o, list); if (!lines.length) return;
