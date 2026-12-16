@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261216-071333';
+  var APP_VERSION = '20261216-071345';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -714,8 +714,6 @@
     return '<div class="alert"><strong>קריאות שירות פתוחות (' + list.length + ')</strong><ul>' + list.map(function (o) {
       return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc(titleOf(o)) + (o.city ? ' · ' + esc(o.city) : '') + '</button> <span class="who">' + esc(o.service.note) + (o.service.date ? ' · לאלי ב-' + dmy(o.service.date) + (o.service.time ? ' ' + o.service.time : '') : ' · עוד לא נקבע תאריך') + '</span></li>'; }).join('') + '</ul></div>';
   }
-  // Kobi approved the spa and the customer asked for delivery: the spa is at "הכנת קיט", and the office (the service
-  // account) has to prepare its kit. Shown on every tab until the kit stage is done (Meir, 13/12/2026).
   // The kit that went out to picking becomes the base for the next spa of the same model and level (Meir, 13/12/2026):
   // an item removed, added or changed here is learned for next time. Saved in meta/spakit~<model|level>.
   function learnSpaKit(o, list) {
@@ -725,16 +723,9 @@
     var rec = { type: 'spakit', key: key, label: label, lines: lines.map(function (l) { return { sku: l.sku || '', q: +l.q || 0, n: l.n || '' }; }), orderId: o.id, at: d.toISOString(), by: me.email, byName: me.name || me.email };
     db.collection('meta').doc('spakit~' + key.replace(/\//g, '-')).set(rec).then(function () { SpaKit.learn(rec); }).catch(function () {});
   }
-  function spaKitBox() {
-    if (!me || !(me.role === 'admin' || me.role === 'office')) return '';
-    var list = (st.all || []).filter(function (o) { return kindOf(o) === 'spa' && o.stage === 'kitList'; }); if (!list.length) return '';
-    return '<div class="alert bad"><strong>ספא שצריך להכין להם קיט (' + list.length + ')</strong><ul>' + list.map(function (o) {
-      return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + (o.tubNum ? 'ספא מס\' ' + esc(o.tubNum) + ' · ' : '') + esc(mname(o.model)) + (o.equipName ? ' · ' + esc(o.equipName) : '') + ' · ' + esc(titleOf(o)) + '</button>' +
-        (spaNoMissing(o) ? ' <span class="chip late">חסר מספר ספא</span>' : '') + ' <span class="who">' + fmt(o.stageAt) + '</span></li>';
-    }).join('') + '</ul></div>';
-  }
+
   function renderAlerts() {
-    var box = $('alerts'), list = canSend() && st.kind === 'jacuzzi' ? st.orders.filter(missOpen) : [], tr = truckHtml(), ur = spaKitBox() + apBox() + urgentBox() + serviceBox() + (SH ? SH.alertsHtml() : '');
+    var box = $('alerts'), list = canSend() && st.kind === 'jacuzzi' ? st.orders.filter(missOpen) : [], tr = truckHtml(), ur = apBox() + urgentBox() + serviceBox() + (SH ? SH.alertsHtml() : '');
     box.hidden = !list.length && !tr && !ur; if (!list.length) { box.innerHTML = ur + tr; return; }
     var todo = list.filter(function (o) { return !tubSent(o); }), sent = list.filter(tubSent);
     function line(o) { return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc(titleOf(o)) + (o.tubNum ? ' · סידורי ' + esc(o.tubNum) : '') + ' · ' + esc(omodel(o)) + '</button> <span class="who">' + (tubSent(o) ? 'עלתה למשאית ' + fmt(o.tubMissing.sentAt) : 'מ-' + fmt((o.tubMissing && o.tubMissing.at) || (o.rcvKit && o.rcvKit.at) || o.stageAt)) + '</span>' + (tubSent(o) ? '' : ' <span class="who">· תעבור כשהנהג יסרוק את המדבקה</span>') + '</li>'; }
