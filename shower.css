@@ -7,7 +7,9 @@
 .shrow > .btn { justify-self: start; }
 .form .shrow label.chk { min-height: 44px; }
 @media (max-width: 560px) { .shrow .sh-struct { grid-column: 1 / -1; } }
-.shlist { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+/* no list numbers: each shower already says "מקלחון 1" (Meir, 21/12/2026); the name and the line kept apart so "1" does not run into "MTI-746" */
+.shlist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.shlist li b, .shlist li > span, .shlist li .who { unicode-bidi: isolate; }
 .shlist li span { color: var(--muted); margin-inline-start: 6px; }
 .shlist li b { font-weight: 600; }
 
