@@ -340,7 +340,7 @@
     s = s || {};
     var ps = panels(s); if (!ps.length) return '';
     var H = nums(s.h)[0] || 1900, tot = ps.reduce(function (a, p) { return a + (p.w || 500); }, 0), S = Math.max(H, tot);
-    var fs = S / (strict ? 15 : 26), gapP = S * 0.012, out = [], cur = out, x = 0, groups = [], parts = [], geo = [], box = [0, -fs * 3, 0, H + fs * 2.6];
+    var fs = S / (strict ? 15 : 26), gapP = S * 0.012, out = [], cur = out, x = 0, groups = [], parts = [], geo = [], box = [0, -fs * 3, 0, H + fs * 0.6];
     function r(n) { return Math.round(n * 10) / 10; }
     function txt(x, y, t, cls, size, rot) { cur.push('<text x="' + r(x) + '" y="' + r(y) + '" font-size="' + r(size || fs) + '" text-anchor="middle"' + (cls ? ' class="' + cls + '"' : '') + (rot ? ' transform="rotate(' + rot + ' ' + r(x) + ' ' + r(y) + ')"' : '') + '>' + esc(t) + '</text>'); }
     function rect(x, y, w, h, cls) { cur.push('<rect x="' + r(x) + '" y="' + r(y) + '" width="' + r(w) + '" height="' + r(h) + '" class="' + cls + '"/>'); }
@@ -433,8 +433,7 @@
       var inner = []; cur = inner;
       g.js.forEach(function (j) { inner.push(parts[j].join('')); });
       inner.push('<line x1="' + r(g.x0) + '" y1="' + r(H) + '" x2="' + r(g.x1) + '" y2="' + r(H) + '" class="efl" stroke-width="' + r(S * 0.004) + '"/>');
-      inner.push('<path d="M' + r(g.x0) + ' ' + r(H + fs * 0.6) + ' V' + r(H + fs * 0.9) + ' H' + r(g.x1) + ' V' + r(H + fs * 0.6) + '" class="ebr" stroke-width="' + r(S * 0.003) + '"/>');
-      txt((g.x0 + g.x1) / 2, H + fs * 2, sideName(g.k), '', fs * 0.85);
+      // no side names under the drawing (Meir, 21/12/2026)
       var tr = '';
       if (xc != null) { var left = gi === 0, kk = left ? k : -k; tr = ' transform="matrix(1 ' + kk + ' 0 1 0 ' + r(-kk * xc) + ')"'; rise = Math.max(rise, k * (left ? xc - g.x0 : g.x1 - xc)); }
       out.push('<g' + tr + '>' + inner.join('') + '</g>');
