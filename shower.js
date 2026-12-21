@@ -421,8 +421,9 @@
             if (e[1] === 'glass') circ(e[0] + e[2] * 40, y + 30, 18, 'emk'); else cmark(e[0], y, e[2]); }); });
         }
         if (p.tw) bar((g.x0 + g.x1) / 2, hy, Math.min(255, (g.x1 - g.x0) / 2 - 60));
-        if (p.sb) { var bx = g.x0 + (g.x1 - g.x0) * 0.25, bl = 150; // the support bar, shown on the elevation too (Meir, 21/12/2026)
-          cur.push('<line x1="' + r(bx) + '" y1="0" x2="' + r(p.sb === 'w90' ? bx : bx - bl) + '" y2="' + r(-bl) + '" class="esb2"/>'); }
+        if (p.sb) { // the support bar, shown on the elevation too, leaning towards the wall it goes to, never into the air (Meir, 21/12/2026)
+          var wr = p.re === 'wall' && p.le !== 'wall', bx = wr ? g.x1 - (g.x1 - g.x0) * 0.25 : g.x0 + (g.x1 - g.x0) * 0.25, bl = 150;
+          cur.push('<line x1="' + r(bx) + '" y1="0" x2="' + r(p.sb === 'w90' ? bx : bx + (wr ? bl : -bl)) + '" y2="' + r(-bl) + '" class="esb2"/>'); }
       }
     });
     cur = out;
