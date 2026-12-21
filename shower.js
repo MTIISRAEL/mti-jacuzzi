@@ -354,13 +354,16 @@
       // the width is written at the top and the width less the slope at the bottom
       var tl = [x0, top], tr = [x1, top];
       if (p.sl) { var ta = fs * 0.8, tcx = p.sd === 'R' ? x1 : x0, tdx = p.sd === 'R' ? 1 : -1;
-        out.push('<path d="M' + r(tcx) + ' ' + r(top) + ' L' + r(tcx + tdx * ta) + ' ' + r(top) + ' L' + r(tcx) + ' ' + r(top + ta) + 'Z" class="eslope"/>'); }
+        // the typed width is the bottom (Meir, 21/12/2026): +2 makes the top wider, the triangle at the top corner;
+        // −2 makes the top narrower, the triangle at the bottom corner
+        var ty = p.sl > 0 ? top : bot, tv = p.sl > 0 ? 1 : -1;
+        out.push('<path d="M' + r(tcx) + ' ' + r(ty) + ' L' + r(tcx + tdx * ta) + ' ' + r(ty) + ' L' + r(tcx) + ' ' + r(ty + tv * ta) + 'Z" class="eslope"/>'); }
       var pts = [tl, tr], cut = p.cw && p.ch, cl = p.cd !== 'R';
       if (cut && !p.cy && !cl) pts.push([x1, bot - p.ch], [x1 - p.cw, bot - p.ch], [x1 - p.cw, bot]); else pts.push([x1, bot]);
       if (cut && !p.cy && cl) pts.push([x0 + p.cw, bot], [x0 + p.cw, bot - p.ch], [x0, bot - p.ch]); else pts.push([x0, bot]);
       out.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
       if (cut && p.cy) rect(cl ? x0 : x1 - p.cw, bot - p.cy - p.ch, p.cw, p.ch, 'ecut');
-      if (p.sl && w - Math.abs(p.sl) > 0) txt((x0 + x1) / 2, bot - fs * 0.3, String(w - Math.abs(p.sl)), 'ew', fs * 0.85);
+      if (p.sl && !(strict && !p.manual && !p.w)) txt((x0 + x1) / 2, bot - fs * 0.3, String(p.w || '?'), 'ew', fs * 0.85); // the bottom: as typed
       // a cut is measured as in the Designer's manufacture report (Meir, 15/12/2026): the cut's width along its top, its height along
       // its inner edge, what is left of the bottom, and what is left of the outer edge above it
       if (cut) {
@@ -402,7 +405,8 @@
         out.push('<path d="M' + r(mx + al * dir) + ' ' + r(ay) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay - fs * 0.4) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay + fs * 0.4) + 'Z" class="ehd"/>');
       }
       txt((x0 + x1) / 2, -fs * 1.5, p.letter, 'plet', fs * 1.3);
-      txt((x0 + x1) / 2, -fs * 0.35, String((strict && !p.manual ? 0 : p.w) || '?'), 'ew', fs * 0.85);
+      var topW = (strict && !p.manual ? 0 : p.w); if (topW && p.sl) topW += p.sl; // with a slope the top is the width + the slope
+      txt((x0 + x1) / 2, -fs * 0.35, String(topW || '?'), 'ew', fs * 0.85);
       // the height on the side away from the handle (the hinge side of a door)
       var hx2 = p.t === 'S' ? x0 + fs * 0.9 : (hdx === x1 ? x0 + fs * 0.9 : x1 - fs * 0.6);
       if (cut && (hx2 < (x0 + x1) / 2) === cl) hx2 = hx2 < (x0 + x1) / 2 ? x1 - fs * 0.6 : x0 + fs * 0.9; // the H moves away from the cut's side

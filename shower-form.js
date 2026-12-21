@@ -112,7 +112,7 @@
             '<label>מוט תמיכה<select data-pv="' + p.i + ':sb">' + SH.pairOpts(SH.BARS, pv.sb || '') + '</select></label>' +
             '<label>מתלה מגבת<select data-pv="' + p.i + ':tw"><option value="">בלי</option><option value="1"' + (pv.tw === '1' ? ' selected' : '') + '>יש מתלה מגבת</option></select></label></div>' : '') +
         (open ? '<div class="wf-grid wf-adv">' +
-          '<label>שיפוע (מ"מ)<input data-pv="' + p.i + ':sl" dir="ltr" inputmode="numeric" value="' + esc(pv.sl || '') + '"></label>' +
+          '<label>שיפוע (מ"מ, + או −)<input data-pv="' + p.i + ':sl" dir="ltr" inputmode="text" placeholder="+2 / -2" value="' + esc(pv.sl || '') + '"></label>' +
           '<label>כיוון השיפוע<select data-pv="' + p.i + ':sd">' + SH.pairOpts(SH.DIRS, pv.sd || 'L') + '</select></label>' +
           '<label>חיתוך: רוחב (מ"מ)<input data-pv="' + p.i + ':cw" dir="ltr" inputmode="numeric" value="' + esc(pv.cw || '') + '"></label>' +
           '<label>חיתוך: גובה (מ"מ)<input data-pv="' + p.i + ':ch" dir="ltr" inputmode="numeric" value="' + esc(pv.ch || '') + '"></label>' +
