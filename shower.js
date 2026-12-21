@@ -148,7 +148,7 @@
         var cl = p.t !== 'S' ? '' : v.cl === 'none' ? '' : v.cl || clAuto;
         out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: w || each, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
           sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L',
-          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', cl: cl, le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
+          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', cl: cl, ct: /^180[tb]?$/.test(v.cl || '') ? v.cl : '', le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
         i++;
       });
     });
@@ -159,10 +159,12 @@
   // The Designer's names: buttonHandle / straightHandle / hanger, G_W_90_clamp / G_G_90_clamp, supportBar with support1–4.
   var HANDLES = [['b', 'ידית כפתור'], ['s', 'ידית ישרה'], ['h', 'מתלה מגבת (ידית)']];
   // '' = by the panel (2 clamps on each edge that touches a wall or glass); 'none' = no clamps
-  var CLAMPS = [['', '2 זוויות (לפי המקום)'], ['w', '2 זוויות לקיר'], ['g', '2 זוויות לזכוכית'], ['none', 'בלי זוויות']];
+  // clamps to the wall: 90° (a half circle on the edge) unless the measurer changes one or both to 180° (a whole ellipse across the edge)
+  // (Meir, 21/12/2026); a fixed glass meeting the other side's glass at a corner keeps its glass-to-glass clamps
+  var CLAMPS = [['', '2 זוויות 90°'], ['180', '2 זוויות 180°'], ['180t', 'עליונה 180°, תחתונה 90°'], ['180b', 'עליונה 90°, תחתונה 180°'], ['none', 'בלי זוויות']];
   var BARS = [['w45', 'מוט תמיכה אלכסוני (45°)'], ['none', 'בלי מוט תמיכה'], ['w90', 'מוט תמיכה ישר (90°)'], ['g', 'מוט תמיכה לזכוכית'], ['gu', 'מוט תמיכה לזכוכית, U מסתובב']];
   function pick(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ''; }
-  function hwText(p) { return [p.t === 'D' || p.t === 'L' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.cl) + (p.le && p.re ? ' (בשני הצדדים)' : '') : '', p.sb ? pick(BARS, p.sb) : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
+  function hwText(p) { return [p.t === 'D' || p.t === 'L' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.ct || '') + (p.le && p.re ? ' (בשני הצדדים)' : '') : '', p.sb ? pick(BARS, p.sb) : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
   function sideName(k) { return k === 'l' ? 'צד שמאל' : k === 'r' ? 'צד ימין' : 'חזית'; }
   function handleText(p) { return p.t === 'D' ? (p.hm ? 'הרמוניקה, ' : '') + 'ידית ' + (p.hr ? 'ימין' : 'שמאל') : p.t === 'L' ? 'נגררת ' + (p.hr ? 'ימינה' : 'שמאלה') : ''; }
   // one panel in a line: "B · דלת 296 × 1885 · ידית ימין · שיפוע 5 שמאל · חיתוך 326×461 מלמטה 0 שמאל"
@@ -417,8 +419,11 @@
         if (p.cl) {
           var edges = [];
           if (p.le) edges.push([g.x0, p.le, 1]); if (p.re) edges.push([g.x1, p.re, -1]); if (!edges.length) edges.push([g.x0, p.cl === 'g' ? 'glass' : 'wall', 1]);
-          edges.forEach(function (e) { [200, g.ph - 215 - 60].forEach(function (y) { y = clear(g, y, e[0]);
-            if (e[1] === 'glass') circ(e[0] + e[2] * 40, y + 30, 18, 'emk'); else cmark(e[0], y, e[2]); }); });
+          edges.forEach(function (e) { [200, g.ph - 215 - 60].forEach(function (y, i) { y = clear(g, y, e[0]);
+            var c180 = p.ct === '180' || (p.ct === '180t' && i === 0) || (p.ct === '180b' && i === 1);
+            if (e[1] === 'glass') circ(e[0] + e[2] * 40, y + 30, 18, 'emk');
+            else if (c180) cur.push('<ellipse cx="' + r(e[0]) + '" cy="' + r(y + 30) + '" rx="42" ry="26" class="emk"/>'); // 180°: half on the glass, half outside
+            else cmark(e[0], y, e[2]); }); });
         }
         if (p.tw) bar((g.x0 + g.x1) / 2, hy, Math.min(255, (g.x1 - g.x0) / 2 - 60));
         if (p.sb) { // the support bar, shown on the elevation too, leaning towards the wall it goes to, never into the air (Meir, 21/12/2026)
