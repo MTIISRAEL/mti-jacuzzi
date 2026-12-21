@@ -164,7 +164,7 @@
   var CLAMPS = [['', '2 זוויות 90°'], ['180', '2 זוויות 180°'], ['180t', 'עליונה 180°, תחתונה 90°'], ['180b', 'עליונה 90°, תחתונה 180°'], ['none', 'בלי זוויות']];
   var BARS = [['w45', 'מוט תמיכה אלכסוני (45°)'], ['none', 'בלי מוט תמיכה'], ['w90', 'מוט תמיכה ישר (90°)'], ['g', 'מוט תמיכה לזכוכית'], ['gu', 'מוט תמיכה לזכוכית, U מסתובב']];
   function pick(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ''; }
-  function hwText(p) { return [p.t === 'D' || p.t === 'L' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.ct || '') + (p.le && p.re ? ' (בשני הצדדים)' : '') : '', p.sb ? pick(BARS, p.sb) : '', p.ft ? (p.t === 'S' ? 'זווית' : 'ציר') + ' עליון ' + p.ft + ' מלמעלה' : '', p.fb ? (p.t === 'S' ? 'זווית' : 'ציר') + ' תחתון ' + p.fb + ' מלמטה' : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
+  function hwText(p) { return [p.t === 'D' || p.t === 'L' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.ct || '') + (p.le && p.re ? ' (בשני הצדדים)' : '') : '', p.sb ? pick(BARS, p.sb) : '', p.ft ? (p.t === 'S' ? 'זווית עליונה ' : 'ציר עליון ') + p.ft + ' מלמעלה' : '', p.fb ? (p.t === 'S' ? 'זווית תחתונה ' : 'ציר תחתון ') + p.fb + ' מלמטה' : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
   function sideName(k) { return k === 'l' ? 'צד שמאל' : k === 'r' ? 'צד ימין' : 'חזית'; }
   function handleText(p) { return p.t === 'D' ? (p.hm ? 'הרמוניקה, ' : '') + 'ידית ' + (p.hr ? 'ימין' : 'שמאל') : p.t === 'L' ? 'נגררת ' + (p.hr ? 'ימינה' : 'שמאלה') : ''; }
   // one panel in a line: "B · דלת 296 × 1885 · ידית ימין · שיפוע 5 שמאל · חיתוך 326×461 מלמטה 0 שמאל"

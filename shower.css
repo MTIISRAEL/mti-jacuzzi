@@ -209,3 +209,7 @@ body.wmine .board2 { display: block; }
 .shelev .ebar, .shelev .esb2 { stroke: #0b5f8f; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .shelev .ebarr { fill: #fff; stroke: #0b5f8f; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .shelev .edash { fill: none; stroke: #0b5f8f; stroke-width: 1.5px; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+/* the parts table in the printed form: fixed columns, the hardware one item to a line */
+#printArea .p-parts { table-layout: fixed; width: 100%; }
+#printArea .p-parts td, #printArea .p-parts th { text-align: center; vertical-align: middle; }
+#printArea .p-parts td.p-hw { text-align: right; line-height: 1.5; }
