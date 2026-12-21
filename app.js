@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261220-095604';
+  var APP_VERSION = '20261221-070746';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -1032,7 +1032,9 @@
   function truckList() {
     var out = []; st.all.forEach(function (o) { if (kindOf(o) !== 'jacuzzi' || o.stage === 'delivered') return;
       ['tub', 'kit'].forEach(function (p) { var l = o[p + 'Loc']; if (!l || (l.at !== 'truckB' && l.at !== 'truckA')) return;
-        if (p === 'kit' && (o.rcvKit || IDX[o.stage] < IDX.toBarkan)) return; // an order moved back before "on the way" has its kit in Ashdod if (p === 'tub' && l.at === 'truckB' && o.rcvTub) return; if (l.at === 'truckA' && o.stage !== 'toAshdod') return;
+        if (p === 'kit' && (o.rcvKit || IDX[o.stage] < IDX.toBarkan)) return; // an order moved back before "on the way" has its kit in Ashdod
+        // received in Barkan by the button (not by a scan) is off the truck too; the same for the return trip once past "on the way to Ashdod"
+        if (p === 'tub' && l.at === 'truckB' && o.rcvTub) return; if (l.at === 'truckA' && o.stage !== 'toAshdod') return;
         out.push({ o: o, p: p, l: l }); }); });
     return out;
   }
@@ -1291,6 +1293,7 @@
       var other = part === 'rcvTub' ? 'rcvKit' : 'rcvTub', what = part === 'rcvTub' ? 'האמבטיה' : 'הקיט', both = !!o[other] && o.stage === 'toBarkan';
       ask(stock ? 'לקחת אמבטיה מהמלאי בברקן?' : part === 'rcvTub' ? 'האמבטיה התקבלה מאשדוד?' : 'הקיט התקבל בברקן?', orderLine(o) + (both ? stepLine(STAGES[IDX.toBarkan].n, STAGES[IDX.fitting].n) + '<div class="who">גם ' + (part === 'rcvTub' ? 'הקיט' : 'האמבטיה') + ' כבר בברקן, אז ההזמנה עוברת לאיבזור.</div>' : '<div class="who">' + (o[other] ? '' : 'עדיין מחכים ל' + (part === 'rcvTub' ? 'קיט' : 'אמבטיה') + '.') + '</div>') + (stock ? '<div class="who">לא צריך לשלוח אמבטיה מאשדוד.</div>' : ''), stock ? 'כן, יש במלאי' : 'כן, התקבל').then(function (ok) {
         if (!ok) return; var x = {}; x[part] = rcvMark(); if (stock) x[part].stock = true; if (part === 'rcvTub') x.tubMissing = null;
+        var lk = part === 'rcvTub' ? 'tubLoc' : 'kitLoc'; if (o[lk] && o[lk].at === 'truckB') x[lk] = locMark('barkan'); // received by the button: off the truck
         write(o.id, function () { return both ? move(o, 'fitting', (stock || (o.rcvTub && o.rcvTub.stock) ? 'אמבטיה מהמלאי בברקן, הקיט התקבל' : 'האמבטיה והקיט התקבלו בברקן'), x) : col.doc(o.id).update(x); }); });
     })(o, d.part, !!d.stock);
     else if (d.tubmiss && (o = find(d.tubmiss))) (function (o) {
