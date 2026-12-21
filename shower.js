@@ -565,6 +565,21 @@
       measure: Object.assign({}, (o && o.measure) || {}, { date: val('nMDate'), time: val('nMTime'), fee: isNaN(fee) ? '' : fee, collect: val('nCollect') || 'eli', notes: val('nMNotes').slice(0, 500) }),
       showers: readRows(document.getElementById('shRows')) };
     if (o) {
+      // the office's rows hold only what the order form shows: keep everything the measurer recorded (panels, red dot, photos…)
+      var old = o.showers || [];
+      d.showers = d.showers.map(function (s, i) { return old[i] ? Object.assign({}, old[i], s) : s; });
+      // a shower added after the measurement: the whole order goes back to be measured (Meir, 21/12/2026); the new shower counts
+      // as ordered (not "added in the measurement"), and the customer signs again for it
+      var measured = o.form && !o.form.draft && ['wSched', 'wMeasure', 'delivered'].indexOf(o.stage) < 0, n = o.form && o.form.n != null ? o.form.n : old.length;
+      if (measured && d.showers.length > n && ctx) {
+        var ev = ctx.event('wSched', 'נוסף מקלחון אחרי המדידה: ההזמנה חוזרת למדידה');
+        d.stage = 'wSched'; d.stageAt = ev.at; d.hold = null; d.history = (o.history || []).concat([ev]);
+        var ord = ((o.ordered && o.ordered.showers) || []).slice(0, n); while (ord.length < n) ord.push(null);
+        d.ordered = { showers: ord.concat(d.showers.slice(n).map(function (s) { var x = Object.assign({}, s); delete x.sketch; delete x.photos; return x; })), at: ev.at };
+        if (o.sign) { d.signs = (o.signs || []).concat([o.sign]); d.sign = null; }
+        d.wlink = null; d.measure.date = ''; d.measure.time = '';
+        d.form = Object.assign({}, o.form, { n: n }); // the showers from here on are not measured yet
+      }
       d.measurePdf = http(val('nPdf'));
       d.glass = Object.assign({}, o.glass || {}, { supplier: val('nGSup'), ref: val('nGRef'), eta: val('nGEta') });
       d.inst = Object.assign({}, o.inst || {}, { date: val('nIDate'), who: val('nIWho') });

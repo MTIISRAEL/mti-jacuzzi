@@ -252,7 +252,8 @@
     var b = box(); b.hidden = false; b.innerHTML = '<div class="wrap"><div class="state">טוען את טופס המדידה…</div></div>';
     try { var snap = await media(o).get(); snap.docs.forEach(function (d) { F.byId[d.id] = d.data().data; }); } catch (e) {}
     var list = (o.showers && o.showers.length ? o.showers : [{}]);
-    F.showers = list.map(function (s) { s = Object.assign({}, s); if (Array.isArray(s.pv)) s.pv = s.pv.map(function (v) { v = Object.assign({}, v); if (v.wa) { delete v.w; delete v.wa; } return v; }); if (!o.form) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
+    var nMeas = o.form && o.form.n != null ? o.form.n : (o.form ? list.length : 0);
+    F.showers = list.map(function (s, si) { s = Object.assign({}, s); if (Array.isArray(s.pv)) s.pv = s.pv.map(function (v) { v = Object.assign({}, v); if (v.wa) { delete v.w; delete v.wa; } return v; }); if (si >= nMeas) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
       return { s: s, sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
     F.v = {}; b.innerHTML = ''; draw(); b.scrollTop = 0;
   }
@@ -318,7 +319,7 @@
       var u = { showers: showers, thick: v.wfThick || o.thick || '8', measure: m,
         result: { at: now, byName: by, changes: chg, changesNote: chg ? note : '', notClosed: nc, notClosedNote: nc ? (v.wfNcNote || '').slice(0, 500) : '',
           changesAck: o.result && o.result.changesAck && o.result.changesNote === note ? o.result.changesAck : null },
-        form: { at: now, by: me.email, byName: by, draft: mode === 'draft' } };
+        form: { at: now, by: me.email, byName: by, draft: mode === 'draft', n: showers.length } };
       if (!o.ordered) u.ordered = { showers: ordered, at: now };
       if (mode === 'sign' && !signed && F.sig && !F.sig.empty()) {
         var gref = col.doc(); await gref.set({ type: 'sig', data: F.sig.data(), at: now, by: me.email });
