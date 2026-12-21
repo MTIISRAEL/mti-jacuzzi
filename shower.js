@@ -148,7 +148,7 @@
         var cl = p.t !== 'S' ? '' : v.cl === 'none' ? '' : v.cl || clAuto;
         out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: w || each, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
           sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L',
-          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', ft: nums(v.ft)[0] || 0, fb: nums(v.fb)[0] || 0, cl: cl, ct: /^180[tb]?$/.test(v.cl || '') ? v.cl : '', le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
+          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', ft: nums(v.ft)[0] || 0, fb: nums(v.fb)[0] || 0, hh: p.t === 'D' || p.t === 'L' ? nums(v.hh)[0] || 0 : 0, cl: cl, ct: /^180[tb]?$/.test(v.cl || '') ? v.cl : '', le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
         i++;
       });
     });
@@ -164,7 +164,7 @@
   var CLAMPS = [['', '2 זוויות 90°'], ['180', '2 זוויות 180°'], ['180t', 'עליונה 180°, תחתונה 90°'], ['180b', 'עליונה 90°, תחתונה 180°'], ['none', 'בלי זוויות']];
   var BARS = [['w45', 'מוט תמיכה אלכסוני (45°)'], ['none', 'בלי מוט תמיכה'], ['w90', 'מוט תמיכה ישר (90°)'], ['g', 'מוט תמיכה לזכוכית'], ['gu', 'מוט תמיכה לזכוכית, U מסתובב']];
   function pick(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ''; }
-  function hwText(p) { return [p.t === 'D' || p.t === 'L' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.ct || '') + (p.le && p.re ? ' (בשני הצדדים)' : '') : '', p.sb ? pick(BARS, p.sb) : '', p.ft ? (p.t === 'S' ? 'זווית עליונה ' : 'ציר עליון ') + p.ft + ' מלמעלה' : '', p.fb ? (p.t === 'S' ? 'זווית תחתונה ' : 'ציר תחתון ') + p.fb + ' מלמטה' : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
+  function hwText(p) { return [p.t === 'D' || p.t === 'L' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.ct || '') + (p.le && p.re ? ' (בשני הצדדים)' : '') : '', p.sb ? pick(BARS, p.sb) : '', p.ft ? (p.t === 'S' ? 'זווית עליונה ' : 'ציר עליון ') + p.ft + ' מלמעלה' : '', p.hh ? 'ידית ' + p.hh + ' מלמטה' : '', p.fb ? (p.t === 'S' ? 'זווית תחתונה ' : 'ציר תחתון ') + p.fb + ' מלמטה' : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
   function sideName(k) { return k === 'l' ? 'צד שמאל' : k === 'r' ? 'צד ימין' : 'חזית'; }
   function handleText(p) { return p.t === 'D' ? (p.hm ? 'הרמוניקה, ' : '') + 'ידית ' + (p.hr ? 'ימין' : 'שמאל') : p.t === 'L' ? 'נגררת ' + (p.hr ? 'ימינה' : 'שמאלה') : ''; }
   // one panel in a line: "B · דלת 296 × 1885 · ידית ימין · שיפוע 5 שמאל · חיתוך 326×461 מלמטה 0 שמאל"
@@ -409,7 +409,8 @@
     function clear(g, y, ex, p) { return onCutAt(g, y, ex) && p.cy ? Math.max(0, g.cTop - 160) : y; }
     ps.forEach(function (p, j) {
       // the standard places (hinges 200 / 200, clamps 200 / 215), or where the measurer moved them (Meir, 21/12/2026)
-      var g = on(j), ys = [p.ft || 200, g.ph - (p.fb || 200) - 60], hy = g.ph - 945;
+      // the handle 945 from the door's bottom, or where the measurer moved it (Meir, 21/12/2026)
+      var g = on(j), ys = [p.ft || 200, g.ph - (p.fb || 200) - 60], hy = g.ph - (p.hh || 945);
       if (p.t === 'D') {
         var nj = p.hr ? j - 1 : j + 1, nb = ps[nj], pair = p.hm && nb && nb.hm, inw = p.hr ? 1 : -1;
         ys.forEach(function (y) {
@@ -423,6 +424,9 @@
         else circ(g.hdx - (g.hdx === g.x1 ? 1 : -1) * 60, hy, 30, 'ehd');
       }
       if (p.t === 'L') circ(g.hdx - (g.hdx === g.x1 ? 1 : -1) * 60, hy, 30, 'ehd');
+      // a moved handle: a dashed line from it down to the bottom of the door, its height beside it
+      if (p.hh) { cur = parts[j]; dimsOut = true; var hxs = g.hdx === g.x1 ? 1 : -1, kx = p.hm ? g.x0 + 60 : g.hdx - hxs * 60, lx2 = kx - hxs * fs * 0.9;
+        dash([[kx, hy], [lx2, hy], [lx2, g.ph]]); txt(lx2 - hxs * fs * 0.9, (hy + g.ph) / 2 + fs * 0.25, String(p.hh), 'ew', fs * 0.7); }
       // a moved clamp or hinge: a dashed line from it out of the glass and along to the top or the bottom, its distance beside the line
       // (Meir, 21/12/2026: as he drew it), never a number on the glass
       if ((p.t === 'D' || p.t === 'S') && (p.ft || p.fb)) { cur = parts[j]; dimsOut = true;
