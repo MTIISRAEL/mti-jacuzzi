@@ -98,14 +98,14 @@
     var sl = ps.filter(function (p) { return p.t === 'L'; }).length, aw = autoWidths(s);
     return '<div class="wf-parts"><div class="wf-lbl">חלקים</div>' +
       (sl ? '<div class="who">חפיפה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת</div>' : '') + '<div class="wf-prow3">' + ps.map(function (p) {
-      var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch;
+      var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch || pv.ft || pv.fb;
       return '<div class="wf-panel' + (p.t !== 'S' ? ' door' : '') + '"><div class="wf-prow"><b class="wf-let">' + p.letter + '</b><span>' + SH.sideName(p.side) + ' · ' + SH.PART[p.t] + (p.t !== 'S' ? ' · ' + SH.handleText(p) : '') + '</span>' +
         // every size is typed by the measurer: nothing is filled in or suggested (Meir, 14/12/2026)
         (p.i in aw ? '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" data-auto="1" class="wf-auto' + (aw[p.i] < 0 ? ' bad' : '') + '" dir="ltr" readonly tabindex="-1" value="' + (aw[p.i] > 0 ? aw[p.i] : '') + '"></label>'
           : '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" dir="ltr" inputmode="numeric" required value="' + esc(pv.w || '') + '"></label>') +
         (!pv.h && hAuto(s, p) ? '<label>גובה (מ"מ)<input data-pv="' + p.i + ':h" data-auto="1" class="wf-hauto" dir="ltr" inputmode="numeric" required value="' + hAuto(s, p) + '"></label>'
           : '<label>גובה (מ"מ)<input data-pv="' + p.i + ':h" dir="ltr" inputmode="numeric" required value="' + esc(pv.h || '') + '"></label>') +
-        '<button class="btn small" type="button" data-pvadv="' + p.i + '">' + (open ? 'הסתרת שיפוע / חיתוך' : 'שיפוע / חיתוך') + '</button></div>' +
+        '<button class="btn small" type="button" data-pvadv="' + p.i + '">' + (open ? 'הסתרה' : 'שיפוע / חיתוך / מיקום ' + (p.t === 'S' ? 'זוויות' : p.t === 'D' ? 'צירים' : '')) + '</button></div>' +
         // the hardware Shira adds by hand in the Designer
         (p.t === 'D' || p.t === 'L' ? '<div class="wf-prow wf-hw"><label>ידית<select data-pv="' + p.i + ':hd">' + SH.pairOpts(SH.HANDLES, pv.hd || 'b') + '</select></label></div>'
           : p.t === 'S' ? '<div class="wf-prow wf-hw"><label>זוויות<select data-pv="' + p.i + ':cl">' + SH.pairOpts(SH.CLAMPS, pv.cl || '') + '</select></label>' +
@@ -117,7 +117,10 @@
           '<label>חיתוך: רוחב (מ"מ)<input data-pv="' + p.i + ':cw" dir="ltr" inputmode="numeric" value="' + esc(pv.cw || '') + '"></label>' +
           '<label>חיתוך: גובה (מ"מ)<input data-pv="' + p.i + ':ch" dir="ltr" inputmode="numeric" value="' + esc(pv.ch || '') + '"></label>' +
           '<label>חיתוך: מרחק מלמטה (מ"מ)<input data-pv="' + p.i + ':cy" dir="ltr" inputmode="numeric" value="' + esc(pv.cy || '') + '"></label>' +
-          '<label>כיוון החיתוך<select data-pv="' + p.i + ':cd">' + SH.pairOpts(SH.DIRS, pv.cd || 'L') + '</select></label></div>' : '') + '</div>';
+          '<label>כיוון החיתוך<select data-pv="' + p.i + ':cd">' + SH.pairOpts(SH.DIRS, pv.cd || 'L') + '</select></label>' +
+          // a clamp or a hinge moved up or down when the wall needs it; empty = the standard place (Meir, 21/12/2026)
+          (p.t === 'S' || p.t === 'D' ? '<label>' + (p.t === 'S' ? 'זווית עליונה' : 'ציר עליון') + ': מרחק מלמעלה (מ"מ)<input data-pv="' + p.i + ':ft" dir="ltr" inputmode="numeric" placeholder="200 (סטנדרט)" value="' + esc(pv.ft || '') + '"></label>' +
+            '<label>' + (p.t === 'S' ? 'זווית תחתונה' : 'ציר תחתון') + ': מרחק מלמטה (מ"מ)<input data-pv="' + p.i + ':fb" dir="ltr" inputmode="numeric" placeholder="' + (p.t === 'S' ? 215 : 200) + ' (סטנדרט)" value="' + esc(pv.fb || '') + '"></label>' : '') + '</div>' : '') + '</div>';
     }).join('') + '</div></div>';
   }
   // the red dot: the inner point the glass is planned from, so the measurer and the installer speak the same language
@@ -271,7 +274,7 @@
     if (d.wfadd) { readFields(); F.showers.push({ s: {}, sketch: null, photos: [], open: true }); draw(); box().lastElementChild && setTimeout(function () { var secs = box().querySelectorAll('.wf-sh'); secs[secs.length - 1].scrollIntoView({ behavior: 'smooth' }); }, 50); return; }
     if (d.wfdel) { var i = +d.wfdel; SH.ctx().ask('להסיר את מקלחון ' + (i + 1) + '?', '', 'כן, להסיר', true).then(function (ok) { if (!ok) return; readFields(); F.showers.splice(i, 1); if (!F.showers.length) F.showers.push({ s: {}, sketch: null, photos: [] }); draw(); }); return; }
     if (d.pvadv) { readFields(); var xs = F.showers[+b.closest('.wf-sh').dataset.i]; xs.adv = xs.adv || {}; var pv0 = (xs.s.pv || [])[+d.pvadv] || {};
-      xs.adv[+d.pvadv] = !(xs.adv[+d.pvadv] || pv0.sl || pv0.cw || pv0.ch); if (!xs.adv[+d.pvadv] && pv0) { delete pv0.sl; delete pv0.cw; delete pv0.ch; delete pv0.cy; } draw(); return; }
+      xs.adv[+d.pvadv] = !(xs.adv[+d.pvadv] || pv0.sl || pv0.cw || pv0.ch || pv0.ft || pv0.fb); if (!xs.adv[+d.pvadv] && pv0) { delete pv0.sl; delete pv0.cw; delete pv0.ch; delete pv0.cy; delete pv0.ft; delete pv0.fb; } draw(); return; }
     if (d.wfpadon) { readFields(); F.showers[+d.wfpadon].padOn = true; draw(); return; }
     if (d.wfundo) { F.showers[+d.wfundo].pad.undo(); return; }
     if (d.wfclear) { F.showers[+d.wfclear].pad.clear(); return; }
