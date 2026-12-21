@@ -56,6 +56,9 @@ window.Sketch = (function () {
     // the bigger 5" light (the spa one), a choice instead of the regular light
     light5:  ['פנס 5" לספא - 7 צבעים', '48670']
   };
+  // the motors a model normally takes (Meir, 21/12/2026): MTI-21 and MTI-96 take a JA150 or a JA200 by default;
+  // they are offered first, and every other motor can still be chosen
+  var MOTOR_ONLY = { 'MTI-21': ['JA150', 'JA200'], 'MTI-96': ['JA150', 'JA200'] };
   var MOTOR_SKU = { 'WPPE120': '40480', 'JA120': '40120', 'JA150': '40150', 'JA200': '40200', 'WP-300-I': '40300', 'WP-300-II': '40320' };
 
   // Tub walls where a 3" jet cannot be fitted (technical limit), per model. Each wall = [x1, y1, x2, y2] as fractions of
@@ -80,6 +83,7 @@ window.Sketch = (function () {
 
   function open(host, opt) {
     var model = opt.model, W = model.w, H = model.h, system = opt.system || '', SPA = opt.kind === 'spa';
+    var MLIST = MOTOR_ONLY[model.base || model.code] || MOTORS, MONLY = MLIST !== MOTORS;
     var tpl = TEMPLATES[model.code] || null, readOnly = !!opt.readOnly, PRINT = !!opt.print;
     // how many jets the catalog gives this model in this system (undefined when unknown, e.g. system 'other')
     var jetsStd = system === 'BASIC' ? model.jb : system === 'TITANIUM' ? model.jt : null;
@@ -347,9 +351,13 @@ window.Sketch = (function () {
         '<span>' + "סדרת ג'טים:" + '</span>' + [['balboa', 'BALBOA · סטנדרט'], ['prime', 'PRIME (CMP)']].map(function (f) {
         return '<button class="btn' + ((S.series === 'prime' ? 'prime' : 'balboa') === f[0] ? ' primary' : '') + '" type="button" data-series="' + f[0] + '"' + (readOnly ? ' disabled' : '') + '>' + f[1] + '</button>'; }).join('');
       var hasMotor = false, ms = $('skMotor');
-      ms.innerHTML = '<option value="">בחירת מנוע</option>' + MOTORS.map(function (m) { return '<option value="' + m + '">' + m + ' · מק"ט ' + MOTOR_SKU[m] + (m.indexOf('WP-300') === 0 ? ' (עם מערכת הפעלה)' : '') + '</option>'; }).join('');
+      // a model with its usual motors shows them first, the rest under "other motors"
+      function mopt(m) { return '<option value="' + m + '">' + m + ' · מק"ט ' + MOTOR_SKU[m] + (m.indexOf('WP-300') === 0 ? ' (עם מערכת הפעלה)' : '') + '</option>'; }
+      function mopts() { if (!MONLY) return MOTORS.map(mopt).join('');
+        return '<optgroup label="לדגם הזה">' + MLIST.map(mopt).join('') + '</optgroup><optgroup label="מנועים אחרים">' + MOTORS.filter(function (m) { return MLIST.indexOf(m) < 0; }).map(mopt).join('') + '</optgroup>'; }
+      ms.innerHTML = '<option value="">' + (MONLY ? 'בחירת מנוע: ' + MLIST.join(' או ') : 'בחירת מנוע') + '</option>' + mopts();
       ms.value = MOTORS.indexOf(S.motor) > -1 ? S.motor : ''; ms.disabled = readOnly;
-      var m2 = $('skMotor2'); m2.innerHTML = '<option value="">אין</option>' + MOTORS.map(function (m) { return '<option value="' + m + '">' + m + ' · מק"ט ' + MOTOR_SKU[m] + '</option>'; }).join('');
+      var m2 = $('skMotor2'); m2.innerHTML = '<option value="">אין</option>' + mopts();
       m2.value = MOTORS.indexOf(S.motor2) > -1 ? S.motor2 : ''; m2.disabled = readOnly;
       var hs = $('skHeater'); hs.innerHTML = Object.keys(HEATERS).map(function (k) { return '<option value="' + k + '">' + HEATERS[k].label + ' · מק"ט ' + HEATERS[k].sku + '</option>'; }).join(''); hs.value = HEATERS[S.heater] ? S.heater : 'H15-R2'; hs.disabled = readOnly;
       var ls = $('skLight'); ls.value = S.light === true ? '1' : S.light === false ? '0' : ''; ls.disabled = readOnly;
