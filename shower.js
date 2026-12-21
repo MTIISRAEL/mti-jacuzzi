@@ -402,7 +402,11 @@
     function cmark(ex, y, inw) { cur.push('<path d="M' + r(ex) + ' ' + r(y) + ' A30 30 0 0 ' + (inw > 0 ? 1 : 0) + ' ' + r(ex) + ' ' + r(y + 60) + '" class="emk"/>'); }
     function hm2(ex, y, inw) { circ(ex + inw * 30, y + 8, 16, 'emk'); circ(ex + inw * 30, y + 52, 16, 'emk'); }
     function bar(cx, y, half) { cur.push('<line x1="' + r(cx - half) + '" y1="' + r(y) + '" x2="' + r(cx + half) + '" y2="' + r(y) + '" class="ebar"/>'); circ(cx - half, y, 18, 'emk'); circ(cx + half, y, 18, 'emk'); }
-    function clear(g, y, ex) { var onCut = g.cut && (ex === g.x0) === g.cl; return onCut && y + 60 > g.cTop && y < g.cBot ? Math.max(0, g.cTop - 160) : y; }
+    // a clamp that falls in a cut on its side: with the cut at the bottom it stays at its height, on the cut's inner edge, as in the
+    // Designer (Meir, 21/12/2026: 215 from the bottom, not from the cut); a cut higher up moves it just above the cut
+    function onCutAt(g, y, ex) { return g.cut && (ex === g.x0) === g.cl && y + 60 > g.cTop && y < g.cBot; }
+    function clampX(g, y, ex, p) { return onCutAt(g, y, ex) && !p.cy ? (g.cl ? g.x0 + p.cw : g.x1 - p.cw) : ex; }
+    function clear(g, y, ex, p) { return onCutAt(g, y, ex) && p.cy ? Math.max(0, g.cTop - 160) : y; }
     ps.forEach(function (p, j) {
       // the standard places (hinges 200 / 200, clamps 200 / 215), or where the measurer moved them (Meir, 21/12/2026)
       var g = on(j), ys = [p.ft || 200, g.ph - (p.fb || 200) - 60], hy = g.ph - 945;
@@ -425,16 +429,16 @@
         var ex2 = p.t === 'D' ? g.hgx : (p.re === 'wall' && p.le !== 'wall' ? g.x1 : g.x0), iw = ex2 === g.x0 ? 1 : -1;
         var dn = p.t === 'D' && ps[p.hr ? j - 1 : j + 1], ow = dn ? iw : -iw, lx = ex2 + ow * fs * 1.1;
         if (p.ft) { var yt = p.ft + 30; dash([[ex2, yt], [lx, yt], [lx, 0]]); txt(lx + ow * fs * 0.9, yt / 2 + fs * 0.25, String(p.ft), 'ew', fs * 0.7); }
-        if (p.fb) { var yb = g.ph - p.fb - 30; dash([[ex2, yb], [lx, yb], [lx, g.ph]]); txt(lx + ow * fs * 0.9, (yb + g.ph) / 2 + fs * 0.25, String(p.fb), 'ew', fs * 0.7); } }
+        if (p.fb) { var yb = g.ph - p.fb - 30, xb = p.t === 'S' ? clampX(g, yb - 30, ex2, p) : ex2; dash([[xb, yb], [lx, yb], [lx, g.ph]]); txt(lx + ow * fs * 0.9, (yb + g.ph) / 2 + fs * 0.25, String(p.fb), 'ew', fs * 0.7); } }
       if (p.t === 'S') {
         if (p.cl) {
           var edges = [];
           if (p.le) edges.push([g.x0, p.le, 1]); if (p.re) edges.push([g.x1, p.re, -1]); if (!edges.length) edges.push([g.x0, p.cl === 'g' ? 'glass' : 'wall', 1]);
-          edges.forEach(function (e) { [p.ft || 200, g.ph - (p.fb || 215) - 60].forEach(function (y, i) { y = clear(g, y, e[0]);
+          edges.forEach(function (e) { [p.ft || 200, g.ph - (p.fb || 215) - 60].forEach(function (y, i) { var ex = clampX(g, y, e[0], p); y = clear(g, y, e[0], p);
             var c180 = p.ct === '180' || (p.ct === '180t' && i === 0) || (p.ct === '180b' && i === 1);
-            if (e[1] === 'glass') circ(e[0] + e[2] * 40, y + 30, 18, 'emk');
-            else if (c180) cur.push('<ellipse cx="' + r(e[0]) + '" cy="' + r(y + 30) + '" rx="42" ry="26" class="emk"/>'); // 180°: half on the glass, half outside
-            else cmark(e[0], y, e[2]); }); });
+            if (e[1] === 'glass') circ(ex + e[2] * 40, y + 30, 18, 'emk');
+            else if (c180) cur.push('<ellipse cx="' + r(ex) + '" cy="' + r(y + 30) + '" rx="42" ry="26" class="emk"/>'); // 180°: half on the glass, half outside
+            else cmark(ex, y, e[2]); }); });
         }
         if (p.tw) bar((g.x0 + g.x1) / 2, hy, Math.min(255, (g.x1 - g.x0) / 2 - 60));
         if (p.sb) { // the support bar, shown on the elevation too, leaning towards the wall it goes to, never into the air (Meir, 21/12/2026)
