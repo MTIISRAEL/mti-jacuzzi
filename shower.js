@@ -148,7 +148,7 @@
         var cl = p.t !== 'S' ? '' : v.cl === 'none' ? '' : v.cl || clAuto;
         out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: w || each, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
           sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L',
-          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', cl: cl, le: le, re: re, sb: p.t === 'S' ? v.sb || '' : '' });
+          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', cl: cl, le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
         i++;
       });
     });
@@ -160,7 +160,7 @@
   var HANDLES = [['b', 'ידית כפתור'], ['s', 'ידית ישרה'], ['h', 'מתלה מגבת (ידית)']];
   // '' = by the panel (2 clamps on each edge that touches a wall or glass); 'none' = no clamps
   var CLAMPS = [['', '2 זוויות (לפי המקום)'], ['w', '2 זוויות לקיר'], ['g', '2 זוויות לזכוכית'], ['none', 'בלי זוויות']];
-  var BARS = [['', 'בלי מוט תמיכה'], ['w45', 'מוט תמיכה לקיר 45°'], ['w90', 'מוט תמיכה לקיר 90°'], ['g', 'מוט תמיכה לזכוכית'], ['gu', 'מוט תמיכה לזכוכית, U מסתובב']];
+  var BARS = [['w45', 'מוט תמיכה אלכסוני (45°)'], ['none', 'בלי מוט תמיכה'], ['w90', 'מוט תמיכה ישר (90°)'], ['g', 'מוט תמיכה לזכוכית'], ['gu', 'מוט תמיכה לזכוכית, U מסתובב']];
   function pick(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ''; }
   function hwText(p) { return [p.t === 'D' || p.t === 'L' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.cl) + (p.le && p.re ? ' (בשני הצדדים)' : '') : '', p.sb ? pick(BARS, p.sb) : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
   function sideName(k) { return k === 'l' ? 'צד שמאל' : k === 'r' ? 'צד ימין' : 'חזית'; }
