@@ -132,7 +132,7 @@
       state.busy = true; var x = c(), me = x.me(), n = 0;
       for (var i = 0; i < todo.length; i++) {
         var e = todo[i], p = parse(e), at = new Date().toISOString(), ev = { s: 'wMeasure', at: at, by: me.email, byName: me.name || me.email, note: 'יובא מהיומן' };
-        var m = { date: p.date, time: p.time, fee: p.fee, collect: p.collect, notes: p.notes }, o = { kind: 'shower', store: p.store, customer: p.customer, city: p.city, address: p.address, phone: p.phone, num: p.num, measurer: '', thick: '8', showers: [],
+        var m = { date: p.date, time: p.time, fee: p.fee, collect: p.collect, notes: p.notes }, o = { kind: 'shower', store: p.store, customer: p.customer, city: p.city, address: p.address, phone: p.phone, num: p.num, measurer: 'אלי', thick: '8', showers: [],
           stage: 'wMeasure', stageAt: at, createdAt: at, hold: null, history: [ev], agent: '', agentEmail: '', notes: '' };
         // remember the event, with the signature of what we would write, so the office's own text in the calendar is left as it is
         var tmp = Object.assign({ id: 'x' }, o, { measure: m }), it = null; x.st.all.push(tmp); it = items().filter(function (q) { return q.o === tmp; })[0]; x.st.all.pop();

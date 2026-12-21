@@ -495,6 +495,7 @@
 
   // ---------- the order form (new and edit) ----------
   // h: the form helpers of app.js (fInp, fSel); v(k): the order's current value; agentSel: the agent field, ready made
+  var DEFAULT_MEASURER = 'אלי';
   var COLLECT = [['eli', 'המודד גובה מהלקוח'], ['none', 'בלי תשלום']];
   var PAYWAY = ['מזומן', 'אשראי', 'העברה / ביט', 'לא שילם'];
   function formHtml(o, v, h, agentSel) {
@@ -506,7 +507,8 @@
       h.fSel('nThick', 'עובי זכוכית', THICK, v('thick') || '8') +
       '<div class="shbox"><h3>המדידה</h3><div class="grid">' +
       h.fInp('nMDate', 'תאריך', m.date, ' type="date"') + h.fInp('nMTime', 'שעה (לא חובה, המודד מתאם)', m.time, ' type="time"') +
-      h.fInp('nMeasurer', 'מודד', v('measurer') || '') +
+      // Eli measures almost always (Meir, 21/12/2026): a new order starts with him; the office can write someone else
+      h.fInp('nMeasurer', 'מודד', o ? v('measurer') || '' : v('measurer') || DEFAULT_MEASURER) +
       h.fInp('nFee', 'דמי מדידה (₪)', m.fee != null && m.fee !== '' ? String(m.fee) : '150', ' inputmode="numeric"') + h.fSel('nCollect', 'גבייה', COLLECT, m.collect || 'eli') +
       '<label class="wide" for="nMNotes">הערות למודד (חניה, כניסה, מה לבדוק)<textarea id="nMNotes" rows="2">' + esc(m.notes || '') + '</textarea></label></div></div>' +
       rowsHtml(v('showers'));
