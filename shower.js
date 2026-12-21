@@ -340,32 +340,29 @@
     s = s || {};
     var ps = panels(s); if (!ps.length) return '';
     var H = nums(s.h)[0] || 1900, tot = ps.reduce(function (a, p) { return a + (p.w || 500); }, 0), S = Math.max(H, tot);
-    var fs = S / (strict ? 15 : 26), gapP = S * 0.012, gapS = S * 0.06, out = [], x = 0, groups = [], box = [0, -fs * 3, 0, H + fs * 2.6];
+    var fs = S / (strict ? 15 : 26), gapP = S * 0.012, out = [], cur = out, x = 0, groups = [], parts = [], geo = [], box = [0, -fs * 3, 0, H + fs * 2.6];
     function r(n) { return Math.round(n * 10) / 10; }
-    function txt(x, y, t, cls, size, rot) { out.push('<text x="' + r(x) + '" y="' + r(y) + '" font-size="' + r(size || fs) + '" text-anchor="middle"' + (cls ? ' class="' + cls + '"' : '') + (rot ? ' transform="rotate(' + rot + ' ' + r(x) + ' ' + r(y) + ')"' : '') + '>' + esc(t) + '</text>'); }
-    function rect(x, y, w, h, cls) { out.push('<rect x="' + r(x) + '" y="' + r(y) + '" width="' + r(w) + '" height="' + r(h) + '" class="' + cls + '"/>'); }
+    function txt(x, y, t, cls, size, rot) { cur.push('<text x="' + r(x) + '" y="' + r(y) + '" font-size="' + r(size || fs) + '" text-anchor="middle"' + (cls ? ' class="' + cls + '"' : '') + (rot ? ' transform="rotate(' + rot + ' ' + r(x) + ' ' + r(y) + ')"' : '') + '>' + esc(t) + '</text>'); }
+    function rect(x, y, w, h, cls) { cur.push('<rect x="' + r(x) + '" y="' + r(y) + '" width="' + r(w) + '" height="' + r(h) + '" class="' + cls + '"/>'); }
+    function circ(x, y, rad, cls) { cur.push('<circle cx="' + r(x) + '" cy="' + r(y) + '" r="' + rad + '" class="' + cls + '"/>'); }
+    // Seen from outside, standing in front of the shower (Meir, 21/12/2026). A corner shower is drawn folded at its corner, the corner
+    // nearest, each side going back from it, as one looks at it; a front-only shower is flat.
     var side = null;
     ps.forEach(function (p, j) {
-      if (p.side !== side) { if (side !== null) x += gapS; side = p.side; groups.push({ k: side, x0: x, x1: x }); }
+      if (p.side !== side) { side = p.side; groups.push({ k: side, x0: x, x1: x, js: [] }); }
+      parts[j] = cur = []; groups[groups.length - 1].js.push(j);
       var w = p.w || 500, ph = p.h || (p.t === 'S' ? H : H - 15), x0 = x, x1 = x + w, top = 0, bot = ph;
-      // the outline: a slope lowers the top corner on its side; a cut at the bottom corner is a notch
-      // a slope is the side edge, never the top (Meir, 15/12/2026): the wall is not plumb, so the glass is narrower at the top on that side
-      // as in the Designer (Meir, 15/12/2026): the glass stays a rectangle; a small triangle at the top corner shows the slope's side,
-      // the width is written at the top and the width less the slope at the bottom
-      var tl = [x0, top], tr = [x1, top];
-      if (p.sl) { var ta = fs * 0.8, tcx = p.sd === 'R' ? x1 : x0, tdx = p.sd === 'R' ? 1 : -1;
-        // the typed width is the bottom (Meir, 21/12/2026): +2 makes the top wider, the triangle at the top corner;
-        // −2 makes the top narrower, the triangle at the bottom corner
-        var ty = p.sl > 0 ? top : bot, tv = p.sl > 0 ? 1 : -1;
-        out.push('<path d="M' + r(tcx) + ' ' + r(ty) + ' L' + r(tcx + tdx * ta) + ' ' + r(ty) + ' L' + r(tcx) + ' ' + r(ty + tv * ta) + 'Z" class="eslope"/>'); }
-      var pts = [tl, tr], cut = p.cw && p.ch, cl = p.cd !== 'R';
+      // a slope: the glass stays a rectangle; the typed width is the bottom, +2 makes the top wider (a triangle at the top corner),
+      // −2 narrower (a triangle at the bottom corner) (Meir, 15 and 21/12/2026)
+      if (p.sl) { var ta = fs * 0.8, tcx = p.sd === 'R' ? x1 : x0, tdx = p.sd === 'R' ? 1 : -1, ty = p.sl > 0 ? top : bot, tv = p.sl > 0 ? 1 : -1;
+        cur.push('<path d="M' + r(tcx) + ' ' + r(ty) + ' L' + r(tcx + tdx * ta) + ' ' + r(ty) + ' L' + r(tcx) + ' ' + r(ty + tv * ta) + 'Z" class="eslope"/>'); }
+      var pts = [[x0, top], [x1, top]], cut = p.cw && p.ch, cl = p.cd !== 'R';
       if (cut && !p.cy && !cl) pts.push([x1, bot - p.ch], [x1 - p.cw, bot - p.ch], [x1 - p.cw, bot]); else pts.push([x1, bot]);
       if (cut && !p.cy && cl) pts.push([x0 + p.cw, bot], [x0 + p.cw, bot - p.ch], [x0, bot - p.ch]); else pts.push([x0, bot]);
-      out.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
+      cur.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
       if (cut && p.cy) rect(cl ? x0 : x1 - p.cw, bot - p.cy - p.ch, p.cw, p.ch, 'ecut');
       if (p.sl && !(strict && !p.manual && !p.w)) txt((x0 + x1) / 2, bot - fs * 0.3, String(p.w || '?'), 'ew', fs * 0.85); // the bottom: as typed
-      // a cut is measured as in the Designer's manufacture report (Meir, 15/12/2026): the cut's width along its top, its height along
-      // its inner edge, what is left of the bottom, and what is left of the outer edge above it
+      // a cut, measured as in the Designer's manufacture report (Meir, 15/12/2026)
       if (cut) {
         var cf = fs * 0.72, cx0 = cl ? x0 : x1 - p.cw, cx1 = cl ? x0 + p.cw : x1, ctop = bot - (p.cy || 0) - p.ch, cbot = bot - (p.cy || 0);
         txt((cx0 + cx1) / 2, ctop + cf * 1.25, String(p.cw), 'ew', cf);
@@ -375,53 +372,76 @@
         txt(cl ? x0 + cf * 1.0 : x1 - cf * 0.45, ctop / 2, String(Math.round(ctop)), 'ew', cf, -90);
       }
       var hgx = p.hr ? x0 : x1, hdx = p.hr ? x1 : x0, dir = p.hr ? 1 : -1;
-      if (p.t === 'L') { hdx = p.hr ? x0 : x1; }
-      if (p.t === 'D' || p.t === 'L') {
-        // a door: hinges 200 from the top and the bottom, on the hinge side; the handle on the other side
-        if (p.t === 'D') [200, ph - 200 - 90].forEach(function (y) { rect(hgx + (p.hr ? 0 : -60), y, 60, 90, 'ehg'); });
-        var hs = hdx === x1 ? 1 : -1;
-        // the handle at 945 from the floor, as the Designer puts it: a knob, a straight handle, or a towel bar across the door
-        var hy0 = ph - 945;
-        var bw2 = Math.min(280, (x1 - x0) / 2 - 40), bd = Math.min(255, bw2 - 25);
-        if (p.hd === 'h') { rect((x0 + x1) / 2 - bw2, hy0 - 12, bw2 * 2, 24, 'ehd'); [-bd, bd].forEach(function (d) { out.push('<circle cx="' + r((x0 + x1) / 2 + d) + '" cy="' + r(hy0) + '" r="22" class="ehg"/>'); }); }
-        else if (p.hd === 's') rect(hdx - hs * 50 - 12, hy0 - 115, 24, 230, 'ehd');
-        else out.push('<circle cx="' + r(hdx - hs * 60) + '" cy="' + r(hy0) + '" r="38" class="ehd"/>');
-      }
-      if (p.tw) { var ty0 = ph - 945, tw2 = Math.min(280, (x1 - x0) / 2 - 40), td = Math.min(255, tw2 - 25); rect((x0 + x1) / 2 - tw2, ty0 - 12, tw2 * 2, 24, 'ehd'); [-td, td].forEach(function (d) { out.push('<circle cx="' + r((x0 + x1) / 2 + d) + '" cy="' + r(ty0) + '" r="22" class="ehg"/>'); }); }
-      if (p.cl) {
-        // clamps 200 from the top and 215 from the bottom, on the panel's outer edges (to the wall or the next glass)
-        var edges = [];
-        if (p.le) edges.push([x0, p.le]); if (p.re) edges.push([x1, p.re]); if (!edges.length) edges.push([x0, p.cl === 'g' ? 'glass' : 'wall']);
-        // a clamp sits on the glass: one that would fall in a cut on its side goes just above the cut (Meir, 15/12/2026)
-        var cTop = cut ? bot - (p.cy || 0) - p.ch : 0, cBot = cut ? bot - (p.cy || 0) : 0;
-        edges.forEach(function (e) { var onCut = cut && (e[0] === x0) === cl;
-          [200, ph - 215 - 70].forEach(function (y) { if (onCut && y + 70 > cTop && y < cBot) y = Math.max(0, cTop - 70 - 100);
-            rect(e[0] - (e[0] === x1 ? 50 : 0), y, 50, 70, e[1] === 'glass' ? 'ecg' : 'ecw'); }); });
-      }
-      // the support bar is drawn only on the top view, not on the elevation (Meir, 15/12/2026)
+      if (p.t === 'L') hdx = p.hr ? x0 : x1;
       if (p.t === 'L') {
         var ay = H * 0.12, al = w * 0.3, mx = (x0 + x1) / 2;
-        out.push('<line x1="' + r(mx - al * dir) + '" y1="' + r(ay) + '" x2="' + r(mx + al * dir) + '" y2="' + r(ay) + '" class="ear" stroke-width="' + r(S * 0.006) + '"/>');
-        out.push('<path d="M' + r(mx + al * dir) + ' ' + r(ay) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay - fs * 0.4) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay + fs * 0.4) + 'Z" class="ehd"/>');
+        cur.push('<line x1="' + r(mx - al * dir) + '" y1="' + r(ay) + '" x2="' + r(mx + al * dir) + '" y2="' + r(ay) + '" class="ear" stroke-width="' + r(S * 0.006) + '"/>');
+        cur.push('<path d="M' + r(mx + al * dir) + ' ' + r(ay) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay - fs * 0.4) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay + fs * 0.4) + 'Z" class="ehd"/>');
       }
       txt((x0 + x1) / 2, -fs * 1.5, p.letter, 'plet', fs * 1.3);
-      var topW = (strict && !p.manual ? 0 : p.w); if (topW && p.sl) topW += p.sl; // with a slope the top is the width + the slope
+      var topW = (strict && !p.manual ? 0 : p.w); if (topW && p.sl) topW += p.sl;
       txt((x0 + x1) / 2, -fs * 0.35, String(topW || '?'), 'ew', fs * 0.85);
-      // the height on the side away from the handle (the hinge side of a door)
-      var hx2 = p.t === 'S' ? x0 + fs * 0.9 : (hdx === x1 ? x0 + fs * 0.9 : x1 - fs * 0.6);
-      if (cut && (hx2 < (x0 + x1) / 2) === cl) hx2 = hx2 < (x0 + x1) / 2 ? x1 - fs * 0.6 : x0 + fs * 0.9; // the H moves away from the cut's side
+      var hx2 = (x0 + x1) / 2 + fs * 0.3; // the height in the middle, clear of the fittings on the edges
       txt(hx2, ph / 2, 'H ' + (strict && !p.hManual ? '?' : ph), 'ew', fs * 0.75, -90);
+      geo[j] = { x0: x0, x1: x1, ph: ph, hgx: hgx, hdx: hdx, cut: cut, cl: cl, cTop: cut ? bot - (p.cy || 0) - p.ch : 0, cBot: cut ? bot - (p.cy || 0) : 0 };
       groups[groups.length - 1].x1 = x1;
-      x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0);
+      x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0); // at a corner the two sides meet: no gap
     });
-    box[2] = x;
-    if (strict) { txt(x + fs * 1.1, H / 2, 'H ' + (nums(s.h)[0] || '?'), 'red', fs, -90); box[2] = x + fs * 1.5; } // the overall height, as X / Y on the top view
-    out.push('<line x1="' + r(-gapS * 0.3) + '" y1="' + r(H) + '" x2="' + r(x + gapS * 0.3) + '" y2="' + r(H) + '" class="efl" stroke-width="' + r(S * 0.004) + '"/>');
-    groups.forEach(function (g) {
-      out.push('<path d="M' + r(g.x0) + ' ' + r(H + fs * 0.6) + ' V' + r(H + fs * 0.9) + ' H' + r(g.x1) + ' V' + r(H + fs * 0.6) + '" class="ebr" stroke-width="' + r(S * 0.003) + '"/>');
+    // ---- the fittings, as on Meir's sheet (21/12/2026), each drawn on the glass it is fixed to ----
+    // hinge: a square at the edge, on both glasses it joins (on the door only when it hangs on a wall);
+    // harmonica hinge: two small circles, one above the other, on both leaves; clamp to a wall: a half circle on the edge;
+    // clamp glass to glass at a corner: a small circle on each glass; knob: a circle; long handle: a bar with a circle at each end;
+    // towel bar: a line with a circle at each end; support bar: a short line up from the top (diagonal, or straight).
+    function on(j) { cur = parts[j]; return geo[j]; }
+    function sq(g, ex, y, inw) { rect(inw > 0 ? ex : ex - 50, y, 50, 60, 'ehq'); }
+    function cmark(ex, y, inw) { cur.push('<path d="M' + r(ex) + ' ' + r(y) + ' A30 30 0 0 ' + (inw > 0 ? 1 : 0) + ' ' + r(ex) + ' ' + r(y + 60) + '" class="emk"/>'); }
+    function hm2(ex, y, inw) { circ(ex + inw * 30, y + 8, 16, 'emk'); circ(ex + inw * 30, y + 52, 16, 'emk'); }
+    function bar(cx, y, half) { cur.push('<line x1="' + r(cx - half) + '" y1="' + r(y) + '" x2="' + r(cx + half) + '" y2="' + r(y) + '" class="ebar"/>'); circ(cx - half, y, 18, 'emk'); circ(cx + half, y, 18, 'emk'); }
+    function clear(g, y, ex) { var onCut = g.cut && (ex === g.x0) === g.cl; return onCut && y + 60 > g.cTop && y < g.cBot ? Math.max(0, g.cTop - 160) : y; }
+    ps.forEach(function (p, j) {
+      var g = on(j), ys = [200, g.ph - 200 - 60], hy = g.ph - 945;
+      if (p.t === 'D') {
+        var nj = p.hr ? j - 1 : j + 1, nb = ps[nj], pair = p.hm && nb && nb.hm, inw = p.hr ? 1 : -1;
+        ys.forEach(function (y) {
+          cur = parts[j]; if (pair) hm2(g.hgx, y, inw); else sq(g, g.hgx, y, inw);
+          if (nb) { var ng = on(nj), ex = p.hr ? ng.x1 : ng.x0; if (pair) hm2(ex, y, -inw); else sq(ng, ex, y, -inw); }
+        });
+        cur = parts[j];
+        if (p.hm) { if (pair) { circ(g.x0 + 60, hy, 30, 'ehd'); circ(g.x1 - 60, hy, 30, 'ehd'); } } // a harmonica: two knobs on the leaf that opens, none on the one on the wall
+        else if (p.hd === 'h') bar((g.x0 + g.x1) / 2, hy, Math.min(255, (g.x1 - g.x0) / 2 - 60));
+        else if (p.hd === 's') { var sx = g.hdx - (g.hdx === g.x1 ? 1 : -1) * 60; rect(sx - 10, hy - 115, 20, 230, 'ebarr'); circ(sx, hy - 115, 18, 'emk'); circ(sx, hy + 115, 18, 'emk'); }
+        else circ(g.hdx - (g.hdx === g.x1 ? 1 : -1) * 60, hy, 30, 'ehd');
+      }
+      if (p.t === 'L') circ(g.hdx - (g.hdx === g.x1 ? 1 : -1) * 60, hy, 30, 'ehd');
+      if (p.t === 'S') {
+        if (p.cl) {
+          var edges = [];
+          if (p.le) edges.push([g.x0, p.le, 1]); if (p.re) edges.push([g.x1, p.re, -1]); if (!edges.length) edges.push([g.x0, p.cl === 'g' ? 'glass' : 'wall', 1]);
+          edges.forEach(function (e) { [200, g.ph - 215 - 60].forEach(function (y) { y = clear(g, y, e[0]);
+            if (e[1] === 'glass') circ(e[0] + e[2] * 40, y + 30, 18, 'emk'); else cmark(e[0], y, e[2]); }); });
+        }
+        if (p.tw) bar((g.x0 + g.x1) / 2, hy, Math.min(255, (g.x1 - g.x0) / 2 - 60));
+        if (p.sb) { var bx = g.x0 + (g.x1 - g.x0) * 0.25, bl = 150; // the support bar, shown on the elevation too (Meir, 21/12/2026)
+          cur.push('<line x1="' + r(bx) + '" y1="0" x2="' + r(p.sb === 'w90' ? bx : bx - bl) + '" y2="' + r(-bl) + '" class="esb2"/>'); }
+      }
+    });
+    cur = out;
+    // ---- each side as a group; at a corner the side left of it goes back to the left, the one right of it back to the right ----
+    var k = 0.18, xc = groups.length > 1 ? groups[1].x0 : null, rise = 0;
+    groups.forEach(function (g, gi) {
+      var inner = []; cur = inner;
+      g.js.forEach(function (j) { inner.push(parts[j].join('')); });
+      inner.push('<line x1="' + r(g.x0) + '" y1="' + r(H) + '" x2="' + r(g.x1) + '" y2="' + r(H) + '" class="efl" stroke-width="' + r(S * 0.004) + '"/>');
+      inner.push('<path d="M' + r(g.x0) + ' ' + r(H + fs * 0.6) + ' V' + r(H + fs * 0.9) + ' H' + r(g.x1) + ' V' + r(H + fs * 0.6) + '" class="ebr" stroke-width="' + r(S * 0.003) + '"/>');
       txt((g.x0 + g.x1) / 2, H + fs * 2, sideName(g.k), '', fs * 0.85);
+      var tr = '';
+      if (xc != null) { var left = gi === 0, kk = left ? k : -k; tr = ' transform="matrix(1 ' + kk + ' 0 1 0 ' + r(-kk * xc) + ')"'; rise = Math.max(rise, k * (left ? xc - g.x0 : g.x1 - xc)); }
+      out.push('<g' + tr + '>' + inner.join('') + '</g>');
     });
-    var pad = fs * 0.8, vb = [box[0] - pad - gapS * 0.3, box[1] - pad, box[2] - box[0] + pad * 2 + gapS * 0.6, box[3] - box[1] + pad * 2].map(r);
+    cur = out;
+    box[2] = x; box[1] -= rise;
+    if (strict) { txt(x + fs * 1.1, H / 2 - (xc != null ? k * (x - xc) : 0), 'H ' + (nums(s.h)[0] || '?'), 'red', fs, -90); box[2] = x + fs * 1.5; }
+    var pad = fs * 0.8, vb = [box[0] - pad - fs, box[1] - pad, box[2] - box[0] + pad * 2 + fs * 2, box[3] - box[1] + pad * 2].map(r);
     return '<svg class="shelev" xmlns="http://www.w3.org/2000/svg" viewBox="' + vb.join(' ') + '" role="img" aria-label="היטל המקלחון מבחוץ">' + out.join('') + '</svg>';
   }
   // a size under 300 looks like cm: every size here is in mm (the elevation and the glass go wrong otherwise)

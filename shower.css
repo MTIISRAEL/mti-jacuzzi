@@ -201,3 +201,8 @@ body.wmine .board2 { display: block; }
 .wf input.wf-auto[readonly] { cursor: default; }
 .wf input.wf-hauto { color: #1f7a3c; }
 .shelev .eslope { fill: none; stroke: #1d4ed8; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+/* the fittings as on Meir's sheet (21/12/2026) */
+.shelev .ehq { fill: #fff; stroke: #0b5f8f; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.shelev .emk { fill: #fff; stroke: #0b5f8f; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.shelev .ebar, .shelev .esb2 { stroke: #0b5f8f; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.shelev .ebarr { fill: #fff; stroke: #0b5f8f; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
