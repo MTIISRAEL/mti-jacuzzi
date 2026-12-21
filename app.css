@@ -353,6 +353,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .scan-rows li.warn, .scan-rows li.ask { border-color: var(--warn); background: var(--warn-bg); }
 .scan-rows li.bad { border-color: var(--bad); background: var(--bad-bg); }
 .alert.truck { border-color: var(--accent, #0b6e7c); background: var(--surface); }
+.trk-grp { margin-top: 10px; }
+.trk-grp + .trk-grp { border-top: 1px solid var(--line, #d7dde2); padding-top: 10px; }
+.trk-grp h3 { margin: 0; font-size: 15px; }
 .rcv-truck { color: var(--warn); font-weight: 600; }
 .stkrow { align-items: center; }
 @media print {

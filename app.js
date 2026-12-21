@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261221-070746';
+  var APP_VERSION = '20261221-070904';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -1041,9 +1041,12 @@
   function truckHtml() {
     if (!me || me.role === 'agent' || st.kind !== 'jacuzzi') return '';
     var t = truckList(); if (!t.length) return '';
-    return '<div class="alert truck"><strong>על המשאית עכשיו (' + t.length + ')</strong><ul>' + t.map(function (x) {
+    // split by direction (Meir, 21/12/2026): what is on the way to Barkan, and what is on the way back to Ashdod
+    function li(x) {
       var late = (Date.now() - new Date(x.l.t)) > 20 * 3600 * 1000;
-      return '<li><button type="button" class="alink" data-open="' + esc(x.o.id) + '">' + PART_N[x.p] + (x.o.tubNum ? ' ' + esc(x.o.tubNum) : '') + ' · ' + esc(titleOf(x.o)) + ' · ' + esc(omodel(x.o)) + '</button> <span class="who">' + (x.l.at === 'truckB' ? 'לברקן' : 'לאשדוד') + ' · עלה ' + fmt(x.l.t) + (x.l.byName ? ' · ' + esc(x.l.byName) : '') + '</span>' + (late ? ' <span class="chip hold">עלה ולא נסרק בירידה</span>' : '') + '</li>'; }).join('') + '</ul></div>';
+      return '<li><button type="button" class="alink" data-open="' + esc(x.o.id) + '">' + PART_N[x.p] + (x.o.tubNum ? ' ' + esc(x.o.tubNum) : '') + ' · ' + esc(titleOf(x.o)) + ' · ' + esc(omodel(x.o)) + '</button> <span class="who">עלה ' + fmt(x.l.t) + (x.l.byName ? ' · ' + esc(x.l.byName) : '') + '</span>' + (late ? ' <span class="chip hold">עלה ולא נסרק בירידה</span>' : '') + '</li>'; }
+    function grp(at, name) { var l = t.filter(function (x) { return x.l.at === at; }); return l.length ? '<div class="trk-grp"><h3>' + name + ' (' + l.length + ')</h3><ul>' + l.map(li).join('') + '</ul></div>' : ''; }
+    return '<div class="alert truck"><strong>על המשאית עכשיו (' + t.length + ')</strong>' + grp('truckB', 'בדרך לברקן') + grp('truckA', 'בדרך לאשדוד') + '</div>';
   }
   // today's loading list for the office, to key the delivery note into Integral: what was scanned onto a truck today
   function printLoadList() {
