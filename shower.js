@@ -395,6 +395,8 @@
     // clamp glass to glass at a corner: a small circle on each glass; knob: a circle; long handle: a bar with a circle at each end;
     // towel bar: a line with a circle at each end; support bar: a short line up from the top (diagonal, or straight).
     function on(j) { cur = parts[j]; return geo[j]; }
+    var dimsOut = false;
+    function dash(pts) { cur.push('<polyline points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="edash"/>'); }
     function sq(g, ex, y, inw) { rect(inw > 0 ? ex : ex - 50, y, 50, 60, 'ehq'); }
     function cmark(ex, y, inw) { cur.push('<path d="M' + r(ex) + ' ' + r(y) + ' A30 30 0 0 ' + (inw > 0 ? 1 : 0) + ' ' + r(ex) + ' ' + r(y + 60) + '" class="emk"/>'); }
     function hm2(ex, y, inw) { circ(ex + inw * 30, y + 8, 16, 'emk'); circ(ex + inw * 30, y + 52, 16, 'emk'); }
@@ -416,9 +418,13 @@
         else circ(g.hdx - (g.hdx === g.x1 ? 1 : -1) * 60, hy, 30, 'ehd');
       }
       if (p.t === 'L') circ(g.hdx - (g.hdx === g.x1 ? 1 : -1) * 60, hy, 30, 'ehd');
-      if ((p.t === 'D' || p.t === 'S') && (p.ft || p.fb)) { cur = parts[j]; var ex2 = p.t === 'D' ? g.hgx : (p.re === 'wall' && p.le !== 'wall' ? g.x1 : g.x0), iw = ex2 === g.x0 ? 1 : -1;
-        if (p.ft) txt(ex2 + iw * fs * 1.4, p.ft + 45, '↓' + p.ft, 'ew', fs * 0.6);
-        if (p.fb) txt(ex2 + iw * fs * 1.4, g.ph - p.fb - 15, '↑' + p.fb, 'ew', fs * 0.6); }
+      // a moved clamp or hinge: a dashed line from it out of the glass and along to the top or the bottom, its distance beside the line
+      // (Meir, 21/12/2026: as he drew it), never a number on the glass
+      if ((p.t === 'D' || p.t === 'S') && (p.ft || p.fb)) { cur = parts[j]; dimsOut = true;
+        var ex2 = p.t === 'D' ? g.hgx : (p.re === 'wall' && p.le !== 'wall' ? g.x1 : g.x0), iw = ex2 === g.x0 ? 1 : -1;
+        var dn = p.t === 'D' && ps[p.hr ? j - 1 : j + 1], ow = dn ? iw : -iw, lx = ex2 + ow * fs * 1.1;
+        if (p.ft) { var yt = p.ft + 30; dash([[ex2, yt], [lx, yt], [lx, 0]]); txt(lx + ow * fs * 0.9, yt / 2 + fs * 0.25, String(p.ft), 'ew', fs * 0.7); }
+        if (p.fb) { var yb = g.ph - p.fb - 30; dash([[ex2, yb], [lx, yb], [lx, g.ph]]); txt(lx + ow * fs * 0.9, (yb + g.ph) / 2 + fs * 0.25, String(p.fb), 'ew', fs * 0.7); } }
       if (p.t === 'S') {
         if (p.cl) {
           var edges = [];
@@ -450,7 +456,7 @@
     cur = out;
     box[2] = x; box[1] -= rise;
     if (strict) { txt(x + fs * 1.1, H / 2 - (xc != null ? k * (x - xc) : 0), 'H ' + (nums(s.h)[0] || '?'), 'red', fs, -90); box[2] = x + fs * 1.5; }
-    var pad = fs * 0.8, vb = [box[0] - pad - fs, box[1] - pad, box[2] - box[0] + pad * 2 + fs * 2, box[3] - box[1] + pad * 2].map(r);
+    var pad = fs * 0.8 + (dimsOut ? fs * 2.2 : 0), vb = [box[0] - pad - fs, box[1] - pad, box[2] - box[0] + pad * 2 + fs * 2, box[3] - box[1] + pad * 2].map(r);
     return '<svg class="shelev" xmlns="http://www.w3.org/2000/svg" viewBox="' + vb.join(' ') + '" role="img" aria-label="היטל המקלחון מבחוץ">' + out.join('') + '</svg>';
   }
   // a size under 300 looks like cm: every size here is in mm (the elevation and the glass go wrong otherwise)

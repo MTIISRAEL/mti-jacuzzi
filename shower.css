@@ -206,3 +206,4 @@ body.wmine .board2 { display: block; }
 .shelev .emk { fill: #fff; stroke: #0b5f8f; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .shelev .ebar, .shelev .esb2 { stroke: #0b5f8f; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .shelev .ebarr { fill: #fff; stroke: #0b5f8f; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.shelev .edash { fill: none; stroke: #0b5f8f; stroke-width: 1.5px; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
