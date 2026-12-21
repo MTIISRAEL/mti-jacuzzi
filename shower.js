@@ -342,7 +342,7 @@
     s = s || {};
     var ps = panels(s); if (!ps.length) return '';
     var H = nums(s.h)[0] || 1900, tot = ps.reduce(function (a, p) { return a + (p.w || 500); }, 0), S = Math.max(H, tot);
-    var fs = S / (strict ? 15 : 26), gapP = S * 0.012, out = [], cur = out, x = 0, groups = [], parts = [], geo = [], box = [0, -fs * 3, 0, H + fs * 0.6];
+    var fs = S / (strict ? 15 : 26), gapP = S * 0.012, out = [], cur = out, x = 0, groups = [], parts = [], geo = [], box = [0, -fs * 3, 0, H + fs * 1.3];
     function r(n) { return Math.round(n * 10) / 10; }
     function txt(x, y, t, cls, size, rot) { cur.push('<text x="' + r(x) + '" y="' + r(y) + '" font-size="' + r(size || fs) + '" text-anchor="middle"' + (cls ? ' class="' + cls + '"' : '') + (rot ? ' transform="rotate(' + rot + ' ' + r(x) + ' ' + r(y) + ')"' : '') + '>' + esc(t) + '</text>'); }
     function rect(x, y, w, h, cls) { cur.push('<rect x="' + r(x) + '" y="' + r(y) + '" width="' + r(w) + '" height="' + r(h) + '" class="' + cls + '"/>'); }
@@ -363,7 +363,6 @@
       if (cut && !p.cy && cl) pts.push([x0 + p.cw, bot], [x0 + p.cw, bot - p.ch], [x0, bot - p.ch]); else pts.push([x0, bot]);
       cur.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
       if (cut && p.cy) rect(cl ? x0 : x1 - p.cw, bot - p.cy - p.ch, p.cw, p.ch, 'ecut');
-      if (p.sl && !(strict && !p.manual && !p.w)) txt((x0 + x1) / 2, bot - fs * 0.3, String(p.w || '?'), 'ew', fs * 0.85); // the bottom: as typed
       // a cut, measured as in the Designer's manufacture report (Meir, 15/12/2026)
       if (cut) {
         var cf = fs * 0.72, cx0 = cl ? x0 : x1 - p.cw, cx1 = cl ? x0 + p.cw : x1, ctop = bot - (p.cy || 0) - p.ch, cbot = bot - (p.cy || 0);
@@ -381,8 +380,10 @@
         cur.push('<path d="M' + r(mx + al * dir) + ' ' + r(ay) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay - fs * 0.4) + ' L' + r(mx + (al - fs * 0.7) * dir) + ' ' + r(ay + fs * 0.4) + 'Z" class="ehd"/>');
       }
       txt((x0 + x1) / 2, -fs * 1.5, p.letter, 'plet', fs * 1.3);
-      var topW = (strict && !p.manual ? 0 : p.w); if (topW && p.sl) topW += p.sl;
-      txt((x0 + x1) / 2, -fs * 0.35, String(topW || '?'), 'ew', fs * 0.85);
+      // the width under the glass (Meir, 21/12/2026); with a slope the top width (width + slope) above it as well
+      var bw0 = strict && !p.manual ? 0 : p.w;
+      txt((x0 + x1) / 2, bot + fs * 0.95, String(bw0 || '?'), 'ew', fs * 0.85);
+      if (p.sl && bw0) txt((x0 + x1) / 2, -fs * 0.35, String(bw0 + p.sl), 'ew', fs * 0.85);
       var hx2 = (x0 + x1) / 2 + fs * 0.3; // the height in the middle, clear of the fittings on the edges
       txt(hx2, ph / 2, 'H ' + (strict && !p.hManual ? '?' : ph), 'ew', fs * 0.75, -90);
       geo[j] = { x0: x0, x1: x1, ph: ph, hgx: hgx, hdx: hdx, cut: cut, cl: cl, cTop: cut ? bot - (p.cy || 0) - p.ch : 0, cBot: cut ? bot - (p.cy || 0) : 0 };
