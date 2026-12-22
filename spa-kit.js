@@ -123,7 +123,7 @@ window.SpaKit = (function () {
     if (s15 && !circ && !has(lines, P15)) w.push('יש יניקה 1.5" בלי מנוע סינון.');
     if (circ && !s15) w.push('יש מנוע סינון בלי יניקה 1.5".');
     }
-    var wp = WP.reduce(function (s, k) { return s + qty(lines, k); }, 0), s2 = qty(lines, '49135') + qty(lines, '49130');
+    var wp = WP.reduce(function (s, k) { return s + qty(lines, k); }, 0), s2 = qty(lines, '49135') + qty(lines, '49130') + qty(lines, '49112');
     if (wp > s2) w.push(wp + ' מנועי WP אבל ' + s2 + ' יניקות 2". לכל מנוע WP צריך יניקה 2".');
     if (o.cabinet === 'none' && qty(lines, '49520')) w.push('ברז ניקוז בלי חיפוי.');
     if (o.cabinet && o.cabinet !== 'none' && !qty(lines, '49520')) w.push('יש חיפוי ואין ברז ניקוז.');
