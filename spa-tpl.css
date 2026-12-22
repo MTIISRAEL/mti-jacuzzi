@@ -36,3 +36,34 @@
 .tp-it { cursor: grab; touch-action: none; } .tp-it.free { cursor: pointer; touch-action: auto; } svg.arm .tp-it { cursor: crosshair; }
 .tp-it text { text-anchor: middle; font-weight: 700; font-family: Arial, sans-serif; pointer-events: none; }
 @media (max-width: 860px) { .tp-grid { grid-template-columns: minmax(0, 1fr); } .tp-main { order: -1; } .tp-side { max-height: none; } .tp-bar { flex-wrap: wrap; } }
+/* deleting a sketch, and starting one for another level from the main one */
+.tp-cw { position: relative; display: grid; } .tp-cw .tp-card { padding-inline-end: 34px; }
+.tp-x { position: absolute; top: 3px; inset-inline-end: 3px; width: 32px; height: 32px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 20px; line-height: 1; border-radius: 8px; cursor: pointer; } .tp-x:hover, .tp-x:focus-visible { background: var(--bad-bg); color: var(--bad); }
+.tp-new { font: inherit; font-size: 14px; min-height: 38px; width: 100%; border: 1.5px dashed var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); padding: 4px 8px; }
+.tp-gone { margin-top: 8px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+/* drill diameters, and the two printed sheets */
+.tp-miss { color: var(--bad); font-weight: 700; font-size: 13px; }
+.tp-dot { display: inline-block; width: 15px; height: 15px; border-radius: 50%; vertical-align: -2px; margin-inline-end: 7px; border: 1px solid rgba(0, 0, 0, .25); }
+.tp-dr { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 10px; align-items: center; font-size: 14px; border-top: 1px solid var(--line); padding-top: 6px; }
+.tp-dr input, .tp-f input { font: inherit; font-size: 16px; min-height: 40px; border: 1.5px solid var(--line); border-radius: 9px; padding: 5px 9px; background: var(--surface); color: var(--ink); width: 100%; } .tp-dr input { text-align: center; } .tp-dr input.miss { border-color: var(--warn) !important; background: var(--warn-bg); }
+.tp-dmsg { font-size: 14px; } .tp-dmsg.ok { color: var(--ok); } .tp-dmsg.bad { color: var(--bad); font-weight: 700; }
+.tp-pr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media print {
+  #printArea .tp-sheet { height: 267mm; display: flex; flex-direction: column; gap: 3mm; overflow: hidden; }
+  #printArea .tp-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #printArea .tp-sheet .p-head { margin: 0; align-items: center; }
+  #printArea .tp-md { font-size: 24pt; font-weight: 800; text-align: center; line-height: 1.1; } #printArea .tp-md small { display: block; font-size: 11pt; font-weight: 500; }
+  #printArea .tp-wn { border: 1.5pt solid #c00; color: #c00; padding: 2mm 3mm; font-size: 10pt; }
+  #printArea .tp-sheet > div > svg { display: block; margin: 0 auto; width: 100%; height: 100%; direction: ltr; }
+  #printArea .tp-p1 { flex: 1 1 auto; min-height: 0; } #printArea .tp-p1.wide { flex: 0 1 auto; }
+  #printArea .tp-pw { flex: none; }
+  #printArea .tp-two { flex: 1 1 auto; min-height: 0; display: flex; gap: 4mm; border-top: 1pt dashed #000; padding-top: 2mm; }
+  #printArea .tp-pz { flex: 1 1 auto; min-width: 0; height: 100%; } #printArea .tp-pz > svg { display: block; width: 100%; height: 100%; }
+  #printArea .tp-two .tp-tb { width: 68mm; } #printArea .tp-two .tp-tb td, #printArea .tp-two .tp-tb th { font-size: 8pt; padding: .25mm 1.2mm; line-height: 1.15; } #printArea .tp-two .tp-tb .d { font-size: 13pt; } #printArea .tp-two .tp-tb .q { font-size: 11pt; }
+  #printArea .tp-two .tp-sg { width: 5.6mm; height: 5.6mm; }
+  #printArea .tp-tb { flex: none; display: flex; gap: 5mm; align-items: flex-start; } #printArea .tp-tb table { flex: 1 1 0; }
+  #printArea .tp-tb td, #printArea .tp-tb th { padding: .7mm 2mm; font-size: 10pt; border-width: .7pt; } #printArea .tp-tb .s { width: 9mm; text-align: center; padding: .3mm; }
+  #printArea .tp-tb .un td { color: #c00; }
+  #printArea .tp-sg { width: 6.6mm; height: 6.6mm; display: block; margin: 0 auto; direction: ltr; }
+  #printArea .tp-tb .q { font-size: 12pt; text-align: center; width: 1%; white-space: nowrap; } #printArea .tp-tb .d { font-size: 14pt; font-weight: 800; } #printArea .tp-tb .k { font-weight: 700; direction: ltr; text-align: center; width: 1%; white-space: nowrap; }
+}

@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261222-085459';
+  var APP_VERSION = '20261222-091938';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -334,7 +334,7 @@
     }, function () {}));
     if (me.role !== 'agent' && !spaOnly()) unsub.push(scanQ.where('done', '==', false).onSnapshot(function (snap) { if (st.loaded) processQueue(snap); else setTimeout(function () { processQueue(snap); }, 2500); }, function () {}));
     if (me.role !== 'agent' && window.SpaKit) unsub.push(db.collection('meta').where('type', '==', 'spakit').onSnapshot(function (s) { st.kitMeta = s.docs.map(function (d) { return d.data(); }); relearn(); render(); }, function () {}));
-    if (canTpl()) unsub.push(db.collection('meta').where('type', '==', 'spasketch').onSnapshot(function (s) { SpaTpl.setSaved(s.docs.map(function (d) { return d.data(); })); }, function () {}));
+    if (canTpl()) unsub.push(db.collection('meta').where('type', '==', 'spasketch').onSnapshot(function (s) { SpaTpl.setSaved(s.docs.map(function (d) { return d.data(); })); }, function () {}), db.collection('meta').doc('spadrill').onSnapshot(function (s) { SpaTpl.setDrill(s.exists ? s.data().d : {}); }, function () {}));
     if (isOffice() && !spaOnly()) unsub.push(counterRef.onSnapshot(function (s) { var d = s.exists ? s.data() : null; st.nextSerial = d && d.serial ? d.serial : FIRST_SERIAL; showSerial(); }, function () {}));
     if (SH && !spaOnly()) SH.onStart();
     if (isOffice() && !spaOnly()) unsub.push(usersCol.onSnapshot(function (snap) { users = snap.docs.map(function (d) { return Object.assign({ email: d.id }, d.data()); }); st.usersDirty = true; render(); }, function () {}));

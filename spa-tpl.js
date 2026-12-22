@@ -27,9 +27,12 @@ window.SpaTpl = (function () {
   // who works here; Kobi and Meir only
   var USERS = ['mti.israel.ltd@gmail.com', 'mti.kobi@gmail.com'];
   var BG = { '30540': 'img/spa/tpl-30540.jpg' }, FAINT = { '32100': 0.5, '31201': 0.6 };
+  // printed on the fitter's sheet inside the mark, so it also reads in black and white; the jets show their size
+  var CODE = { suc: 'י2', suc15: 'י1', led: 'פ', drain: 'נ', air: 'ו', valve: 'ב', div: 'ד', ftn: 'מז', wf: 'מפ', mush: 'פט', ball: 'כד', skim: 'ס', hand: 'יד', swim: 'ש5', bell: 'מ5', sweep: 'סר', lam: 'ל', oz: 'או' };
+  var ONLY = { led: '48670', oz: '49216', mini: '48665' }; // always these, also when the kit template does not list them
   var LEVELS = ['אורבן', 'איזי', 'בייסיק', 'סילבר', 'גולד', 'דוא"מ', 'מיוחד', 'טיטניום'], W = 1000;
 
-  var api = null, saved = {}, cur = null, host = null, seq = 0, view = { zoom: 1, free: true, hi: '' }, drag = null;
+  var api = null, saved = {}, off = {}, ats = {}, gone = null, drill = {}, scr = 'list', cur = null, host = null, seq = 0, view = { zoom: 1, free: true, hi: '' }, drag = null;
   function $(id) { return document.getElementById(id); }
   function seed() { return window.MTI_SPA_LAYOUTS || { s: {}, m: {}, l: {} }; }
   function esc(s) { return api.esc(s); }
@@ -54,8 +57,16 @@ window.SpaTpl = (function () {
     var out = {}; Object.keys(seed().l).forEach(function (k) { out[k] = 1; });
     if (window.SpaKit) Object.keys(SpaKit.BASE).forEach(function (k) { if (seed().s[modelOf(k)]) out[k] = 1; });
     Object.keys(saved).forEach(function (k) { if (levelOf(k) !== '*' && seed().s[modelOf(k)]) out[k] = 1; });
-    return Object.keys(out);
+    return Object.keys(out).filter(function (k) { return !off[k]; });
   }
+  // the model's main sketch: a level that has no sketch of its own (deleted, or never had one) starts as a copy of it
+  function mainOf(m, not) {
+    return keys().filter(function (k) { return modelOf(k) === m && k !== not && !(not && !saved[k] && !seed().l[k]); }).sort(function (a, b) {
+      var t = function (k) { return levelOf(k) === 'טיטניום' ? 1 : 0; }, n = function (k) { return ((saved[k] || {}).items || (seed().l[k] || {}).p || []).length; }; return t(b) - t(a) || n(b) - n(a); })[0] || '';
+  }
+  function isCopy(key) { return !!(off[key] || (saved[key] && saved[key].copy) || (!seed().l[key] && !saved[key])); }
+  function hasKit(key) { return !!(window.SpaKit && SpaKit.BASE[key]); }
+  function kitKey(key) { return hasKit(key) ? key : mainOf(modelOf(key), key) || key; }
   function item(t, x, y, c) { var o = { id: ++seq, t: t, x: x, y: y }; if (c) o.c = 1; return o; }
   function minis(m) {
     var d = saved[m + '|*'], l = d ? d.items : (seed().m[m] || []).map(function (p) { return { x: p[0], y: p[1] }; });
@@ -64,7 +75,8 @@ window.SpaTpl = (function () {
   function count(list, t) { return list.reduce(function (n, i) { return n + (i.t === t ? 1 : 0); }, 0); }
   // a level nobody has saved yet: the old drawing's positions, matched to the quantities of the newest kit
   function fresh(key) {
-    var s = seed().l[key], from = key;
+    var s = seed().l[key], from = key, mn = isCopy(key) ? mainOf(modelOf(key), key) : '';
+    if (mn) { var x = load(mn); return fit(x.items, x.free, hasKit(key) ? kitCounts(key) : x.cnt); }
     if (!s) { from = Object.keys(seed().l).find(function (k) { return modelOf(k) === modelOf(key); }); s = from ? seed().l[from] : { p: [], f: [] }; } // a level that is new in the system starts from another level of the model
     return fit(s.p.map(function (p) { return item(p[0], p[1], p[2], p[3]); }), s.f.map(function (p) { return item(p[0], p[1], p[2]); }), kitCounts(key));
   }
@@ -95,25 +107,145 @@ window.SpaTpl = (function () {
     var by = {}, all = keys(), done = 0;
     all.forEach(function (k) { (by[modelOf(k)] = by[modelOf(k)] || []).push(k); if (saved[k] && saved[k].done) done++; });
     var ms = Object.keys(by).sort(function (a, b) { return widthCm(a) - widthCm(b) || mName(a).localeCompare(mName(b)); });
-    return '<div class="tp-head"><div><h1>תבניות סקיצה לספא</h1><div class="tp-sub">' + done + ' מתוך ' + all.length + ' גמורות. מסדרים פעם אחת לכל דגם ורמה, וזה נשמר עד שמשנים שוב.</div></div>' +
-      '<button class="btn" type="button" data-tp="close">סגירה</button></div>' +
+    return '<div class="tp-head"><div><h1>תבניות סקיצה לספא</h1><div class="tp-sub">' + done + ' מתוך ' + all.length + ' גמורות. אפשר להשאיר לדגם סקיצה ראשית אחת ולמחוק את השאר. רמה בלי סקיצה מתחילה כהעתק מהראשית.</div></div>' +
+      '<div class="row"><button class="btn" type="button" data-tp="drill">קוטרי קדיחה' + (noDrill() ? ' <span class="tp-miss">חסרים ' + noDrill() + '</span>' : '') + '</button><button class="btn" type="button" data-tp="close">סגירה</button></div></div>' +
+      (gone ? '<div class="tp-gone" role="status">הסקיצה של ' + esc(mName(modelOf(gone.key)) + ' ' + lvName(levelOf(gone.key))) + ' נמחקה. <button class="btn small" type="button" data-tp="ungone">ביטול המחיקה</button></div>' : '') +
       '<div class="tp-list">' + ms.map(function (m) {
+        var mn = mainOf(m), rest = LEVELS.filter(function (l) { return by[m].indexOf(m + '|' + l) < 0; });
         return '<section class="tp-model"><h2>' + esc(mName(m)) + ' <small>' + esc(api.model(m).dims || '') + '</small></h2><div class="tp-lv">' +
           by[m].sort(function (a, b) { return LEVELS.indexOf(levelOf(a)) - LEVELS.indexOf(levelOf(b)); }).map(function (k) {
             var d = saved[k], x = load(k), w = waiting(x), c = checks(x);
-            return '<button type="button" class="tp-card' + (d && d.done ? ' done' : '') + '" data-open="' + esc(k) + '"><strong>' + esc(lvName(levelOf(k))) + '</strong>' +
+            return '<div class="tp-cw"><button type="button" class="tp-card' + (d && d.done ? ' done' : '') + '" data-open="' + esc(k) + '"><strong>' + esc(lvName(levelOf(k))) + '</strong>' +
               '<span>' + (d && d.done ? 'גמור' : w ? 'נשאר למקם ' + w : c ? c + ' לבדיקה' : 'הכול ממוקם') + '</span>' +
-              '<small>' + (d ? 'נשמר ' + esc(api.fmt(d.at)) + (d.byName ? ' · ' + esc(d.byName) : '') : 'עוד לא נשמר') + '</small></button>';
-          }).join('') + '</div></section>';
+              '<small>' + (d ? 'נשמר ' + esc(api.fmt(d.at)) + (d.byName ? ' · ' + esc(d.byName) : '') : 'עוד לא נשמר') + '</small></button>' +
+              (by[m].length > 1 ? '<button type="button" class="tp-x" data-rm="' + esc(k) + '" title="מחיקת הסקיצה" aria-label="מחיקת הסקיצה של ' + esc(mName(m) + ' ' + lvName(levelOf(k))) + '">×</button>' : '') + '</div>';
+          }).join('') + '</div>' + (rest.length ? '<select class="tp-new" data-new="' + esc(m) + '" aria-label="סקיצה לרמה נוספת ב' + esc(mName(m)) + '"><option value="">+ סקיצה לרמה נוספת, העתק מ' + esc(lvName(levelOf(mn))) + '</option>' + rest.map(function (l) { return '<option value="' + esc(l) + '">' + esc(lvName(l)) + '</option>'; }).join('') + '</select>' : '') + '</section>';
       }).join('') + '</div><p class="tp-note">חסרים כאן ריביירה, הורייזן, סווים ופסיפיק, כי אין להם תמונה מלמעלה, ופרדייס ואינפיניטי MTI-341 ו-MTI-345, כי אין להם קיט.</p>';
+  }
+
+  // A deleted sketch is only marked (off), so it can be brought back; the record keeps what was saved in it.
+  function mark0(key, d) { var u = api.user(); d = Object.assign({ type: 'spasketch', key: key, model: modelOf(key), level: levelOf(key) }, d, { at: new Date().toISOString(), by: u.email, byName: u.name || u.email }); return api.db.collection('meta').doc(docId(key)).set(d).then(function () { ats[key] = d.at; return d; }); }
+  function failed() { api.ask('לא נשמר', '<p>בדקו את החיבור ונסו שוב.</p>', 'הבנתי'); }
+  function remove(key) {
+    var m = modelOf(key), mn = mainOf(m, key), nm = mName(m) + ' ' + lvName(levelOf(key));
+    api.ask('למחוק את הסקיצה של ' + nm + '?', '<p>כשיצטרכו סקיצה ל' + esc(nm) + ', היא תתחיל כהעתק מ<strong>' + esc(lvName(levelOf(mn))) + '</strong>.</p><p>הקיט לא משתנה.</p>', 'למחוק', true).then(function (ok) {
+      if (!ok) return; var was = saved[key] || null;
+      mark0(key, Object.assign({}, was || {}, { off: true })).then(function (d) { off[key] = d; delete saved[key]; gone = { key: key, was: was }; render(); }, failed);
+    });
+  }
+  function ungone() {
+    var g = gone; if (!g) return;
+    mark0(g.key, g.was || { off: false }).then(function (d) { delete off[g.key]; if (g.was) saved[g.key] = d; gone = null; render(); }, failed);
+  }
+
+  // ---------- drill diameters: once per ERP item number, in meta/spadrill ----------
+  function names() { return (window.MTI_SPA_KITS || {}).items || {}; }
+  function drillSkus(t) { return Object.keys(SKU).concat('48665', '49216').filter(function (k, i, a) { return a.indexOf(k) === i && names()[k] && (SKU[k] || (k === '48665' ? 'mini' : 'oz')) === t; }); }
+  function noDrill() { return ORDER.reduce(function (n, t) { return n + drillSkus(t).filter(function (k) { return !drill[k]; }).length; }, 0); }
+  function drillHtml() {
+    return '<div class="tp-head"><div><h1>קוטרי קדיחה</h1><div class="tp-sub">ממלאים פעם אחת לכל מק"ט, במ"מ. בפתח מלבני רושמים אורך×רוחב, למשל 300×200. נשמר לבד.</div></div>' +
+      '<div class="row"><span class="tp-dmsg" id="tpDmsg" role="status"></span><button class="btn" type="button" data-tp="list">חזרה לסקיצות</button></div></div><div class="tp-list">' +
+      ORDER.map(function (t) { var l = drillSkus(t); return !l.length ? '' : '<section class="tp-model"><h2><i class="tp-dot" style="background:' + T[t][2] + '"></i>' + esc(T[t][0]) + '</h2>' + l.map(function (k) {
+        return '<label class="tp-dr"><span><b>' + k + '</b> ' + esc(names()[k]) + '</span><input data-sku="' + k + '" inputmode="text" dir="ltr" maxlength="12" autocomplete="off" class="' + (drill[k] ? '' : 'miss') + '" value="' + esc(drill[k] || '') + '" aria-label="קוטר קדיחה למק&quot;ט ' + k + '"></label>'; }).join('') + '</section>'; }).join('') + '</div>';
+  }
+  // "63", "63.5" or "300×200" (x, X and * are read as ×); null when it is neither
+  function cleanDrill(v) { v = String(v || '').replace(/\s|מ"מ|mm/gi, '').replace(/[xX*]/g, '×').replace(',', '.'); return !v ? '' : /^\d{1,4}(\.\d{1,2})?(×\d{1,4}(\.\d{1,2})?)?$/.test(v) && parseFloat(v) > 0 ? v : null; }
+  function saveDrill(inp) {
+    var k = inp.dataset.sku, v = cleanDrill(inp.value), msg = $('tpDmsg'); if (v === (drill[k] || '')) { inp.value = v; inp.classList.toggle('miss', !v); return; }
+    if (v == null) { inp.classList.add('miss'); msg.className = 'tp-dmsg bad'; msg.textContent = k + ': רושמים רק מספר, למשל 63, או 300×200.'; return; }
+    var u = api.user(), d = {}; d[k] = v; inp.value = v; inp.classList.toggle('miss', !v);
+    api.db.collection('meta').doc('spadrill').set({ type: 'spadrill', d: d, at: new Date().toISOString(), by: u.email, byName: u.name || u.email }, { merge: true })
+      .then(function () { drill[k] = v; msg.className = 'tp-dmsg ok'; msg.textContent = 'נשמר: ' + k + (v ? ' · ' + v + ' מ"מ' : ' נמחק'); }, function () { inp.classList.add('miss'); msg.className = 'tp-dmsg bad'; msg.textContent = k + ' לא נשמר. בדקו את החיבור ונסו שוב.'; });
+  }
+  function setDrill(d) { drill = d || {}; if (host && !host.hidden && !cur && scr === 'list') render(); } // not while someone is typing in the list of diameters
+
+  // ---------- the two printed sheets ----------
+  // driller: the holes only, a letter for every diameter. fitter: the jets and the accessories, with item number and quantity.
+  // The sketch holds general jets (3"); the item number comes from the kit, in the series that is chosen (ML, LW, Halo...).
+  function kitLines(series) {
+    var b = window.SpaKit && SpaKit.BASE[kitKey(cur.key)], l = (b ? b.lines : []).map(function (x) { return { sku: x[0], q: x[1], n: names()[x[0]] || x[2] || '' }; }), miss = [];
+    if (series && l.length) { var w = SpaKit.swap(l, series); l = w.lines; miss = w.miss; }
+    var by = {}; l.forEach(function (x) { var t = SKU[x.sku]; if (t && +x.q) (by[t] = by[t] || []).push({ sku: x.sku, q: +x.q, n: x.n || names()[x.sku] || '' }); });
+    Object.keys(ONLY).forEach(function (t) { if (!by[t]) by[t] = [{ sku: ONLY[t], q: 0, n: names()[ONLY[t]] || T[t][0] }]; });
+    return { by: by, miss: miss };
+  }
+  function placed() { return cur.items.concat(cur.mini); }
+  function askPrint(kind) {
+    var b = window.SpaKit && SpaKit.BASE[kitKey(cur.key)], now = b ? SpaKit.seriesOf(b.lines.map(function (x) { return { sku: x[0], q: x[1] }; })) : '';
+    api.ask(kind === 'drill' ? 'דף לקודח' : 'דף למאבזר', '<label class="tp-f">ספא מס\' (אפשר להשאיר ריק ולמלא ביד)<input id="prNum" inputmode="numeric" maxlength="12" autocomplete="off"></label>' +
+      '<label class="tp-f">סדרת הג\'טים<select id="prSer"><option value="">כמו בקיט האחרון' + (now ? ' (' + esc(SpaKit.SER[now].n) + ')' : '') + '</option>' + SpaKit.SER_ORDER.filter(function (k) { return k !== now; }).map(function (k) { return '<option value="' + k + '">' + esc(SpaKit.SER[k].n) + '</option>'; }).join('') + '</select></label>', 'הדפסה').then(function (ok) {
+      if (ok && cur) print(kind, String(api.ask.vals.prNum || '').trim(), api.ask.vals.prSer || '');
+    });
+  }
+  function holes(k) { // every placed item with its diameter, grouped: one letter per diameter
+    var g = {}, un = {};
+    placed().forEach(function (i) {
+      var ds = [], l = k.by[i.t] || []; l.forEach(function (x) { var d = drill[x.sku] || ''; if (ds.indexOf(d) < 0) ds.push(d); });
+      if (ds.length === 1 && ds[0]) { (g[ds[0]] = g[ds[0]] || { d: ds[0], n: 0, mini: true, of: [] }); g[ds[0]].n++; g[ds[0]].of.push(i.id); if (i.t !== 'mini') g[ds[0]].mini = false; }
+      else (un[i.t] = un[i.t] || { t: i.t, n: 0, of: [], skus: l.map(function (x) { return x.sku; }), two: ds.filter(Boolean).length > 1 }).n++, un[i.t].of.push(i.id);
+    });
+    var out = Object.keys(g).map(function (d) { return g[d]; }).sort(function (a, b) { return parseFloat(b.d) - parseFloat(a.d); }), at = {};
+    out.forEach(function (x, j) { x.c = 'ABCDEFGHJKLMNPQRSTUVWXYZ'[j] || '*'; x.of.forEach(function (id) { at[id] = x; }); });
+    return { list: out, at: at, un: ORDER.filter(function (t) { return un[t]; }).map(function (t) { return un[t]; }) };
+  }
+  function mark(kind, i, k, hs, small) { // k: how much the picture is enlarged, so marks keep a readable size on paper
+    var cm = W / widthCm(cur.m), t = T[i.t], h = kind === 'drill' ? hs.at[i.id] : null, r = kind === 'drill' && h && !/×/.test(h.d) ? parseFloat(h.d) / 20 * cm : t[1] * cm, min = (i.t === 'mini' ? 3.4 : 10.5) * k;
+    if (small) return '<circle r="' + (3 * k).toFixed(2) + '" fill="' + (kind === 'drill' ? '#000' : t[2]) + '" stroke="#fff" stroke-width="' + (.8 * k).toFixed(2) + '"/>';
+    r = Math.max(r, min);
+    if (kind === 'drill') {
+      if (i.t === 'mini') return '<circle r="' + r.toFixed(2) + '" fill="' + (h ? '#000' : '#fff') + '" stroke="' + (h ? '#fff' : '#c00') + '" stroke-width="' + (.9 * k).toFixed(2) + '"/>';
+      return '<circle r="' + r.toFixed(2) + '" fill="#fff" stroke="' + (h ? '#000' : '#c00') + '" stroke-width="' + (1.9 * k).toFixed(2) + '"/>' + label(h ? h.c : '?', Math.max(15 * k, r * .95), h ? '#000' : '#c00');
+    }
+    return '<circle r="' + r.toFixed(2) + '" fill="' + t[2] + '" stroke="#000" stroke-width="' + (1 * k).toFixed(2) + '"/>' + (i.t === 'mini' || i.t === 'blow' ? '' : label(NUM[i.t] || CODE[i.t] || '', Math.max((NUM[i.t] ? 15 : 11.5) * k, r * .85), /^(j2|j3|led|air)$/.test(i.t) ? '#000' : '#fff'));
+  }
+  function label(s, f, c) { return '<text y="' + (f * .36).toFixed(2) + '" font-size="' + f.toFixed(2) + '" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" fill="' + c + '">' + esc(s) + '</text>'; }
+  function sheetSvg(kind, hs, x0, x1, zone) { // x0..x1: the part of the picture shown; zone: the part drawn enlarged below
+    var k = x1 - x0, h = H(), all = placed().slice().sort(function (a, b) { return T[b.t][1] - T[a.t][1]; });
+    var vb = (x0 * W).toFixed(1) + ' 0 ' + (k * W).toFixed(1) + ' ' + h.toFixed(1); // the inner svg cuts what is outside the part
+    return '<svg viewBox="' + vb + '" direction="ltr"><svg x="' + (x0 * W).toFixed(1) + '" y="0" width="' + (k * W).toFixed(1) + '" height="' + h.toFixed(1) + '" viewBox="' + vb + '" overflow="hidden"><image href="' + (BG[cur.m] || 'img/spa/' + cur.m + '.jpg') + '" x="0" y="0" width="' + W + '" height="' + h.toFixed(1) + '" preserveAspectRatio="none" opacity="' + (kind === 'drill' ? .45 : Math.min(.6, FAINT[cur.m] || 1)) + '"/>' +
+      (zone ? '<rect x="' + (zone[0] * W).toFixed(1) + '" y="2" width="' + ((zone[1] - zone[0]) * W - 2).toFixed(1) + '" height="' + (h - 4).toFixed(1) + '" fill="none" stroke="#000" stroke-width="2.5" stroke-dasharray="9 6"/>' : '') +
+      all.filter(function (i) { return i.x >= x0 && i.x <= x1; }).map(function (i) { return '<g transform="translate(' + (i.x * W).toFixed(1) + ' ' + (i.y * h).toFixed(1) + ')">' + mark(kind, i, k, hs, zone && i.x >= zone[0] && i.x <= zone[1]) + '</g>'; }).join('') + '</svg></svg>';
+  }
+  function sign(inner) { return '<svg class="tp-sg" viewBox="-13 -13 26 26">' + inner + '</svg>'; }
+  function sheetHtml(kind, num, series) {
+    var k = kitLines(series), hs = kind === 'drill' ? holes(k) : null, w = waiting(cur), warn = [], rows = [], a = W / H(), pics, zoomed = '';
+    var nOf = function (t) { return placed().filter(function (i) { return i.t === t; }).length; };
+    if (w) warn.push('עוד לא סומן מקום ל: ' + ORDER.filter(function (t) { return t !== 'mini' && (cur.cnt[t] || 0) > nOf(t); }).map(function (t) { var d = cur.cnt[t] - nOf(t); return T[t][0] + (d > 1 ? ' (' + d + ')' : ''); }).join(', ') + '.');
+    if (k.miss.length) warn.push('אין בסדרה שנבחרה: ' + k.miss.join(', ') + '. נשאר הפריט המקורי.');
+    if (kind === 'drill') {
+      if (hs.un.length) warn.push('חסר קוטר לקדחים שמסומנים ב־? באדום.');
+      rows = hs.list.map(function (x) { return '<tr><td class="s">' + sign(x.mini ? '<circle r="4" fill="#000"/>' : '<circle r="11" fill="#fff" stroke="#000" stroke-width="1.9"/>' + label(x.c, 15, '#000')) + '</td><td class="d"><bdi dir="ltr">' + esc(x.d) + '</bdi> מ"מ</td><td class="q">' + x.n + '</td></tr>'; });
+      hs.un.forEach(function (u) { rows.push('<tr class="un"><td class="s">' + sign('<circle r="' + (u.t === 'mini' ? 4 : 11) + '" fill="#fff" stroke="#c00" stroke-width="1.9"/>' + (u.t === 'mini' ? '' : label('?', 15, '#c00'))) + '</td><td>' + esc(T[u.t][0]) + ' · ' + (u.two ? 'שני קטרים שונים בקיט' : u.skus.length ? 'חסר קוטר' : 'לא בקיט') + (u.skus.length ? ' (' + u.skus.map(esc).join(', ') + ')' : '') + '</td><td class="q">' + u.n + '</td></tr>'); });
+    } else ORDER.forEach(function (t) {
+      var n = t === 'mini' ? nOf(t) : Math.max(cur.cnt[t] || 0, nOf(t)), l = k.by[t] || []; if (!n) return;
+      var sum = l.reduce(function (s, x) { return s + x.q; }, 0), sg = sign(t === 'mini' || t === 'blow' ? '<circle r="' + (t === 'mini' ? 4 : 7) + '" fill="' + T[t][2] + '" stroke="#000"/>' : '<circle r="11.5" fill="' + T[t][2] + '" stroke="#000"/>' + label(NUM[t] || CODE[t] || '', NUM[t] ? 15 : 11.5, /^(j2|j3|led|air)$/.test(t) ? '#000' : '#fff'));
+      if (!l.length) l = [{ sku: '', q: n, n: T[t][0] }];
+      l.forEach(function (x) { rows.push('<tr><td class="s">' + sg + '</td><td>' + esc(x.n || T[t][0]) + '</td><td class="k">' + esc(x.sku || 'לא בקיט') + '</td><td class="q">' + (x.q || n) + '</td></tr>'); });
+      if (t === 'mini') return; if (sum && sum !== n) warn.push(T[t][0] + ': בסקיצה ' + n + ', בקיט ' + sum + '.');
+    });
+    if (a > 1.7) { // a long swim spa: the whole on top, and the part with the seats enlarged below it
+      var xs = placed().filter(function (i) { return JETS.indexOf(i.t) > -1 || i.t === 'blow'; }).map(function (i) { return i.x; }).sort(function (p, q) { return p - q; }), n = xs.length,
+        z = n ? [Math.max(0, xs[Math.floor(n * .06)] - .04), Math.min(1, xs[Math.ceil(n * .97) - 1] + .05)] : [.5, 1];
+      pics = '<div class="tp-pw" style="height:' + Math.min(kind === 'drill' ? 84 : 66, 182 / a).toFixed(1) + 'mm">' + sheetSvg(kind, hs, 0, 1, z) + '</div>'; zoomed = '<div class="tp-pz">' + sheetSvg(kind, hs, z[0], z[1]) + '</div>';
+    } else pics = '<div class="tp-p1' + (a > 1.2 ? ' wide' : '') + '">' + sheetSvg(kind, hs, 0, 1) + '</div>';
+    var head = kind === 'drill' ? '<tr><th class="s"></th><th>קוטר קדיחה</th><th>כמה קדחים</th></tr>' : '<tr><th class="s"></th><th>פריט</th><th>מק"ט</th><th>כמות</th></tr>', half = !zoomed && rows.length > 5 ? Math.ceil(rows.length / 2) : rows.length;
+    return '<div class="tp-sheet"><div class="p-head"><div><div class="p-brand">MTI</div><h1>' + (kind === 'drill' ? 'שרטוט לקודח' : 'שרטוט למאבזר') + '</h1></div><div class="tp-md">' + esc(mName(cur.m)) + ' ' + esc(lvName(levelOf(cur.key))) + (series && kind !== 'drill' ? '<small>ג\'טים: ' + esc(SpaKit.SER[series].n) + '</small>' : '') + '</div><div class="p-serial"><span>ספא מס\'</span><b>' + (num ? esc(num) : '______') + '</b></div></div>' +
+      (warn.length ? '<div class="tp-wn"><b>' + (kind === 'drill' ? 'לא לקדוח לפני שמשלימים:' : 'לבדוק:') + '</b> ' + warn.map(esc).join(' ') + '</div>' : '') + pics +
+      (zoomed ? '<div class="tp-two">' + zoomed : '') + '<div class="tp-tb"><table>' + head + rows.slice(0, half).join('') + '</table>' + (rows.length > half ? '<table>' + head + rows.slice(half).join('') + '</table>' : '') + '</div>' + (zoomed ? '</div>' : '') + '</div>';
+  }
+  function print(kind, num, series) {
+    var area = $('printArea'); area.innerHTML = sheetHtml(kind, num, series);
+    var im = new Image(), done = false, go = function () { if (done) return; done = true; var t = document.title; document.title = (kind === 'drill' ? 'קודח ' : 'מאבזר ') + mName(cur.m) + ' ' + lvName(levelOf(cur.key)) + (num ? ' ' + num : ''); window.print(); document.title = t; };
+    im.onload = im.onerror = function () { setTimeout(go, 60); }; im.src = BG[cur.m] || 'img/spa/' + cur.m + '.jpg'; setTimeout(go, 4000);
   }
 
   // ---------- the editor ----------
   function open(key) {
     var x = load(key), d = saved[key], md = saved[modelOf(key) + '|*'];
-    cur = { key: key, m: modelOf(key), items: x.items, free: x.free, cnt: x.cnt, mini: minis(modelOf(key)), done: !!(d && d.done), at: d ? d.at : '', miniAt: md ? md.at : '',
+    cur = { key: key, m: modelOf(key), items: x.items, free: x.free, cnt: x.cnt, mini: minis(modelOf(key)), done: !!(d && d.done), copy: isCopy(key), at: ats[key] || '', miniAt: md ? md.at : '',
       dirty: false, miniDirty: false, sel: 0, arm: '', undo: [], redo: [], msg: '', busy: false };
-    view.zoom = 1; view.hi = ''; render(true);
+    if (!d && cur.copy) { var mn = mainOf(cur.m, key); if (mn) cur.msg = 'הסקיצה התחילה כהעתק מ' + esc(lvName(levelOf(mn))) + '. ' + (hasKit(key) ? 'הכמויות לפי הקיט האחרון של ' + esc(lvName(levelOf(key))) + '. ' : '') + 'משנים מה שצריך ושומרים.'; }
+    gone = null; view.zoom = 1; view.hi = ''; render(true);
   }
   function snap() { var c = function (l) { return l.map(function (i) { return Object.assign({}, i); }); }; return { items: c(cur.items), free: c(cur.free), mini: c(cur.mini), cnt: Object.assign({}, cur.cnt) }; }
   function keep(miniToo) { cur.undo.push(snap()); if (cur.undo.length > 80) cur.undo.shift(); cur.redo = []; cur.dirty = true; if (miniToo) cur.miniDirty = true; cur.msg = ''; }
@@ -174,7 +306,8 @@ window.SpaTpl = (function () {
       (sib.length ? '<label class="tp-f">העתקת מיקומים מרמה אחרת<select id="tpCopy"><option value="">בחירה…</option>' + sib.map(function (k) { return '<option value="' + esc(k) + '">' + esc(lvName(levelOf(k))) + (saved[k] ? saved[k].done ? ' (גמור)' : ' (נשמר)' : '') + '</option>'; }).join('') + '</select></label>' : '') +
       '<label class="tp-c"><input type="checkbox" id="tpFree"' + (view.free ? ' checked' : '') + '> להציג מקומות פנויים (אדום מקווקו)</label>' +
       (c ? '<button class="btn small" type="button" data-tp="okall">כל המיקומים הכתומים נכונים</button>' : '') +
-      '<button class="btn small" type="button" data-tp="reset">להתחיל מחדש מהסקיצה הישנה</button></aside>' +
+      '<div class="tp-pr"><button class="btn" type="button" data-tp="pdrill">דף לקודח</button><button class="btn" type="button" data-tp="pfit">דף למאבזר</button></div>' +
+      '<button class="btn small" type="button" data-tp="reset">' + (cur.copy ? 'להתחיל מחדש מהסקיצה הראשית' : 'להתחיל מחדש מהסקיצה הישנה') + '</button></aside>' +
       '<div class="tp-main"><div class="tp-bar"><div class="tp-sel" id="tpSel">' + selHtml() + '</div><div class="tp-zoom"><button type="button" class="btn small" data-zoom="-1" aria-label="הקטנה">−</button><button type="button" class="btn small" data-zoom="0">התאמה</button><button type="button" class="btn small" data-zoom="1" aria-label="הגדלה">+</button></div></div>' +
       '<div class="tp-canvas" id="tpCanvas" dir="ltr"><svg id="tpSvg" viewBox="0 0 ' + W + ' ' + H().toFixed(1) + '" class="' + (cur.arm ? 'arm' : '') + '" role="img" aria-label="מבט על">' + svgInner() + '</svg></div></div></div>';
   }
@@ -187,7 +320,7 @@ window.SpaTpl = (function () {
   function render(top) {
     if (!host || host.hidden) return;
     var c = $('tpCanvas'), sx = c ? c.scrollLeft : 0, sy = c ? c.scrollTop : 0, hs = host.scrollTop, side = host.querySelector('.tp-side'), ss = side ? side.scrollTop : 0;
-    host.innerHTML = '<div class="tp-wrap">' + (cur ? editHtml() : listHtml()) + '</div>';
+    host.innerHTML = '<div class="tp-wrap">' + (cur ? editHtml() : scr === 'drill' ? drillHtml() : listHtml()) + '</div>';
     if (cur) { size(); c = $('tpCanvas'); c.scrollLeft = sx; c.scrollTop = sy; side = host.querySelector('.tp-side'); side.scrollTop = ss; }
     host.scrollTop = top ? 0 : hs;
   }
@@ -229,7 +362,7 @@ window.SpaTpl = (function () {
     });
   }
   function reset() {
-    api.ask('להתחיל מחדש', '<p>הסקיצה תחזור למיקומים מהסקיצה הישנה ולכמויות של הקיט האחרון. המיני לד לא משתנה.</p>', 'להתחיל מחדש', true).then(function (ok) {
+    api.ask('להתחיל מחדש', '<p>הסקיצה תחזור ' + (cur.copy ? 'להעתק מהסקיצה הראשית' : 'למיקומים מהסקיצה הישנה') + ' ולכמויות של הקיט האחרון. המיני לד לא משתנה.</p>', 'להתחיל מחדש', true).then(function (ok) {
       if (!ok || !cur) return; keep(); var f = fresh(cur.key); cur.items = f.items; cur.free = f.free; cur.cnt = f.cnt; cur.sel = 0; cur.arm = ''; cur.done = false; render();
     });
   }
@@ -246,11 +379,11 @@ window.SpaTpl = (function () {
       var other = a && a.at !== e.at ? a : e.miniDirty && b && b.at !== e.miniAt ? b : null;
       if (other && !(await api.ask('הסקיצה נשמרה בינתיים', '<p>' + esc(other.byName || 'מישהו') + ' שמר את הסקיצה הזו ב-' + esc(api.fmt(other.at)) + ', אחרי שפתחתם אותה.</p><p>אם תשמרו, השמירה שלכם תחליף את שלו.</p>', 'לשמור את שלי', true))) { e.busy = false; if (cur === e) render(); return; }
       var at = new Date().toISOString(), u = api.user(), by = { type: 'spasketch', at: at, by: u.email, byName: u.name || u.email }, bt = api.db.batch(); md = e.miniDirty;
-      var rec = Object.assign({ key: e.key, model: e.m, level: levelOf(e.key), items: plain(e.items), free: plain(e.free), cnt: Object.assign({}, e.cnt), done: !!e.done }, by), mrec = Object.assign({ key: e.m + '|*', model: e.m, items: plain(e.mini) }, by);
+      var rec = Object.assign({ key: e.key, model: e.m, level: levelOf(e.key), items: plain(e.items), free: plain(e.free), cnt: Object.assign({}, e.cnt), done: !!e.done }, e.copy ? { copy: true } : {}, by), mrec = Object.assign({ key: e.m + '|*', model: e.m, items: plain(e.mini) }, by);
       bt.set(ref, rec); if (md) bt.set(mref, mrec);
       e.dirty = false; e.miniDirty = false; // a change made while it is being saved turns this on again
       await bt.commit();
-      saved[e.key] = rec; e.at = at; if (md) { saved[e.m + '|*'] = mrec; e.miniAt = at; }
+      saved[e.key] = rec; delete off[e.key]; ats[e.key] = at; e.at = at; if (md) { saved[e.m + '|*'] = mrec; e.miniAt = at; }
       e.msg = '<span class="ok">נשמר. זו התבנית של ' + esc(mName(e.m) + ' ' + lvName(levelOf(e.key))) + ' עד שתשנו אותה שוב.</span>';
     } catch (x) { e.dirty = true; e.miniDirty = e.miniDirty || md; e.msg = '<span class="bad">לא נשמר. בדקו את החיבור ונסו שוב.</span>'; }
     e.busy = false; if (cur === e) render();
@@ -261,15 +394,16 @@ window.SpaTpl = (function () {
     var b = ev.target.closest('button');
     if (b) {
       var d = b.dataset;
-      if (d.open) return open(d.open);
+      if (d.open) return open(d.open); if (d.rm) return remove(d.rm);
       if (d.hi) { view.hi = view.hi === d.hi ? '' : d.hi; return render(); }
       if (d.plus) return plus(d.plus); if (d.minus) return minus(d.minus);
       if (d.arm) return setArm(cur.arm === d.arm ? '' : d.arm);
       if (d.size) return resize(d.size); if (d.fill) return fill(d.fill);
       if (d.zoom) return zoom(+d.zoom);
       switch (d.tp) {
-        case 'close': return hide();
-        case 'list': return leave(function () { cur = null; render(true); });
+        case 'close': return hide(); case 'ungone': return ungone();
+        case 'list': return leave(function () { cur = null; scr = 'list'; render(true); });
+        case 'drill': scr = 'drill'; return render(true); case 'pdrill': return askPrint('drill'); case 'pfit': return askPrint('fit');
         case 'undo': return undo('undo', 'redo'); case 'redo': return undo('redo', 'undo');
         case 'save': return save(); case 'del': return del(); case 'disarm': return setArm(''); case 'reset': return reset();
         case 'okone': var i = find(cur.sel); if (i) { keep(); delete i.c; render(); } return;
@@ -306,11 +440,13 @@ window.SpaTpl = (function () {
   }
   function onChange(ev) {
     var id = ev.target.id, v = ev.target.value;
+    if (ev.target.dataset.sku) return saveDrill(ev.target); if (ev.target.dataset.new) { if (v) open(ev.target.dataset.new + '|' + v); return; }
     if (id === 'tpAdd' && v) plus(v); else if (id === 'tpCopy' && v) copyFrom(v);
     else if (id === 'tpFree') { view.free = ev.target.checked; render(); }
     else if (id === 'tpDone') { cur.done = ev.target.checked; cur.dirty = true; cur.msg = ''; render(); }
   }
   function onKey(ev) {
+    if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.sku) { var all = [].slice.call(host.querySelectorAll('[data-sku]')), nx = all[all.indexOf(ev.target) + 1]; ev.preventDefault(); if (nx) { nx.focus(); nx.select(); } else ev.target.blur(); return; }
     if (!host || host.hidden || !cur) return; var box = $('confirmBox'); if (box && !box.hidden) return;
     var tag = (document.activeElement || {}).tagName; if (tag === 'SELECT' || tag === 'TEXTAREA') return;
     if ((ev.ctrlKey || ev.metaKey) && ev.code === 'KeyZ') { ev.preventDefault(); return ev.shiftKey ? undo('redo', 'undo') : undo('undo', 'redo'); }
@@ -327,7 +463,7 @@ window.SpaTpl = (function () {
     size(); c.scrollLeft = cx * view.zoom - c.clientWidth / 2; c.scrollTop = cy * view.zoom - c.clientHeight / 2;
   }
 
-  function show() { host.hidden = false; document.body.style.overflow = 'hidden'; cur = null; render(true); }
+  function show() { host.hidden = false; document.body.style.overflow = 'hidden'; cur = null; scr = 'list'; render(true); }
   function hide() { leave(function () { cur = null; host.hidden = true; host.innerHTML = ''; document.body.style.overflow = ''; }); }
   function init(a) {
     api = a; if (host) return;
@@ -339,13 +475,13 @@ window.SpaTpl = (function () {
   }
   // the saved templates, from the database; an open one that was not touched here follows them
   function setSaved(list) {
-    saved = {}; list.forEach(function (d) { if (d && d.key && d.items) saved[d.key] = d; });
+    saved = {}; off = {}; ats = {}; list.forEach(function (d) { if (!d || !d.key) return; ats[d.key] = d.at; if (d.off) off[d.key] = d; else if (d.items) saved[d.key] = d; });
     if (!host || host.hidden) return;
-    if (!cur) { render(); return; }
+    if (!cur) { if (scr === 'list') render(); return; }
     var d = saved[cur.key], m = saved[cur.m + '|*'];
     if (!cur.dirty && !cur.busy && !drag && ((d && d.at !== cur.at) || (m && m.at !== cur.miniAt))) { var z = view.zoom, k = cur.key, arm = cur.arm; open(k); view.zoom = z; cur.arm = arm; cur.msg = 'הסקיצה עודכנה עכשיו ממחשב אחר.'; render(); }
   }
-  function kitsChanged() { if (host && !host.hidden && !cur) render(); }
+  function kitsChanged() { if (host && !host.hidden && !cur && scr === 'list') render(); }
   function isOpen() { return !!host && !host.hidden; }
-  return { init: init, show: show, isOpen: isOpen, setSaved: setSaved, kitsChanged: kitsChanged, canUse: canUse, kitCounts: kitCounts, load: load, fit: fit };
+  return { init: init, show: show, isOpen: isOpen, setSaved: setSaved, setDrill: setDrill, kitsChanged: kitsChanged, canUse: canUse, kitCounts: kitCounts, load: load, fit: fit };
 })();
