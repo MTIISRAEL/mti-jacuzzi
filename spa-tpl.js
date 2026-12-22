@@ -1,0 +1,351 @@
+/* Spa sketch templates ("תבניות סקיצה", Meir 22/12/2026): the drilling layout of every spa model + level, arranged once by Meir and Kobi.
+   Right: the items with their quantities. Left: the top view. The two always match: a change on one side shows on the other.
+   Quantities start from the newest kit of the model + level (SpaKit.BASE); positions start from spa-layouts.js (the old drawings).
+   Saved in meta/spask~<model|level>; the mini LEDs are one layout per model, in meta/spask~<model|*>. Nothing here changes a kit or an order. */
+window.SpaTpl = (function () {
+  'use strict';
+  // type: name, radius in cm, colour. The order is the order of the list.
+  var T = {
+    j2: ['ג\'ט 2"', 2.5, '#facc15'], j3: ['ג\'ט 3"', 3.8, '#84cc16'], j4: ['ג\'ט 4"', 5.1, '#ec4899'], j5: ['ג\'ט 5"', 6.4, '#1e3a8a'],
+    blow: ['ג\'ט בלאוור', 1.9, '#0ea5e9'], swim: ['ג\'ט שחייה 5"', 6.4, '#0f766e'], bell: ['ג\'ט מפוחית', 6.4, '#134e4a'], sweep: ['ג\'ט סרקולציה', 2.5, '#a16207'],
+    lam: ['ג\'ט מפל (למינר)', 2.5, '#f43f5e'], oz: ['ג\'ט אוזון', 2.2, '#7c3aed'], suc: ['יניקה 2"', 6.3, '#881337'], suc15: ['יניקה 1.5"', 4.3, '#2563eb'],
+    drain: ['ניקוז', 3.5, '#6b21a8'], led: ['פנס 5"', 6.4, '#eab308'], air: ['וסת אוויר', 3.8, '#94a3b8'], valve: ['ברז מפל / מזרקה', 3.8, '#0c4a6e'],
+    div: ['דיברטר', 3.8, '#475569'], ftn: ['מזרקה', 3.8, '#dc2626'], wf: ['מפל 6"', 4, '#db2777'], mush: ['פטרייה', 4, '#986a9e'], ball: ['כדור בדולח', 4, '#800040'],
+    skim: ['סקימר', 8, '#0f172a'], hand: ['ידית', 3, '#f97316'], mini: ['מיני לד מסביב', 1.6, '#15803d']
+  };
+  var ORDER = Object.keys(T), JETS = ['j2', 'j3', 'j4', 'j5'], NUM = { j2: '2', j3: '3', j4: '4', j5: '5' };
+  // ERP item number -> type; everything else in the kit is not drilled in the shell
+  var SKU = {};
+  function map(t, list) { list.forEach(function (s) { SKU[s] = t; }); }
+  map('j2', ['90002', '90000', '90007', '90017', '49620', '49632', '41185', '41180', '90510', '90520']);
+  map('j3', ['90103', '90100', '90008', '90011', '90018', '49630', '49622', '49634', '41186', '41181', '90560', '90570']);
+  map('j4', ['90206', '90200', '49640', '49642', '41187', '41182']); map('j5', ['49650', '49652', '90016', '90024', '41188', '41183']);
+  map('blow', ['49305', '49610']); map('swim', ['49413', '49408', '49600']); map('bell', ['49656']); map('sweep', ['49682']); map('lam', ['48524']);
+  map('suc', ['49135', '49130']); map('suc15', ['49115', '49111']); map('drain', ['49410', '49415', '49416']); map('led', ['48670']);
+  map('air', ['49660', '49510', '49775']); map('valve', ['48547', '48545']); map('div', ['49505', '49506']); map('ftn', ['48541']); map('wf', ['48530']); map('mush', ['48544']);
+  map('skim', ['49000', '49001', '49012', '49016', '49017', '49018', '49020', '49022', '49105']); map('hand', ['46520', '46515']);
+  // who works here; Kobi and Meir only
+  var USERS = ['mti.israel.ltd@gmail.com', 'mti.kobi@gmail.com'];
+  var BG = { '30540': 'img/spa/tpl-30540.jpg' }, FAINT = { '32100': 0.5, '31201': 0.6 };
+  var LEVELS = ['אורבן', 'איזי', 'בייסיק', 'סילבר', 'גולד', 'דוא"מ', 'מיוחד', 'טיטניום'], W = 1000;
+
+  var api = null, saved = {}, cur = null, host = null, seq = 0, view = { zoom: 1, free: true, hi: '' }, drag = null;
+  function $(id) { return document.getElementById(id); }
+  function seed() { return window.MTI_SPA_LAYOUTS || { s: {}, m: {}, l: {} }; }
+  function esc(s) { return api.esc(s); }
+  function canUse(email) { return USERS.indexOf(String(email || '').toLowerCase()) > -1; }
+  function modelOf(key) { return key.split('|')[0]; }
+  function levelOf(key) { return key.split('|').slice(1).join('|'); }
+  function lvName(l) { return l === 'דוא"מ' ? 'דואל מוטור' : l; }
+  function mName(m) { return String(api.model(m).name || m).replace(/\s*MTI-\d+$/, function (x) { return m === '34300' || m === '34500' || m === '34600' ? x : ''; }); }
+  function widthCm(m) { return api.model(m).w || 200; }
+  function docId(key) { return 'spask~' + key.replace(/\//g, '-'); }
+  function r4(v) { return Math.round(v * 10000) / 10000; }
+
+  // quantities of the newest kit, by type
+  function kitCounts(key) {
+    var b = window.SpaKit && SpaKit.BASE[key], c = {};
+    if (b) b.lines.forEach(function (l) { var t = SKU[l[0]]; if (t) c[t] = (c[t] || 0) + (+l[1] || 0); });
+    if (!c.led) c.led = 1; // always, in every kit
+    var lv = levelOf(key); if (lv !== 'אורבן' && lv !== 'סילבר') c.oz = 1; // the ozone jet comes with every other level
+    return c;
+  }
+  function keys() { // every model + level that has a kit and a picture
+    var out = {}; Object.keys(seed().l).forEach(function (k) { out[k] = 1; });
+    if (window.SpaKit) Object.keys(SpaKit.BASE).forEach(function (k) { if (seed().s[modelOf(k)]) out[k] = 1; });
+    Object.keys(saved).forEach(function (k) { if (levelOf(k) !== '*' && seed().s[modelOf(k)]) out[k] = 1; });
+    return Object.keys(out);
+  }
+  function item(t, x, y, c) { var o = { id: ++seq, t: t, x: x, y: y }; if (c) o.c = 1; return o; }
+  function minis(m) {
+    var d = saved[m + '|*'], l = d ? d.items : (seed().m[m] || []).map(function (p) { return { x: p[0], y: p[1] }; });
+    return l.map(function (p) { return item('mini', p.x, p.y); });
+  }
+  function count(list, t) { return list.reduce(function (n, i) { return n + (i.t === t ? 1 : 0); }, 0); }
+  // a level nobody has saved yet: the old drawing's positions, matched to the quantities of the newest kit
+  function fresh(key) {
+    var s = seed().l[key], from = key;
+    if (!s) { from = Object.keys(seed().l).find(function (k) { return modelOf(k) === modelOf(key); }); s = from ? seed().l[from] : { p: [], f: [] }; } // a level that is new in the system starts from another level of the model
+    return fit(s.p.map(function (p) { return item(p[0], p[1], p[2], p[3]); }), s.f.map(function (p) { return item(p[0], p[1], p[2]); }), kitCounts(key));
+  }
+  function fit(items, free, cnt) {
+    var out = [], spare = free.slice(), n = {};
+    items.forEach(function (i) { n[i.t] = (n[i.t] || 0) + 1; if (n[i.t] <= (cnt[i.t] || 0)) out.push(i); else spare.push(i); });
+    ORDER.forEach(function (t) { // still missing: free places of the same kind first
+      var need = (cnt[t] || 0) - count(out, t);
+      spare = spare.filter(function (f) { if (need > 0 && f.t === t) { out.push(f); need--; return false; } return true; });
+    });
+    JETS.forEach(function (t) { // then a free place of the nearest jet size, marked to be checked
+      var need = (cnt[t] || 0) - count(out, t), k = JETS.indexOf(t);
+      spare.filter(function (f) { return JETS.indexOf(f.t) > -1; }).sort(function (a, b) { return Math.abs(JETS.indexOf(a.t) - k) - Math.abs(JETS.indexOf(b.t) - k); }).slice(0, Math.max(0, need)).forEach(function (f) { spare.splice(spare.indexOf(f), 1); f.t = t; f.c = 1; out.push(f); });
+    });
+    return { items: out, free: spare, cnt: Object.assign({}, cnt) };
+  }
+  function load(key) {
+    var d = saved[key], x;
+    if (d) x = { items: d.items.map(function (i) { return item(i.t, i.x, i.y, i.c); }), free: (d.free || []).map(function (i) { return item(i.t, i.x, i.y); }), cnt: Object.assign({}, d.cnt) };
+    else x = fresh(key);
+    return x;
+  }
+  function waiting(x) { var n = 0; ORDER.forEach(function (t) { if (t !== 'mini') n += Math.max(0, (x.cnt[t] || 0) - count(x.items, t)); }); return n; }
+  function checks(x) { return x.items.reduce(function (n, i) { return n + (i.c ? 1 : 0); }, 0); }
+
+  // ---------- the list of all templates ----------
+  function listHtml() {
+    var by = {}, all = keys(), done = 0;
+    all.forEach(function (k) { (by[modelOf(k)] = by[modelOf(k)] || []).push(k); if (saved[k] && saved[k].done) done++; });
+    var ms = Object.keys(by).sort(function (a, b) { return widthCm(a) - widthCm(b) || mName(a).localeCompare(mName(b)); });
+    return '<div class="tp-head"><div><h1>תבניות סקיצה לספא</h1><div class="tp-sub">' + done + ' מתוך ' + all.length + ' גמורות. מסדרים פעם אחת לכל דגם ורמה, וזה נשמר עד שמשנים שוב.</div></div>' +
+      '<button class="btn" type="button" data-tp="close">סגירה</button></div>' +
+      '<div class="tp-list">' + ms.map(function (m) {
+        return '<section class="tp-model"><h2>' + esc(mName(m)) + ' <small>' + esc(api.model(m).dims || '') + '</small></h2><div class="tp-lv">' +
+          by[m].sort(function (a, b) { return LEVELS.indexOf(levelOf(a)) - LEVELS.indexOf(levelOf(b)); }).map(function (k) {
+            var d = saved[k], x = load(k), w = waiting(x), c = checks(x);
+            return '<button type="button" class="tp-card' + (d && d.done ? ' done' : '') + '" data-open="' + esc(k) + '"><strong>' + esc(lvName(levelOf(k))) + '</strong>' +
+              '<span>' + (d && d.done ? 'גמור' : w ? 'נשאר למקם ' + w : c ? c + ' לבדיקה' : 'הכול ממוקם') + '</span>' +
+              '<small>' + (d ? 'נשמר ' + esc(api.fmt(d.at)) + (d.byName ? ' · ' + esc(d.byName) : '') : 'עוד לא נשמר') + '</small></button>';
+          }).join('') + '</div></section>';
+      }).join('') + '</div><p class="tp-note">חסרים כאן ריביירה, הורייזן, סווים ופסיפיק, כי אין להם תמונה מלמעלה, ופרדייס ואינפיניטי MTI-341 ו-MTI-345, כי אין להם קיט.</p>';
+  }
+
+  // ---------- the editor ----------
+  function open(key) {
+    var x = load(key), d = saved[key], md = saved[modelOf(key) + '|*'];
+    cur = { key: key, m: modelOf(key), items: x.items, free: x.free, cnt: x.cnt, mini: minis(modelOf(key)), done: !!(d && d.done), at: d ? d.at : '', miniAt: md ? md.at : '',
+      dirty: false, miniDirty: false, sel: 0, arm: '', undo: [], redo: [], msg: '', busy: false };
+    view.zoom = 1; view.hi = ''; render(true);
+  }
+  function snap() { var c = function (l) { return l.map(function (i) { return Object.assign({}, i); }); }; return { items: c(cur.items), free: c(cur.free), mini: c(cur.mini), cnt: Object.assign({}, cur.cnt) }; }
+  function keep(miniToo) { cur.undo.push(snap()); if (cur.undo.length > 80) cur.undo.shift(); cur.redo = []; cur.dirty = true; if (miniToo) cur.miniDirty = true; cur.msg = ''; }
+  function back(s) { cur.items = s.items; cur.free = s.free; cur.mini = s.mini; cur.cnt = s.cnt; cur.dirty = true; cur.sel = 0; }
+  function undo(from, to) { if (!cur[from].length) return; cur[to].push(snap()); var s = cur[from].pop(), was = JSON.stringify(plain(cur.mini)); back(s); if (JSON.stringify(plain(cur.mini)) !== was) cur.miniDirty = true; cur.msg = ''; render(); }
+  function find(id) { return cur.items.concat(cur.mini, cur.free).find(function (i) { return i.id === id; }); }
+  function isFree(i) { return cur.free.indexOf(i) > -1; }
+  function left(t) { return (cur.cnt[t] || 0) - count(cur.items, t); }
+  function H() { var s = seed().s[cur.m]; return W * s[1] / s[0]; }
+  function rad(t) { return Math.max(T[t][1] * W / widthCm(cur.m), t === 'mini' ? 3.4 : 5.5); }
+
+  function itemSvg(i, free) {
+    var x = (i.x * W).toFixed(1), y = (i.y * H()).toFixed(1), r = rad(i.t), on = cur.sel === i.id, t = T[i.t], hi = view.hi === i.t;
+    var h = '<g class="tp-it' + (free ? ' free' : '') + '" data-id="' + i.id + '" transform="translate(' + x + ' ' + y + ')"><title>' + esc(t[0]) + (free ? ': מקום פנוי' : '') + '</title><circle r="' + (r + 5).toFixed(1) + '" fill="transparent"/>';
+    if (free) h += '<circle r="' + r.toFixed(1) + '" fill="#fff" fill-opacity=".6" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3"/>';
+    else h += '<circle r="' + r.toFixed(1) + '" fill="' + t[2] + '" fill-opacity=".92" stroke="#fff" stroke-width="1.4"/>';
+    if (NUM[i.t]) h += '<text y="' + (Math.min(r, 13) * .36).toFixed(1) + '" font-size="' + Math.min(r * 1.15, 15).toFixed(1) + '" fill="' + (free ? '#dc2626' : i.t === 'j5' ? '#fff' : '#111') + '">' + NUM[i.t] + '</text>';
+    if (i.c && !free) h += '<circle r="' + (r + 2.6).toFixed(1) + '" fill="none" stroke="#ea580c" stroke-width="2.2" stroke-dasharray="5 3"/>';
+    if (on || hi) h += '<circle r="' + (r + 4.5).toFixed(1) + '" fill="none" stroke="' + (on ? '#0284c7' : '#111') + '" stroke-width="2.6"/>';
+    return h + '</g>';
+  }
+  // free places of the kinds this spa has, and of jets; the others (a waterfall, a fountain) show while that kind is being placed
+  function seen(i) { return !!cur.cnt[i.t] || JETS.indexOf(i.t) > -1 || cur.arm === i.t; }
+  function svgInner() {
+    var big = cur.items.slice().sort(function (a, b) { return T[b.t][1] - T[a.t][1]; });
+    return '<image href="' + (BG[cur.m] || 'img/spa/' + cur.m + '.jpg') + '" x="0" y="0" width="' + W + '" height="' + H().toFixed(1) + '" preserveAspectRatio="none" opacity="' + (FAINT[cur.m] || .85) + '"/>' +
+      (view.free ? cur.free.filter(seen).map(function (i) { return itemSvg(i, true); }).join('') : '') + big.map(function (i) { return itemSvg(i); }).join('') + cur.mini.map(function (i) { return itemSvg(i); }).join('');
+  }
+  function rowHtml(t) {
+    var kit = kitCounts(cur.key), n = cur.cnt[t] || 0, l = left(t), s = cur.sel && find(cur.sel), on = s && s.t === t && !isFree(s);
+    if (t === 'mini') { n = cur.mini.length; l = 0; }
+    return '<li class="tp-row' + (on ? ' on' : '') + (cur.arm === t ? ' arm' : '') + '"><button type="button" class="tp-name' + (view.hi === t ? ' hi' : '') + '" data-hi="' + t + '" title="הדגשה בשרטוט"><i style="background:' + T[t][2] + '"></i><span>' + esc(T[t][0]) +
+      (t === 'mini' ? '<small>אותו דבר בכל הרמות של ' + esc(mName(cur.m)) + '</small>' : (kit[t] || 0) !== n ? '<small>בקיט האחרון: ' + (kit[t] || 0) + '</small>' : '') + '</span></button>' +
+      '<span class="tp-step"><button type="button" data-minus="' + t + '" aria-label="פחות ' + esc(T[t][0]) + '"' + (n ? '' : ' disabled') + '>−</button><b>' + n + '</b><button type="button" data-plus="' + t + '" aria-label="עוד ' + esc(T[t][0]) + '">+</button></span>' +
+      '<span class="tp-put">' + (l > 0 || cur.arm === t ? '<button type="button" class="btn small' + (cur.arm === t ? ' primary' : '') + '" data-arm="' + t + '">' + (cur.arm === t ? (t === 'mini' ? 'סיום' : 'לחצו בשרטוט') : 'למקם ' + l) + '</button>' : t === 'mini' && !n ? '<small>אין עדיין</small>' : '<em>✓</em>') + '</span></li>';
+  }
+  function selHtml() {
+    var i = cur.sel && find(cur.sel);
+    if (cur.arm) return '<strong>' + esc(T[cur.arm][0]) + '</strong><span>לחצו בשרטוט במקום הנכון' + (cur.arm !== 'mini' ? ' (נשארו ' + Math.max(0, left(cur.arm)) + ')' : '') + '</span><button class="btn small" type="button" data-tp="disarm">ביטול</button>';
+    if (!i) return '<span>גוררים פריט כדי להזיז. לוחצים על פריט כדי לשנות מידה או למחוק.</span>';
+    if (isFree(i)) {
+      var opts = (JETS.indexOf(i.t) > -1 ? JETS : [i.t]);
+      return '<strong>מקום פנוי</strong><span>לשים כאן:</span>' + opts.map(function (t) { return '<button class="btn small' + (left(t) > 0 ? ' primary' : '') + '" type="button" data-fill="' + t + '">' + esc(T[t][0]) + '</button>'; }).join('') + '<button class="btn small danger" type="button" data-tp="del">להסיר את הסימון</button>';
+    }
+    return '<strong>' + esc(T[i.t][0]) + '</strong>' + (JETS.indexOf(i.t) > -1 ? '<span>להחליף ל:</span>' + JETS.filter(function (t) { return t !== i.t; }).map(function (t) { return '<button class="btn small" type="button" data-size="' + t + '">' + NUM[t] + '"</button>'; }).join('') : '') +
+      (i.c ? '<button class="btn small" type="button" data-tp="okone">המיקום נכון</button>' : '') + '<button class="btn small danger" type="button" data-tp="del">מחיקה</button>';
+  }
+  function editHtml() {
+    var w = waiting(cur), c = checks(cur), used = ORDER.filter(function (t) { return t === 'mini' || cur.cnt[t] || count(cur.items, t); }), rest = ORDER.filter(function (t) { return used.indexOf(t) < 0; });
+    var sib = keys().filter(function (k) { return modelOf(k) === cur.m && k !== cur.key; }), b = window.SpaKit && SpaKit.BASE[cur.key], src = b ? String(b.src || '').replace(/^[\s·]+|[\s·]+$/g, '') : '';
+    return '<div class="tp-head"><div><h1>' + esc(mName(cur.m) + ' ' + lvName(levelOf(cur.key))) + '</h1><div class="tp-sub">' + (src ? 'כמויות לפי הקיט האחרון: ' + esc(src) : '') + '</div></div>' +
+      '<div class="row"><button class="btn small" type="button" data-tp="undo"' + (cur.undo.length ? '' : ' disabled') + '>ביטול פעולה</button><button class="btn small" type="button" data-tp="redo"' + (cur.redo.length ? '' : ' disabled') + '>החזרה</button>' +
+      '<button class="btn" type="button" data-tp="list">כל הסקיצות</button><label class="tp-c tp-done"><input type="checkbox" id="tpDone"' + (cur.done ? ' checked' : '') + '> <strong>הסקיצה גמורה</strong></label><button class="btn primary" type="button" data-tp="save"' + (cur.busy ? ' disabled' : '') + '>' + (cur.busy ? 'שומר…' : 'שמור כתבנית') + '</button></div></div>' +
+      '<div class="tp-msg" role="status">' + (cur.msg || (cur.dirty ? 'יש שינויים שעוד לא נשמרו.' : '')) + '</div>' +
+      '<div class="tp-grid"><aside class="tp-side"><div class="tp-stat"><span class="chip ' + (w ? 'hold' : 'ok') + '">' + (w ? 'נשאר למקם ' + w : 'הכול ממוקם') + '</span>' + (c ? '<span class="chip hold">' + c + ' לבדיקה</span>' : '') + '</div>' +
+      '<ul class="tp-items">' + used.map(rowHtml).join('') + '</ul>' +
+      '<label class="tp-f">הוספת פריט<select id="tpAdd"><option value="">בחירה…</option>' + rest.map(function (t) { return '<option value="' + t + '">' + esc(T[t][0]) + '</option>'; }).join('') + '</select></label>' +
+      (sib.length ? '<label class="tp-f">העתקת מיקומים מרמה אחרת<select id="tpCopy"><option value="">בחירה…</option>' + sib.map(function (k) { return '<option value="' + esc(k) + '">' + esc(lvName(levelOf(k))) + (saved[k] ? saved[k].done ? ' (גמור)' : ' (נשמר)' : '') + '</option>'; }).join('') + '</select></label>' : '') +
+      '<label class="tp-c"><input type="checkbox" id="tpFree"' + (view.free ? ' checked' : '') + '> להציג מקומות פנויים (אדום מקווקו)</label>' +
+      (c ? '<button class="btn small" type="button" data-tp="okall">כל המיקומים הכתומים נכונים</button>' : '') +
+      '<button class="btn small" type="button" data-tp="reset">להתחיל מחדש מהסקיצה הישנה</button></aside>' +
+      '<div class="tp-main"><div class="tp-bar"><div class="tp-sel" id="tpSel">' + selHtml() + '</div><div class="tp-zoom"><button type="button" class="btn small" data-zoom="-1" aria-label="הקטנה">−</button><button type="button" class="btn small" data-zoom="0">התאמה</button><button type="button" class="btn small" data-zoom="1" aria-label="הגדלה">+</button></div></div>' +
+      '<div class="tp-canvas" id="tpCanvas" dir="ltr"><svg id="tpSvg" viewBox="0 0 ' + W + ' ' + H().toFixed(1) + '" class="' + (cur.arm ? 'arm' : '') + '" role="img" aria-label="מבט על">' + svgInner() + '</svg></div></div></div>';
+  }
+  function size() {
+    var c = $('tpCanvas'), s = $('tpSvg'); if (!c || !s) return;
+    var free = Math.max(320, window.innerHeight - c.getBoundingClientRect().top - host.scrollTop - 14);
+    if (window.innerWidth > 860) c.style.maxHeight = free + 'px'; else { c.style.maxHeight = ''; free = 1e5; }
+    s.style.width = Math.floor(Math.min(c.clientWidth, free * W / H() - 2) * view.zoom) + 'px';
+  }
+  function render(top) {
+    if (!host || host.hidden) return;
+    var c = $('tpCanvas'), sx = c ? c.scrollLeft : 0, sy = c ? c.scrollTop : 0, hs = host.scrollTop, side = host.querySelector('.tp-side'), ss = side ? side.scrollTop : 0;
+    host.innerHTML = '<div class="tp-wrap">' + (cur ? editHtml() : listHtml()) + '</div>';
+    if (cur) { size(); c = $('tpCanvas'); c.scrollLeft = sx; c.scrollTop = sy; side = host.querySelector('.tp-side'); side.scrollTop = ss; }
+    host.scrollTop = top ? 0 : hs;
+  }
+  // where a pointer is, as fractions of the picture
+  function pt(ev) { var r = $('tpSvg').getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) }; }
+
+  // ---------- changes ----------
+  function setArm(t) { cur.arm = t; cur.sel = 0; render(); }
+  function place(t, x, y) {
+    keep(t === 'mini'); var i = item(t, r4(x), r4(y));
+    if (t === 'mini') cur.mini.push(i); else { if (left(t) <= 0) cur.cnt[t] = (cur.cnt[t] || 0) + 1; cur.items.push(i); if (left(t) <= 0) cur.arm = ''; }
+    if (!cur.arm) cur.sel = i.id;
+  }
+  function plus(t) { if (t === 'mini') { setArm('mini'); return; } keep(); cur.cnt[t] = (cur.cnt[t] || 0) + 1; cur.arm = t; cur.sel = 0; render(); }
+  function minus(t) { // an item still waiting goes first; then the selected one, else the last one placed (its place stays as a free one)
+    if (t === 'mini') { if (!cur.mini.length) return; keep(true); var k = cur.mini.findIndex(function (i) { return i.id === cur.sel; }); cur.mini.splice(k < 0 ? cur.mini.length - 1 : k, 1); cur.sel = 0; render(); return; }
+    if (!cur.cnt[t]) return; keep();
+    if (left(t) <= 0) { var a = cur.items.findIndex(function (i) { return i.id === cur.sel && i.t === t; }); if (a < 0) for (var j = cur.items.length - 1; j >= 0; j--) if (cur.items[j].t === t) { a = j; break; }
+      if (a > -1) { var o = cur.items.splice(a, 1)[0]; delete o.c; cur.free.push(o); } cur.sel = 0; }
+    cur.cnt[t]--; if (!cur.cnt[t]) delete cur.cnt[t]; if (cur.arm === t && left(t) <= 0) cur.arm = ''; render();
+  }
+  function del() {
+    var i = cur.sel && find(cur.sel); if (!i) return;
+    if (i.t === 'mini' && cur.mini.indexOf(i) > -1) { keep(true); cur.mini.splice(cur.mini.indexOf(i), 1); }
+    else if (isFree(i)) { keep(); cur.free.splice(cur.free.indexOf(i), 1); }
+    else { keep(); cur.items.splice(cur.items.indexOf(i), 1); cur.cnt[i.t] = Math.max(0, (cur.cnt[i.t] || 0) - 1); if (!cur.cnt[i.t]) delete cur.cnt[i.t]; }
+    cur.sel = 0; render();
+  }
+  function resize(t) { // another size in the same place: one less of the old size, one more of the new
+    var i = cur.sel && find(cur.sel); if (!i || i.t === t) return; keep();
+    cur.cnt[i.t] = Math.max(0, (cur.cnt[i.t] || 0) - 1); if (!cur.cnt[i.t]) delete cur.cnt[i.t]; cur.cnt[t] = (cur.cnt[t] || 0) + 1;
+    i.t = t; delete i.c; render();
+  }
+  function fill(t) { var i = cur.sel && find(cur.sel); if (!i || !isFree(i)) return; keep(); cur.free.splice(cur.free.indexOf(i), 1); if (left(t) <= 0) cur.cnt[t] = (cur.cnt[t] || 0) + 1; i.t = t; cur.items.push(i); render(); }
+  function copyFrom(key) {
+    api.ask('העתקת מיקומים', '<p>המיקומים בסקיצה הזו יוחלפו במיקומים של <strong>' + esc(mName(cur.m) + ' ' + lvName(levelOf(key))) + '</strong>.</p><p>הכמויות לא משתנות. מה שאין לו מקום שם יחכה למיקום.</p>', 'להעתיק').then(function (ok) {
+      if (!ok || !cur) { render(); return; }
+      keep(); var s = load(key), f = fit(s.items, s.free, cur.cnt); cur.items = f.items; cur.free = f.free; cur.sel = 0; cur.arm = ''; cur.msg = 'המיקומים הועתקו. אפשר לבטל ב"ביטול פעולה".'; render();
+    });
+  }
+  function reset() {
+    api.ask('להתחיל מחדש', '<p>הסקיצה תחזור למיקומים מהסקיצה הישנה ולכמויות של הקיט האחרון. המיני לד לא משתנה.</p>', 'להתחיל מחדש', true).then(function (ok) {
+      if (!ok || !cur) return; keep(); var f = fresh(cur.key); cur.items = f.items; cur.free = f.free; cur.cnt = f.cnt; cur.sel = 0; cur.arm = ''; cur.done = false; render();
+    });
+  }
+  function leave(then) {
+    if (!cur || !cur.dirty) { then(); return; }
+    api.ask('יש שינויים שלא נשמרו', '<p>לצאת בלי לשמור?</p>', 'לצאת בלי לשמור', true).then(function (ok) { if (ok) then(); });
+  }
+  function plain(l) { return l.map(function (i) { var o = { t: i.t, x: r4(i.x), y: r4(i.y) }; if (i.c) o.c = 1; return o; }); }
+  async function save() {
+    if (!cur || cur.busy) return; var e = cur, meta = api.db.collection('meta'), ref = meta.doc(docId(e.key)), mref = meta.doc(docId(e.m + '|*')), md = false;
+    e.busy = true; e.arm = ''; render();
+    try {
+      var got = await Promise.all([ref.get(), mref.get()]), a = got[0].exists ? got[0].data() : null, b = got[1].exists ? got[1].data() : null;
+      var other = a && a.at !== e.at ? a : e.miniDirty && b && b.at !== e.miniAt ? b : null;
+      if (other && !(await api.ask('הסקיצה נשמרה בינתיים', '<p>' + esc(other.byName || 'מישהו') + ' שמר את הסקיצה הזו ב-' + esc(api.fmt(other.at)) + ', אחרי שפתחתם אותה.</p><p>אם תשמרו, השמירה שלכם תחליף את שלו.</p>', 'לשמור את שלי', true))) { e.busy = false; if (cur === e) render(); return; }
+      var at = new Date().toISOString(), u = api.user(), by = { type: 'spasketch', at: at, by: u.email, byName: u.name || u.email }, bt = api.db.batch(); md = e.miniDirty;
+      var rec = Object.assign({ key: e.key, model: e.m, level: levelOf(e.key), items: plain(e.items), free: plain(e.free), cnt: Object.assign({}, e.cnt), done: !!e.done }, by), mrec = Object.assign({ key: e.m + '|*', model: e.m, items: plain(e.mini) }, by);
+      bt.set(ref, rec); if (md) bt.set(mref, mrec);
+      e.dirty = false; e.miniDirty = false; // a change made while it is being saved turns this on again
+      await bt.commit();
+      saved[e.key] = rec; e.at = at; if (md) { saved[e.m + '|*'] = mrec; e.miniAt = at; }
+      e.msg = '<span class="ok">נשמר. זו התבנית של ' + esc(mName(e.m) + ' ' + lvName(levelOf(e.key))) + ' עד שתשנו אותה שוב.</span>';
+    } catch (x) { e.dirty = true; e.miniDirty = e.miniDirty || md; e.msg = '<span class="bad">לא נשמר. בדקו את החיבור ונסו שוב.</span>'; }
+    e.busy = false; if (cur === e) render();
+  }
+
+  // ---------- events ----------
+  function onClick(ev) {
+    var b = ev.target.closest('button');
+    if (b) {
+      var d = b.dataset;
+      if (d.open) return open(d.open);
+      if (d.hi) { view.hi = view.hi === d.hi ? '' : d.hi; return render(); }
+      if (d.plus) return plus(d.plus); if (d.minus) return minus(d.minus);
+      if (d.arm) return setArm(cur.arm === d.arm ? '' : d.arm);
+      if (d.size) return resize(d.size); if (d.fill) return fill(d.fill);
+      if (d.zoom) return zoom(+d.zoom);
+      switch (d.tp) {
+        case 'close': return hide();
+        case 'list': return leave(function () { cur = null; render(true); });
+        case 'undo': return undo('undo', 'redo'); case 'redo': return undo('redo', 'undo');
+        case 'save': return save(); case 'del': return del(); case 'disarm': return setArm(''); case 'reset': return reset();
+        case 'okone': var i = find(cur.sel); if (i) { keep(); delete i.c; render(); } return;
+        case 'okall': keep(); cur.items.forEach(function (i) { delete i.c; }); return render();
+      }
+      return;
+    }
+    if (!cur || !ev.target.closest('#tpSvg') || Date.now() - lastDrag < 250) return;
+    var g = ev.target.closest('[data-id]'), it = g && find(+g.dataset.id);
+    if (cur.arm) { // a free place that is pressed takes the new item exactly there
+      var p = it && isFree(it) ? { x: it.x, y: it.y } : pt(ev), t = cur.arm;
+      place(t, p.x, p.y); if (it && isFree(it)) cur.free.splice(cur.free.indexOf(it), 1); render(); return;
+    }
+    cur.sel = it ? it.id : 0; render();
+  }
+  var lastDrag = 0;
+  function onDown(ev) {
+    if (!cur || cur.arm || ev.button > 0) return; var g = ev.target.closest('#tpSvg [data-id]'), i = g && find(+g.dataset.id); if (!i || isFree(i)) return;
+    var p = pt(ev); drag = { i: i, g: g, dx: i.x - p.x, dy: i.y - p.y, sx: ev.clientX, sy: ev.clientY, pid: ev.pointerId, ox: i.x, oy: i.y, moved: false };
+    try { $('tpSvg').setPointerCapture(ev.pointerId); } catch (e) {} ev.preventDefault();
+  }
+  function onMove(ev) {
+    if (!drag || ev.pointerId !== drag.pid) return;
+    if (!drag.moved && Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < 4) return;
+    if (!drag.moved) { drag.moved = true; keep(drag.i.t === 'mini'); }
+    var p = pt(ev); drag.i.x = Math.min(1, Math.max(0, p.x + drag.dx)); drag.i.y = Math.min(1, Math.max(0, p.y + drag.dy));
+    drag.g.setAttribute('transform', 'translate(' + (drag.i.x * W).toFixed(1) + ' ' + (drag.i.y * H()).toFixed(1) + ')');
+  }
+  function onUp(ev) {
+    if (!drag || ev.pointerId !== drag.pid) return; var d = drag; drag = null;
+    if (d.moved && ev.type === 'pointercancel') { d.i.x = d.ox; d.i.y = d.oy; cur.undo.pop(); }
+    else if (d.moved) delete d.i.c; // moved by hand = checked
+    cur.sel = d.i.id; lastDrag = Date.now(); render();
+  }
+  function onChange(ev) {
+    var id = ev.target.id, v = ev.target.value;
+    if (id === 'tpAdd' && v) plus(v); else if (id === 'tpCopy' && v) copyFrom(v);
+    else if (id === 'tpFree') { view.free = ev.target.checked; render(); }
+    else if (id === 'tpDone') { cur.done = ev.target.checked; cur.dirty = true; cur.msg = ''; render(); }
+  }
+  function onKey(ev) {
+    if (!host || host.hidden || !cur) return; var box = $('confirmBox'); if (box && !box.hidden) return;
+    var tag = (document.activeElement || {}).tagName; if (tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if ((ev.ctrlKey || ev.metaKey) && ev.code === 'KeyZ') { ev.preventDefault(); return ev.shiftKey ? undo('redo', 'undo') : undo('undo', 'redo'); }
+    if (ev.key === 'Escape') { if (cur.arm || cur.sel) { cur.arm = ''; cur.sel = 0; render(); } return; }
+    var i = cur.sel && find(cur.sel); if (!i) return;
+    if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); return del(); }
+    var m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key]; if (!m || isFree(i)) return;
+    ev.preventDefault(); keep(i.t === 'mini'); var st = 1 / widthCm(cur.m); // 1 cm
+    i.x = Math.min(1, Math.max(0, i.x + m[0] * st)); i.y = Math.min(1, Math.max(0, i.y + m[1] * st * W / H())); delete i.c; render();
+  }
+  function zoom(d) {
+    var c = $('tpCanvas'), was = view.zoom, cx = (c.scrollLeft + c.clientWidth / 2) / was, cy = (c.scrollTop + c.clientHeight / 2) / was;
+    view.zoom = d === 0 ? 1 : Math.min(6, Math.max(1, view.zoom * (d > 0 ? 1.4 : 1 / 1.4))); if (view.zoom < 1.05) view.zoom = 1;
+    size(); c.scrollLeft = cx * view.zoom - c.clientWidth / 2; c.scrollTop = cy * view.zoom - c.clientHeight / 2;
+  }
+
+  function show() { host.hidden = false; document.body.style.overflow = 'hidden'; cur = null; render(true); }
+  function hide() { leave(function () { cur = null; host.hidden = true; host.innerHTML = ''; document.body.style.overflow = ''; }); }
+  function init(a) {
+    api = a; if (host) return;
+    host = document.createElement('div'); host.className = 'overlay tp'; host.id = 'tplView'; host.hidden = true; document.body.appendChild(host);
+    host.addEventListener('click', onClick); host.addEventListener('change', onChange);
+    host.addEventListener('pointerdown', onDown); host.addEventListener('pointermove', onMove); host.addEventListener('pointerup', onUp); host.addEventListener('pointercancel', onUp);
+    document.addEventListener('keydown', onKey); window.addEventListener('resize', function () { if (cur && !host.hidden) size(); });
+    window.addEventListener('beforeunload', function (ev) { if (cur && cur.dirty) { ev.preventDefault(); ev.returnValue = ''; } });
+  }
+  // the saved templates, from the database; an open one that was not touched here follows them
+  function setSaved(list) {
+    saved = {}; list.forEach(function (d) { if (d && d.key && d.items) saved[d.key] = d; });
+    if (!host || host.hidden) return;
+    if (!cur) { render(); return; }
+    var d = saved[cur.key], m = saved[cur.m + '|*'];
+    if (!cur.dirty && !cur.busy && !drag && ((d && d.at !== cur.at) || (m && m.at !== cur.miniAt))) { var z = view.zoom, k = cur.key, arm = cur.arm; open(k); view.zoom = z; cur.arm = arm; cur.msg = 'הסקיצה עודכנה עכשיו ממחשב אחר.'; render(); }
+  }
+  function kitsChanged() { if (host && !host.hidden && !cur) render(); }
+  function isOpen() { return !!host && !host.hidden; }
+  return { init: init, show: show, isOpen: isOpen, setSaved: setSaved, kitsChanged: kitsChanged, canUse: canUse, kitCounts: kitCounts, load: load, fit: fit };
+})();

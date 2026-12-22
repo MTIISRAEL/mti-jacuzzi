@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261221-111917';
+  var APP_VERSION = '20261222-085459';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -187,6 +187,7 @@
   // Returns the clean number, '' when empty, or null when it is not a valid mobile.
   function cleanPhone(s) { var d = String(s || '').replace(/\D/g, ''); if (!d) return ''; if (/^972/.test(d)) d = '0' + d.slice(3); return /^05\d{8}$/.test(d) ? d : null; }
   var PHONE_ERR = 'טלפון הלקוח צריך להיות נייד של 10 ספרות שמתחיל ב-05, למשל 0501234567.';
+  function canTpl() { return !!(window.SpaTpl && me && isOffice() && SpaTpl.canUse(me.email)); }
   function canAct(stage) { return isAdmin() || (me && stage.roles.indexOf(me.role) > -1); }
   // jacuzzi: drawn until the customer approves; spa: until the technical review is signed off
   function canDraw(o) { return isOffice() && IDX[o.stage] <= (kindOf(o) === 'spa' ? IDX.tech : IDX.approval); }
@@ -196,7 +197,7 @@
   // being typed or drawn; otherwise it shows a bar with a button.
   var newVersion = null;
   function hardReload() { location.replace(location.pathname + '?r=' + encodeURIComponent(newVersion || Date.now()) + (TOKEN ? '&a=' + TOKEN : '')); }
-  function busyNow() { var a = document.activeElement, tag = a && a.tagName; return st.form || st.editId || st.usersOpen || !$('sketchView').hidden || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'; }
+  function busyNow() { var a = document.activeElement, tag = a && a.tagName; return st.form || st.editId || st.usersOpen || !$('sketchView').hidden || (window.SpaTpl && SpaTpl.isOpen()) || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'; }
   function checkVersion() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.v || j.v === APP_VERSION) return;
@@ -333,6 +334,7 @@
     }, function () {}));
     if (me.role !== 'agent' && !spaOnly()) unsub.push(scanQ.where('done', '==', false).onSnapshot(function (snap) { if (st.loaded) processQueue(snap); else setTimeout(function () { processQueue(snap); }, 2500); }, function () {}));
     if (me.role !== 'agent' && window.SpaKit) unsub.push(db.collection('meta').where('type', '==', 'spakit').onSnapshot(function (s) { st.kitMeta = s.docs.map(function (d) { return d.data(); }); relearn(); render(); }, function () {}));
+    if (canTpl()) unsub.push(db.collection('meta').where('type', '==', 'spasketch').onSnapshot(function (s) { SpaTpl.setSaved(s.docs.map(function (d) { return d.data(); })); }, function () {}));
     if (isOffice() && !spaOnly()) unsub.push(counterRef.onSnapshot(function (s) { var d = s.exists ? s.data() : null; st.nextSerial = d && d.serial ? d.serial : FIRST_SERIAL; showSerial(); }, function () {}));
     if (SH && !spaOnly()) SH.onStart();
     if (isOffice() && !spaOnly()) unsub.push(usersCol.onSnapshot(function (snap) { users = snap.docs.map(function (d) { return Object.assign({ email: d.id }, d.data()); }); st.usersDirty = true; render(); }, function () {}));
@@ -601,7 +603,7 @@
     if (a && ($('list').contains(a) || $('side').contains(a) || $('usersPanel').contains(a) || ($('sketchView').querySelector('#skExtra') || $('list')).contains(a)) && (a.tagName === 'INPUT')) { pending = true; return; }
     pending = false;
     var now = new Date();
-    $('newBtn').hidden = !isOffice(); $('usersBtn').hidden = !isAdmin(); $('scanBtn').hidden = me.role === 'agent' || spaOnly() || st.kind === 'shower'; $('loadListBtn').hidden = !isOffice() || spaOnly() || st.kind === 'shower'; $('shipBtn').hidden = !isOffice() || st.kind !== 'jacuzzi'; $('scanBtn').className = 'btn ' + (me.role === 'driver' || me.role === 'barkan' ? 'primary' : 'small'); applyKind();
+    $('newBtn').hidden = !isOffice(); $('usersBtn').hidden = !isAdmin(); if ($('tplBtn')) $('tplBtn').hidden = st.kind !== 'spa' || !canTpl(); $('scanBtn').hidden = me.role === 'agent' || spaOnly() || st.kind === 'shower'; $('loadListBtn').hidden = !isOffice() || spaOnly() || st.kind === 'shower'; $('shipBtn').hidden = !isOffice() || st.kind !== 'jacuzzi'; $('scanBtn').className = 'btn ' + (me.role === 'driver' || me.role === 'barkan' ? 'primary' : 'small'); applyKind();
     $('banner').hidden = me.role !== 'agent'; if (me.role === 'agent') $('banner').textContent = 'תצוגה בלבד: כאן רואים איפה כל ' + TR.word + ' של הלקוחות שלך ומתי הוא צפוי ' + (st.kind === 'shower' ? 'להיות מורכב.' : 'לרדת.');
     if (SH && SH.renderMine()) { renderUsers(); return; } // Eli (measurer): his own screen of measurements, service calls and pickups
     renderTiles(now); renderFilters(); renderForm(); renderUsers(); renderAlerts(); renderShip(); renderList(now); renderSide(now); refreshSketchSend();
@@ -729,7 +731,7 @@
       recs.push({ key: SpaKit.ownKey(p), at: at, lines: SpaKit.toBase(p, lines),
         label: (p.tubNum ? 'ספא מס\' ' + p.tubNum : titleOf(p)) + (d && !isNaN(d) ? ' · ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() : '') });
     });
-    SpaKit.learnAll(recs);
+    SpaKit.learnAll(recs); if (window.SpaTpl) SpaTpl.kitsChanged();
   }
   function learnSpaKit(o, list) {
     if (!window.SpaKit || !o.model) return;
@@ -1354,6 +1356,9 @@
   $('agentSel').addEventListener('change', function () { st.agent = this.value; render(); });
   $('stageSel').addEventListener('change', function () { var v = this.value; if (v.indexOf('loc:') === 0) { st.loc = v.slice(4); st.stageF = ''; } else { st.stageF = v; st.loc = ''; } if (v) st.tab = (STAGES[IDX[v]] || {}).wait ? 'wait' : 'open'; render(); });
   $('newBtn').addEventListener('click', function () { st.form = !st.form || !!st.editId; st.editId = null; st.usersOpen = false; $('form').innerHTML = ''; render(); if (st.form) $('nCust').focus(); });
+  // the spa sketch templates (spa-tpl.js): Meir and Kobi arrange the drilling layout of each model + level once
+  if (window.SpaTpl && $('tplBtn')) { SpaTpl.init({ db: db, esc: esc, fmt: fmt, ask: ask, user: function () { return me || {}; }, model: function (m) { return spaDrawModel(m) || {}; } });
+    $('tplBtn').addEventListener('click', function () { if (canTpl()) SpaTpl.show(); }); }
   $('usersBtn').addEventListener('click', function () { st.usersOpen = !st.usersOpen; st.form = false; st.usersDirty = true; render(); });
   $('form').addEventListener('input', function (ev) {
     if (ev.target.id !== 'nTub' || st.kind !== 'jacuzzi' || st.editId) return;
