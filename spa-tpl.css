@@ -36,6 +36,7 @@
 .tp-it { cursor: grab; touch-action: none; } .tp-it.free { cursor: pointer; touch-action: auto; } svg.arm .tp-it { cursor: crosshair; }
 .tp-it text { text-anchor: middle; font-weight: 700; font-family: Arial, sans-serif; pointer-events: none; }
 @media (max-width: 860px) { .tp-grid { grid-template-columns: minmax(0, 1fr); } .tp-main { order: -1; } .tp-side { max-height: none; } .tp-bar { flex-wrap: wrap; } }
+.tp-name i.k-bell, .tp-dot.k-bell { width: 10px; height: 18px; border-radius: 3px; margin-inline-start: 3px; background-image: repeating-linear-gradient(#fff 0 1.5px, transparent 1.5px 3.6px) !important; background-size: 6px 13px !important; background-position: center !important; background-repeat: no-repeat !important; } .tp-name i.k-bell { margin-inline-end: 3px; }
 /* deleting a sketch, and starting one for another level from the main one */
 .tp-cw { position: relative; display: grid; } .tp-cw .tp-card { padding-inline-end: 34px; }
 .tp-x { position: absolute; top: 3px; inset-inline-end: 3px; width: 32px; height: 32px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 20px; line-height: 1; border-radius: 8px; cursor: pointer; } .tp-x:hover, .tp-x:focus-visible { background: var(--bad-bg); color: var(--bad); }

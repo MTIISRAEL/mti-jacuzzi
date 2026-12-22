@@ -28,7 +28,7 @@ window.SpaTpl = (function () {
   var USERS = ['mti.israel.ltd@gmail.com', 'mti.kobi@gmail.com'];
   var BG = { '30540': 'img/spa/tpl-30540.jpg' }, FAINT = { '32100': 0.5, '31201': 0.6 };
   // printed on the fitter's sheet inside the mark, so it also reads in black and white; the jets show their size
-  var CODE = { suc: 'י2', suc15: 'י1', led: 'פ', drain: 'נ', air: 'ו', valve: 'ב', div: 'ד', ftn: 'מז', wf: 'מפ', mush: 'פט', ball: 'כד', skim: 'ס', hand: 'יד', swim: 'ש5', bell: 'מ5', sweep: 'סר', lam: 'ל', oz: 'או' };
+  var CODE = { suc: 'י2', suc15: 'י1', led: 'פ', drain: 'נ', air: 'ו', valve: 'ב', div: 'ד', ftn: 'מז', wf: 'מפ', mush: 'פט', ball: 'כד', skim: 'ס', hand: 'יד', swim: 'ש5', sweep: 'סר', lam: 'ל', oz: 'או' };
   var ONLY = { led: '48670', oz: '49216', mini: '48665' }; // always these, also when the kit template does not list them
   var LEVELS = ['אורבן', 'איזי', 'בייסיק', 'סילבר', 'גולד', 'דוא"מ', 'מיוחד', 'טיטניום'], W = 1000;
 
@@ -145,7 +145,7 @@ window.SpaTpl = (function () {
   function drillHtml() {
     return '<div class="tp-head"><div><h1>קוטרי קדיחה</h1><div class="tp-sub">ממלאים פעם אחת לכל מק"ט, במ"מ. בפתח מלבני רושמים אורך×רוחב, למשל 300×200. נשמר לבד.</div></div>' +
       '<div class="row"><span class="tp-dmsg" id="tpDmsg" role="status"></span><button class="btn" type="button" data-tp="list">חזרה לסקיצות</button></div></div><div class="tp-list">' +
-      ORDER.map(function (t) { var l = drillSkus(t); return !l.length ? '' : '<section class="tp-model"><h2><i class="tp-dot" style="background:' + T[t][2] + '"></i>' + esc(T[t][0]) + '</h2>' + l.map(function (k) {
+      ORDER.map(function (t) { var l = drillSkus(t); return !l.length ? '' : '<section class="tp-model"><h2><i class="tp-dot k-' + t + '" style="background:' + T[t][2] + '"></i>' + esc(T[t][0]) + '</h2>' + l.map(function (k) {
         return '<label class="tp-dr"><span><b>' + k + '</b> ' + esc(names()[k]) + '</span><input data-sku="' + k + '" inputmode="text" dir="ltr" maxlength="12" autocomplete="off" class="' + (drill[k] ? '' : 'miss') + '" value="' + esc(drill[k] || '') + '" aria-label="קוטר קדיחה למק&quot;ט ' + k + '"></label>'; }).join('') + '</section>'; }).join('') + '</div>';
   }
   // "63", "63.5" or "300×200" (x, X and * are read as ×); null when it is neither
@@ -189,13 +189,14 @@ window.SpaTpl = (function () {
     return { list: out, at: at, un: ORDER.filter(function (t) { return un[t]; }).map(function (t) { return un[t]; }) };
   }
   function mark(kind, i, k, hs, small) { // k: how much the picture is enlarged, so marks keep a readable size on paper
-    var cm = W / widthCm(cur.m), t = T[i.t], h = kind === 'drill' ? hs.at[i.id] : null, r = kind === 'drill' && h && !/×/.test(h.d) ? parseFloat(h.d) / 20 * cm : t[1] * cm, min = (i.t === 'mini' ? 3.4 : 10.5) * k;
+    var cm = W / widthCm(cur.m), t = T[i.t], h = kind === 'drill' ? hs.at[i.id] : null, r = kind === 'drill' && h && !/×/.test(h.d) ? parseFloat(h.d) / 20 * cm : t[1] * cm, min = (i.t === 'mini' ? 3.4 : i.t === 'bell' && kind !== 'drill' ? 7.5 : 10.5) * k;
     if (small) return '<circle r="' + (3 * k).toFixed(2) + '" fill="' + (kind === 'drill' ? '#000' : t[2]) + '" stroke="#fff" stroke-width="' + (.8 * k).toFixed(2) + '"/>';
     r = Math.max(r, min);
     if (kind === 'drill') {
       if (i.t === 'mini') return '<circle r="' + r.toFixed(2) + '" fill="' + (h ? '#000' : '#fff') + '" stroke="' + (h ? '#fff' : '#c00') + '" stroke-width="' + (.9 * k).toFixed(2) + '"/>';
       return '<circle r="' + r.toFixed(2) + '" fill="#fff" stroke="' + (h ? '#000' : '#c00') + '" stroke-width="' + (1.9 * k).toFixed(2) + '"/>' + label(h ? h.c : '?', Math.max(15 * k, r * .95), h ? '#000' : '#c00');
     }
+    if (i.t === 'bell') return harp(r, 'fill="' + t[2] + '" stroke="#000" stroke-width="' + (1 * k).toFixed(2) + '"', '#fff');
     return '<circle r="' + r.toFixed(2) + '" fill="' + t[2] + '" stroke="#000" stroke-width="' + (1 * k).toFixed(2) + '"/>' + (i.t === 'mini' || i.t === 'blow' ? '' : label(NUM[i.t] || CODE[i.t] || '', Math.max((NUM[i.t] ? 15 : 11.5) * k, r * .85), /^(j2|j3|led|air)$/.test(i.t) ? '#000' : '#fff'));
   }
   function label(s, f, c) { return '<text y="' + (f * .36).toFixed(2) + '" font-size="' + f.toFixed(2) + '" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" fill="' + c + '">' + esc(s) + '</text>'; }
@@ -218,7 +219,7 @@ window.SpaTpl = (function () {
       hs.un.forEach(function (u) { rows.push('<tr class="un"><td class="s">' + sign('<circle r="' + (u.t === 'mini' ? 4 : 11) + '" fill="#fff" stroke="#c00" stroke-width="1.9"/>' + (u.t === 'mini' ? '' : label('?', 15, '#c00'))) + '</td><td>' + esc(T[u.t][0]) + ' · ' + (u.two ? 'שני קטרים שונים בקיט' : u.skus.length ? 'חסר קוטר' : 'לא בקיט') + (u.skus.length ? ' (' + u.skus.map(esc).join(', ') + ')' : '') + '</td><td class="q">' + u.n + '</td></tr>'); });
     } else ORDER.forEach(function (t) {
       var n = t === 'mini' ? nOf(t) : Math.max(cur.cnt[t] || 0, nOf(t)), l = k.by[t] || []; if (!n) return;
-      var sum = l.reduce(function (s, x) { return s + x.q; }, 0), sg = sign(t === 'mini' || t === 'blow' ? '<circle r="' + (t === 'mini' ? 4 : 7) + '" fill="' + T[t][2] + '" stroke="#000"/>' : '<circle r="11.5" fill="' + T[t][2] + '" stroke="#000"/>' + label(NUM[t] || CODE[t] || '', NUM[t] ? 15 : 11.5, /^(j2|j3|led|air)$/.test(t) ? '#000' : '#fff'));
+      var sum = l.reduce(function (s, x) { return s + x.q; }, 0), sg = sign(t === 'bell' ? harp(7.6, 'fill="' + T[t][2] + '" stroke="#000"', '#fff') : t === 'mini' || t === 'blow' ? '<circle r="' + (t === 'mini' ? 4 : 7) + '" fill="' + T[t][2] + '" stroke="#000"/>' : '<circle r="11.5" fill="' + T[t][2] + '" stroke="#000"/>' + label(NUM[t] || CODE[t] || '', NUM[t] ? 15 : 11.5, /^(j2|j3|led|air)$/.test(t) ? '#000' : '#fff'));
       if (!l.length) l = [{ sku: '', q: n, n: T[t][0] }];
       l.forEach(function (x) { rows.push('<tr><td class="s">' + sg + '</td><td>' + esc(x.n || T[t][0]) + '</td><td class="k">' + esc(x.sku || 'לא בקיט') + '</td><td class="q">' + (x.q || n) + '</td></tr>'); });
       if (t === 'mini') return; if (sum && sum !== n) warn.push(T[t][0] + ': בסקיצה ' + n + ', בקיט ' + sum + '.');
@@ -257,14 +258,21 @@ window.SpaTpl = (function () {
   function H() { var s = seed().s[cur.m]; return W * s[1] / s[0]; }
   function rad(t) { return Math.max(T[t][1] * W / widthCm(cur.m), t === 'mini' ? 3.4 : 5.5); }
 
+  // the wide swim jet that is called a harmonica (Meir, 22/12/2026): long across the current, about 20×9 cm, with two rows of openings
+  function harp(r, attrs, holes) {
+    var w = r * .7, h = r * 1.56, s = '<rect x="' + (-w).toFixed(2) + '" y="' + (-h).toFixed(2) + '" width="' + (2 * w).toFixed(2) + '" height="' + (2 * h).toFixed(2) + '" rx="' + (w * .42).toFixed(2) + '" ' + attrs + '/>';
+    if (holes) for (var k = 0; k < 6; k++) [-1, 1].forEach(function (c) { s += '<rect x="' + (c * w * .37 - w * .24).toFixed(2) + '" y="' + (h * (-.76 + k * .26)).toFixed(2) + '" width="' + (w * .48).toFixed(2) + '" height="' + (h * .17).toFixed(2) + '" fill="' + holes + '"/>'; });
+    return s;
+  }
+  function body(t, r, attrs, holes) { return t === 'bell' ? harp(r, attrs, holes) : '<circle r="' + r.toFixed(2) + '" ' + attrs + '/>'; }
   function itemSvg(i, free) {
     var x = (i.x * W).toFixed(1), y = (i.y * H()).toFixed(1), r = rad(i.t), on = cur.sel === i.id, t = T[i.t], hi = view.hi === i.t;
-    var h = '<g class="tp-it' + (free ? ' free' : '') + '" data-id="' + i.id + '" transform="translate(' + x + ' ' + y + ')"><title>' + esc(t[0]) + (free ? ': מקום פנוי' : '') + '</title><circle r="' + (r + 5).toFixed(1) + '" fill="transparent"/>';
-    if (free) h += '<circle r="' + r.toFixed(1) + '" fill="#fff" fill-opacity=".6" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3"/>';
-    else h += '<circle r="' + r.toFixed(1) + '" fill="' + t[2] + '" fill-opacity=".92" stroke="#fff" stroke-width="1.4"/>';
+    var h = '<g class="tp-it' + (free ? ' free' : '') + '" data-id="' + i.id + '" transform="translate(' + x + ' ' + y + ')"><title>' + esc(t[0]) + (free ? ': מקום פנוי' : '') + '</title>' + body(i.t, r + 5, 'fill="transparent"');
+    if (free) h += body(i.t, r, 'fill="#fff" fill-opacity=".6" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3"');
+    else h += body(i.t, r, 'fill="' + t[2] + '" fill-opacity=".92" stroke="#fff" stroke-width="1.4"', '#fff');
     if (NUM[i.t]) h += '<text y="' + (Math.min(r, 13) * .36).toFixed(1) + '" font-size="' + Math.min(r * 1.15, 15).toFixed(1) + '" fill="' + (free ? '#dc2626' : i.t === 'j5' ? '#fff' : '#111') + '">' + NUM[i.t] + '</text>';
-    if (i.c && !free) h += '<circle r="' + (r + 2.6).toFixed(1) + '" fill="none" stroke="#ea580c" stroke-width="2.2" stroke-dasharray="5 3"/>';
-    if (on || hi) h += '<circle r="' + (r + 4.5).toFixed(1) + '" fill="none" stroke="' + (on ? '#0284c7' : '#111') + '" stroke-width="2.6"/>';
+    if (i.c && !free) h += body(i.t, r + 2.6, 'fill="none" stroke="#ea580c" stroke-width="2.2" stroke-dasharray="5 3"');
+    if (on || hi) h += body(i.t, r + 4.5, 'fill="none" stroke="' + (on ? '#0284c7' : '#111') + '" stroke-width="2.6"');
     return h + '</g>';
   }
   // free places of the kinds this spa has, and of jets; the others (a waterfall, a fountain) show while that kind is being placed
@@ -277,7 +285,7 @@ window.SpaTpl = (function () {
   function rowHtml(t) {
     var kit = kitCounts(cur.key), n = cur.cnt[t] || 0, l = left(t), s = cur.sel && find(cur.sel), on = s && s.t === t && !isFree(s);
     if (t === 'mini') { n = cur.mini.length; l = 0; }
-    return '<li class="tp-row' + (on ? ' on' : '') + (cur.arm === t ? ' arm' : '') + '"><button type="button" class="tp-name' + (view.hi === t ? ' hi' : '') + '" data-hi="' + t + '" title="הדגשה בשרטוט"><i style="background:' + T[t][2] + '"></i><span>' + esc(T[t][0]) +
+    return '<li class="tp-row' + (on ? ' on' : '') + (cur.arm === t ? ' arm' : '') + '"><button type="button" class="tp-name' + (view.hi === t ? ' hi' : '') + '" data-hi="' + t + '" title="הדגשה בשרטוט"><i class="k-' + t + '" style="background:' + T[t][2] + '"></i><span>' + esc(T[t][0]) +
       (t === 'mini' ? '<small>אותו דבר בכל הרמות של ' + esc(mName(cur.m)) + '</small>' : (kit[t] || 0) !== n ? '<small>בקיט האחרון: ' + (kit[t] || 0) + '</small>' : '') + '</span></button>' +
       '<span class="tp-step"><button type="button" data-minus="' + t + '" aria-label="פחות ' + esc(T[t][0]) + '"' + (n ? '' : ' disabled') + '>−</button><b>' + n + '</b><button type="button" data-plus="' + t + '" aria-label="עוד ' + esc(T[t][0]) + '">+</button></span>' +
       '<span class="tp-put">' + (l > 0 || cur.arm === t ? '<button type="button" class="btn small' + (cur.arm === t ? ' primary' : '') + '" data-arm="' + t + '">' + (cur.arm === t ? (t === 'mini' ? 'סיום' : 'לחצו בשרטוט') : 'למקם ' + l) + '</button>' : t === 'mini' && !n ? '<small>אין עדיין</small>' : '<em>✓</em>') + '</span></li>';
