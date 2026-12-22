@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261222-141242';
+  var APP_VERSION = '20261222-142725';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -817,6 +817,13 @@
       at: new Date().toISOString(), by: me.email, byName: me.name || me.email };
     write(o.id, function () { return col.doc(o.id).update({ spaKit: k, kitExtra: [] }); });
   }
+  // every handle has two holes and a mini LED in each (Meir, 22/12/2026): changing the number of handles changes the mini LEDs by two per handle
+  function handLeds(was, lines) {
+    var n = function (l) { return l.reduce(function (s, x) { return s + (x.sku === '46520' || x.sku === '46515' ? +x.q || 0 : 0); }, 0); }, d = 2 * (n(lines) - n(was)); if (!d) return lines;
+    var m = lines.find(function (x) { return x.sku === '48665'; });
+    if (m) m.q = Math.max(0, (+m.q || 0) + d); else if (d > 0) lines.push({ sku: '48665', n: SpaKit.nameOf('48665'), q: d });
+    return lines;
+  }
   function spaCurCopy(o) { return spaKitCur(o).concat((o.spaKit ? [] : (o.kitExtra || []))).map(function (l) { return { sku: l.sku || '', n: l.n, q: +l.q || 0 }; }); }
   // decided after the sale, not in the order form: where the spa is fitted (Barkan or Ashdod, keeps changing) and how it is installed (cladding is skipped unless above ground).
   // The office or Kobi set them with buttons on the card, until the stage that depends on them starts.
@@ -1237,7 +1244,7 @@
   // spa kit: a quantity typed in, or another base template chosen
   function onKitChange(ev) {
     var t = ev.target, o;
-    if (t.dataset.skq && (o = find(t.dataset.skq))) { var l = spaCurCopy(o), i = +t.dataset.i, v = Math.max(0, parseInt(t.value, 10) || 0); if (!l[i] || l[i].q === v) return; l[i].q = v; saveSpaKit(o, l); }
+    if (t.dataset.skq && (o = find(t.dataset.skq))) { var l = spaCurCopy(o), i = +t.dataset.i, v = Math.max(0, parseInt(t.value, 10) || 0); if (!l[i] || l[i].q === v) return; l[i].q = v; saveSpaKit(o, handLeds(spaCurCopy(o), l)); }
     else if (t.dataset.skbase && (o = find(t.dataset.skbase))) { var b = t.value, ser = o.spaKit ? o.spaKit.series : '';
       var go = function () { saveSpaKit(o, SpaKit.gen(o, b, ser), b, ser); };
       if (o.spaKit && o.spaKit.lines) ask('להחליף את קיט הבסיס?', orderLine(o) + '<p>הרשימה תיבנה מחדש לפי ' + esc(b ? SpaKit.baseLabel(b) : 'ריק') + '. השינויים הידניים יימחקו.</p>', 'כן, להחליף').then(function (ok) { if (ok) go(); else render(); });
@@ -1284,12 +1291,12 @@
         if (kindOf(o) === 'spa' && o.stage === TR.kitStage && ex && ex.kitList) learnSpaKit(o, ex.kitList); });
     })(o, nx, cur); }
     else if (d.kitadd && (o = find(d.kitadd))) { var kn = $('kn-' + o.id).value.trim().slice(0, 80), kq = parseInt($('kq-' + o.id).value, 10) || 1, ks = $('ks-' + o.id).value.trim().slice(0, 20); if (!kn) return; document.activeElement && document.activeElement.blur(); write(o.id, function () { return col.doc(o.id).update({ kitExtra: (o.kitExtra || []).concat([{ n: kn, q: kq, sku: ks }]) }); }); }
-    else if (d.skdel && (o = find(d.skdel))) { var l1 = spaCurCopy(o); l1.splice(+d.i, 1); saveSpaKit(o, l1); }
+    else if (d.skdel && (o = find(d.skdel))) { var l1 = spaCurCopy(o); l1.splice(+d.i, 1); saveSpaKit(o, handLeds(spaCurCopy(o), l1)); }
     else if (d.skadd && (o = find(d.skadd))) { var raw = $('ska-' + o.id).value.trim(), aq = parseInt($('skaq-' + o.id).value, 10) || 1; if (!raw) return;
       var mm = /^(\d{4,6})\b/.exec(raw), sku = mm ? mm[1] : '', nm = sku ? (SpaKit.nameOf(sku) || raw.replace(/^\d+\s*·?\s*/, '') || sku) : raw.slice(0, 80);
-      var l2 = spaCurCopy(o), ex = sku && l2.find(function (l) { return l.sku === sku; }); if (ex) ex.q += aq; else l2.push({ sku: sku, n: nm, q: aq }); document.activeElement && document.activeElement.blur(); saveSpaKit(o, l2); }
+      var l2 = spaCurCopy(o), ex = sku && l2.find(function (l) { return l.sku === sku; }); if (ex) ex.q += aq; else l2.push({ sku: sku, n: nm, q: aq }); document.activeElement && document.activeElement.blur(); saveSpaKit(o, handLeds(spaCurCopy(o), l2)); }
     else if (d.skser && (o = find(d.skser))) { saveSpaKit(o, SpaKit.swap(spaCurCopy(o), d.s).lines, null, d.s); }
-    else if (d.skback && (o = find(d.skback))) { var pl = spaProposal(o).find(function (l) { return (l.sku || l.n) === d.k; }); if (!pl) return; var l3 = spaCurCopy(o); l3.push({ sku: pl.sku, n: pl.n, q: pl.q }); saveSpaKit(o, l3); }
+    else if (d.skback && (o = find(d.skback))) { var pl = spaProposal(o).find(function (l) { return (l.sku || l.n) === d.k; }); if (!pl) return; var l3 = spaCurCopy(o); l3.push({ sku: pl.sku, n: pl.n, q: pl.q }); saveSpaKit(o, handLeds(spaCurCopy(o), l3)); }
     else if (d.later && (o = find(d.later)) && (d.f === 'equipLoc' || d.f === 'install')) { if (o[d.f] === d.v) return; var up = {}; up[d.f] = d.v; write(o.id, function () { return col.doc(o.id).update(up); }); }
     else if (d.skreset && (o = find(d.skreset))) { if (st.armReset !== o.id) { st.armReset = o.id; render(); setTimeout(function () { if (st.armReset === o.id) { st.armReset = null; render(); } }, 3500); return; }
       st.armReset = null; write(o.id, function () { return col.doc(o.id).update({ spaKit: null }); }); }

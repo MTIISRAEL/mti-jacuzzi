@@ -28,7 +28,7 @@ window.SpaTpl = (function () {
   var USERS = ['mti.israel.ltd@gmail.com', 'mti.kobi@gmail.com'];
   var BG = { '30540': 'img/spa/tpl-30540.jpg' }, FAINT = { '32100': 0.5, '31201': 0.6 };
   // printed on the fitter's sheet inside the mark, so it also reads in black and white; the jets show their size
-  var CODE = { suc: 'י2', suc15: 'י1', led: 'פ', drain: 'נ', air: 'ו', valve: 'ב', div: 'ד', ftn: 'מז', wf: 'מפ', mush: 'פט', ball: 'כד', skim: 'ס', hand: 'יד', swim: 'ש5', sweep: 'סר', lam: 'ל', oz: 'או' };
+  var CODE = { suc: 'י2', suc15: 'י1', led: 'פ', drain: 'נ', air: 'ו', valve: 'ב', div: 'ד', ftn: 'מז', wf: 'מפ', mush: 'פט', ball: 'כד', skim: 'ס', swim: 'ש5', sweep: 'סר', lam: 'ל', oz: 'או' };
   var ONLY = { led: '48670', oz: '49216', mini: '48665' }; // always these, also when the kit template does not list them
   var LEVELS = ['אורבן', 'איזי', 'בייסיק', 'סילבר', 'גולד', 'דוא"מ', 'מיוחד', 'טיטניום'], W = 1000;
 
@@ -67,7 +67,7 @@ window.SpaTpl = (function () {
   function isCopy(key) { return !!(off[key] || (saved[key] && saved[key].copy) || (!seed().l[key] && !saved[key])); }
   function hasKit(key) { return !!(window.SpaKit && SpaKit.BASE[key]); }
   function kitKey(key) { return hasKit(key) ? key : mainOf(modelOf(key), key) || key; }
-  function item(t, x, y, c) { var o = { id: ++seq, t: t, x: x, y: y }; if (c) o.c = 1; return o; }
+  function item(t, x, y, c, dx, dy) { var o = { id: ++seq, t: t, x: x, y: y }; if (c) o.c = 1; if (dx != null) { o.dx = dx; o.dy = dy; } return o; } // dx, dy: a handle's half length, from its middle to a hole
   function minis(m) {
     var d = saved[m + '|*'], l = d ? d.items : (seed().m[m] || []).map(function (p) { return { x: p[0], y: p[1] }; });
     return l.map(function (p) { return item('mini', p.x, p.y); });
@@ -78,7 +78,7 @@ window.SpaTpl = (function () {
     var s = seed().l[key], from = key, mn = isCopy(key) ? mainOf(modelOf(key), key) : '';
     if (mn) { var x = load(mn); return fit(x.items, x.free, hasKit(key) ? kitCounts(key) : x.cnt); }
     if (!s) { from = Object.keys(seed().l).find(function (k) { return modelOf(k) === modelOf(key); }); s = from ? seed().l[from] : { p: [], f: [] }; } // a level that is new in the system starts from another level of the model
-    return fit(s.p.map(function (p) { return item(p[0], p[1], p[2], p[3]); }), s.f.map(function (p) { return item(p[0], p[1], p[2]); }), kitCounts(key));
+    return fit(s.p.map(function (p) { return item(p[0], p[1], p[2], p[3], p[4], p[5]); }), s.f.map(function (p) { return item(p[0], p[1], p[2]); }), kitCounts(key));
   }
   function fit(items, free, cnt) {
     var out = [], spare = free.slice(), n = {};
@@ -95,7 +95,7 @@ window.SpaTpl = (function () {
   }
   function load(key) {
     var d = saved[key], x;
-    if (d) x = { items: d.items.map(function (i) { return item(i.t, i.x, i.y, i.c); }), free: (d.free || []).map(function (i) { return item(i.t, i.x, i.y); }), cnt: Object.assign({}, d.cnt) };
+    if (d) x = { items: d.items.map(function (i) { return item(i.t, i.x, i.y, i.c, i.dx, i.dy); }), free: (d.free || []).map(function (i) { return item(i.t, i.x, i.y, 0, i.dx, i.dy); }), cnt: Object.assign({}, d.cnt) };
     else x = fresh(key);
     return x;
   }
@@ -181,8 +181,8 @@ window.SpaTpl = (function () {
     var g = {}, un = {};
     placed().forEach(function (i) {
       var ds = [], l = k.by[i.t] || []; l.forEach(function (x) { var d = drill[x.sku] || ''; if (ds.indexOf(d) < 0) ds.push(d); });
-      if (ds.length === 1 && ds[0]) { (g[ds[0]] = g[ds[0]] || { d: ds[0], n: 0, mini: true, of: [] }); g[ds[0]].n++; g[ds[0]].of.push(i.id); if (i.t !== 'mini') g[ds[0]].mini = false; }
-      else (un[i.t] = un[i.t] || { t: i.t, n: 0, of: [], skus: l.map(function (x) { return x.sku; }), two: ds.filter(Boolean).length > 1 }).n++, un[i.t].of.push(i.id);
+      if (ds.length === 1 && ds[0]) { (g[ds[0]] = g[ds[0]] || { d: ds[0], n: 0, mini: true, of: [] }); g[ds[0]].n += i.t === 'hand' ? 2 : 1; g[ds[0]].of.push(i.id); if (i.t !== 'mini') g[ds[0]].mini = false; }
+      else (un[i.t] = un[i.t] || { t: i.t, n: 0, of: [], skus: l.map(function (x) { return x.sku; }), two: ds.filter(Boolean).length > 1 }).n += i.t === 'hand' ? 2 : 1, un[i.t].of.push(i.id);
     });
     var out = Object.keys(g).map(function (d) { return g[d]; }).sort(function (a, b) { return parseFloat(b.d) - parseFloat(a.d); }), at = {};
     out.forEach(function (x, j) { x.c = 'ABCDEFGHJKLMNPQRSTUVWXYZ'[j] || '*'; x.of.forEach(function (id) { at[id] = x; }); });
@@ -190,6 +190,11 @@ window.SpaTpl = (function () {
   }
   function mark(kind, i, k, hs, small) { // k: how much the picture is enlarged, so marks keep a readable size on paper
     var cm = W / widthCm(cur.m), t = T[i.t], h = kind === 'drill' ? hs.at[i.id] : null, r = kind === 'drill' && h && !/×/.test(h.d) ? parseFloat(h.d) / 20 * cm : t[1] * cm, min = (i.t === 'mini' ? 3.4 : i.t === 'bell' && kind !== 'drill' ? 7.5 : 10.5) * k;
+    if (i.t === 'hand') { // both holes; between them a thin line on the driller's sheet, and the bar itself on the fitter's
+      var hd = half(i), col = h ? '#000' : '#c00'; r = small ? 3 * k : Math.max(r, kind === 'drill' ? 10.5 * k : 7 * k);
+      if (kind !== 'drill') return handle(hd, r, small ? '#fff' : '#000', +(.9 * k).toFixed(2));
+      return bar(hd, 'stroke="' + col + '" stroke-width="' + (1.2 * k).toFixed(2) + '" stroke-dasharray="' + (5 * k).toFixed(1) + ' ' + (4 * k).toFixed(1) + '"') + two(hd, function (x, y) { return small ? dot(x, y, r, 'fill="#000" stroke="#fff"') : dot(x, y, r, 'fill="#fff" stroke="' + col + '" stroke-width="' + (1.9 * k).toFixed(2) + '"') + '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')">' + label(h ? h.c : '?', Math.max(15 * k, r * .95), col) + '</g>'; });
+    }
     if (small) return '<circle r="' + (3 * k).toFixed(2) + '" fill="' + (kind === 'drill' ? '#000' : t[2]) + '" stroke="#fff" stroke-width="' + (.8 * k).toFixed(2) + '"/>';
     r = Math.max(r, min);
     if (kind === 'drill') {
@@ -216,12 +221,12 @@ window.SpaTpl = (function () {
     if (kind === 'drill') {
       if (hs.un.length) warn.push('חסר קוטר לקדחים שמסומנים ב־? באדום.');
       rows = hs.list.map(function (x) { return '<tr><td class="s">' + sign(x.mini ? '<circle r="4" fill="#000"/>' : '<circle r="11" fill="#fff" stroke="#000" stroke-width="1.9"/>' + label(x.c, 15, '#000')) + '</td><td class="d"><bdi dir="ltr">' + esc(x.d) + '</bdi> מ"מ</td><td class="q">' + x.n + '</td></tr>'; });
-      hs.un.forEach(function (u) { rows.push('<tr class="un"><td class="s">' + sign('<circle r="' + (u.t === 'mini' ? 4 : 11) + '" fill="#fff" stroke="#c00" stroke-width="1.9"/>' + (u.t === 'mini' ? '' : label('?', 15, '#c00'))) + '</td><td>' + esc(T[u.t][0]) + ' · ' + (u.two ? 'שני קטרים שונים בקיט' : u.skus.length ? 'חסר קוטר' : 'לא בקיט') + (u.skus.length ? ' (' + u.skus.map(esc).join(', ') + ')' : '') + '</td><td class="q">' + u.n + '</td></tr>'); });
+      hs.un.forEach(function (u) { rows.push('<tr class="un"><td class="s">' + sign('<circle r="' + (u.t === 'mini' ? 4 : 11) + '" fill="#fff" stroke="#c00" stroke-width="1.9"/>' + (u.t === 'mini' ? '' : label('?', 15, '#c00'))) + '</td><td>' + esc(T[u.t][0]) + (u.t === 'hand' ? ' (2 חורים לכל אחת)' : '') + ' · ' + (u.two ? 'שני קטרים שונים בקיט' : u.skus.length ? 'חסר קוטר' : 'לא בקיט') + (u.skus.length ? ' (' + u.skus.map(esc).join(', ') + ')' : '') + '</td><td class="q">' + u.n + '</td></tr>'); });
     } else ORDER.forEach(function (t) {
-      var n = t === 'mini' ? nOf(t) : Math.max(cur.cnt[t] || 0, nOf(t)), l = k.by[t] || []; if (!n) return;
-      var sum = l.reduce(function (s, x) { return s + x.q; }, 0), sg = sign(t === 'bell' ? harp(7.6, 'fill="' + T[t][2] + '" stroke="#000"', '#fff') : t === 'mini' || t === 'blow' ? '<circle r="' + (t === 'mini' ? 4 : 7) + '" fill="' + T[t][2] + '" stroke="#000"/>' : '<circle r="11.5" fill="' + T[t][2] + '" stroke="#000"/>' + label(NUM[t] || CODE[t] || '', NUM[t] ? 15 : 11.5, /^(j2|j3|led|air)$/.test(t) ? '#000' : '#fff'));
+      var hl = 2 * Math.max(cur.cnt.hand || 0, nOf('hand')), n = t === 'mini' ? nOf(t) + hl : Math.max(cur.cnt[t] || 0, nOf(t)), l = k.by[t] || []; if (!n) return;
+      var sum = l.reduce(function (s, x) { return s + x.q; }, 0), sg = sign(t === 'hand' ? handle([8, 0], 4.4, '#000', .8) : t === 'bell' ? harp(7.6, 'fill="' + T[t][2] + '" stroke="#000"', '#fff') : t === 'mini' || t === 'blow' ? '<circle r="' + (t === 'mini' ? 4 : 7) + '" fill="' + T[t][2] + '" stroke="#000"/>' : '<circle r="11.5" fill="' + T[t][2] + '" stroke="#000"/>' + label(NUM[t] || CODE[t] || '', NUM[t] ? 15 : 11.5, /^(j2|j3|led|air)$/.test(t) ? '#000' : '#fff'));
       if (!l.length) l = [{ sku: '', q: n, n: T[t][0] }];
-      l.forEach(function (x) { rows.push('<tr><td class="s">' + sg + '</td><td>' + esc(x.n || T[t][0]) + '</td><td class="k">' + esc(x.sku || 'לא בקיט') + '</td><td class="q">' + (x.q || n) + '</td></tr>'); });
+      l.forEach(function (x) { rows.push('<tr><td class="s">' + sg + '</td><td>' + esc(x.n || T[t][0]) + (t === 'mini' && hl ? '<br>' + nOf('mini') + ' מסביב, ' + hl + ' בידיות' : '') + '</td><td class="k">' + esc(x.sku || 'לא בקיט') + '</td><td class="q">' + (x.q || n) + '</td></tr>'); });
       if (t === 'mini') return; if (sum && sum !== n) warn.push(T[t][0] + ': בסקיצה ' + n + ', בקיט ' + sum + '.');
     });
     if (a > 1.7) { // a long swim spa: the whole on top, and the part with the seats enlarged below it
@@ -265,9 +270,28 @@ window.SpaTpl = (function () {
     return s;
   }
   function body(t, r, attrs, holes) { return t === 'bell' ? harp(r, attrs, holes) : '<circle r="' + r.toFixed(2) + '" ' + attrs + '/>'; }
+  // a handle is one bar with two holes, and a mini LED goes into each hole (Meir, 22/12/2026)
+  function half(i) { // until its ends are dragged: 95 cm (measured on the Endless photo), along the nearest wall
+    if (i.dx != null) return [i.dx * W, i.dy * H()];
+    var l = 47.5 * W / widthCm(cur.m); return Math.min(i.x, 1 - i.x) * W < Math.min(i.y, 1 - i.y) * H() ? [0, l] : [l, 0];
+  }
+  function two(d, f) { return f(-d[0], -d[1], -1) + f(d[0], d[1], 1); }
+  function bar(d, attrs) { return '<line x1="' + (-d[0]).toFixed(1) + '" y1="' + (-d[1]).toFixed(1) + '" x2="' + d[0].toFixed(1) + '" y2="' + d[1].toFixed(1) + '" stroke-linecap="round" ' + attrs + '/>'; }
+  function dot(x, y, r, attrs) { return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(2) + '" ' + attrs + '/>'; }
+  function handle(d, r, edge, w) { return bar(d, 'stroke="' + edge + '" stroke-width="' + (r * .8 + 2 * w).toFixed(2) + '"') + bar(d, 'stroke="' + T.hand[2] + '" stroke-width="' + (r * .8).toFixed(2) + '"') + two(d, function (x, y) { return dot(x, y, r, 'fill="' + T.hand[2] + '" stroke="' + edge + '" stroke-width="' + w + '"') + dot(x, y, r * .5, 'fill="' + T.mini[2] + '" stroke="#fff" stroke-width="' + (w * .7).toFixed(2) + '"'); }); }
+  function handSvg(i, free, r, on, hi) {
+    var d = half(i), h = '';
+    if (on || hi) h += bar(d, 'stroke="' + (on ? '#0284c7' : '#111') + '" stroke-width="' + (2 * r + 9).toFixed(1) + '"') + bar(d, 'stroke="#fff" stroke-width="' + (2 * r + 4).toFixed(1) + '"');
+    h += bar(d, 'stroke="transparent" stroke-width="' + (2 * r + 6).toFixed(1) + '"');
+    if (free) h += bar(d, 'stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3"') + two(d, function (x, y) { return dot(x, y, r, 'fill="#fff" fill-opacity=".6" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3"'); });
+    else h += handle(d, r, '#fff', 1.4) + (i.c ? two(d, function (x, y) { return dot(x, y, r + 2.6, 'fill="none" stroke="#ea580c" stroke-width="2.2" stroke-dasharray="5 3"'); }) : '') + two(d, function (x, y, e) { return dot(x, y, Math.max(r + 3, 11), 'fill="transparent" data-end="' + e + '"'); });
+    return h;
+  }
   function itemSvg(i, free) {
     var x = (i.x * W).toFixed(1), y = (i.y * H()).toFixed(1), r = rad(i.t), on = cur.sel === i.id, t = T[i.t], hi = view.hi === i.t;
-    var h = '<g class="tp-it' + (free ? ' free' : '') + '" data-id="' + i.id + '" transform="translate(' + x + ' ' + y + ')"><title>' + esc(t[0]) + (free ? ': מקום פנוי' : '') + '</title>' + body(i.t, r + 5, 'fill="transparent"');
+    var h = '<g class="tp-it' + (free ? ' free' : '') + '" data-id="' + i.id + '" transform="translate(' + x + ' ' + y + ')"><title>' + esc(t[0]) + (free ? ': מקום פנוי' : '') + '</title>';
+    if (i.t === 'hand') return h + handSvg(i, free, r, on, hi) + '</g>';
+    h += body(i.t, r + 5, 'fill="transparent"');
     if (free) h += body(i.t, r, 'fill="#fff" fill-opacity=".6" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3"');
     else h += body(i.t, r, 'fill="' + t[2] + '" fill-opacity=".92" stroke="#fff" stroke-width="1.4"', '#fff');
     if (NUM[i.t]) h += '<text y="' + (Math.min(r, 13) * .36).toFixed(1) + '" font-size="' + Math.min(r * 1.15, 15).toFixed(1) + '" fill="' + (free ? '#dc2626' : i.t === 'j5' ? '#fff' : '#111') + '">' + NUM[i.t] + '</text>';
@@ -280,13 +304,14 @@ window.SpaTpl = (function () {
   function svgInner() {
     var big = cur.items.slice().sort(function (a, b) { return T[b.t][1] - T[a.t][1]; });
     return '<image href="' + (BG[cur.m] || 'img/spa/' + cur.m + '.jpg') + '" x="0" y="0" width="' + W + '" height="' + H().toFixed(1) + '" preserveAspectRatio="none" opacity="' + (FAINT[cur.m] || .85) + '"/>' +
-      (view.free ? cur.free.filter(seen).map(function (i) { return itemSvg(i, true); }).join('') : '') + big.map(function (i) { return itemSvg(i); }).join('') + cur.mini.map(function (i) { return itemSvg(i); }).join('');
+      (view.free ? cur.free.filter(seen).map(function (i) { return itemSvg(i, true); }).join('') : '') + big.filter(function (i) { return i.t !== 'hand'; }).concat(cur.mini, big.filter(function (i) { return i.t === 'hand'; })).map(function (i) { return itemSvg(i); }).join(''); // handles last, so that a mini LED beside them does not cover their ends
   }
   function rowHtml(t) {
     var kit = kitCounts(cur.key), n = cur.cnt[t] || 0, l = left(t), s = cur.sel && find(cur.sel), on = s && s.t === t && !isFree(s);
     if (t === 'mini') { n = cur.mini.length; l = 0; }
     return '<li class="tp-row' + (on ? ' on' : '') + (cur.arm === t ? ' arm' : '') + '"><button type="button" class="tp-name' + (view.hi === t ? ' hi' : '') + '" data-hi="' + t + '" title="הדגשה בשרטוט"><i class="k-' + t + '" style="background:' + T[t][2] + '"></i><span>' + esc(T[t][0]) +
-      (t === 'mini' ? '<small>אותו דבר בכל הרמות של ' + esc(mName(cur.m)) + '</small>' : (kit[t] || 0) !== n ? '<small>בקיט האחרון: ' + (kit[t] || 0) + '</small>' : '') + '</span></button>' +
+      (t === 'hand' ? '<small>2 חורים לכל ידית, ומיני לד בכל חור</small>' : '') +
+      (t === 'mini' ? '<small>אותו דבר בכל הרמות של ' + esc(mName(cur.m)) + (cur.cnt.hand ? '. ועוד ' + 2 * cur.cnt.hand + ' בידיות' : '') + '</small>' : (kit[t] || 0) !== n ? '<small>בקיט האחרון: ' + (kit[t] || 0) + '</small>' : '') + '</span></button>' +
       '<span class="tp-step"><button type="button" data-minus="' + t + '" aria-label="פחות ' + esc(T[t][0]) + '"' + (n ? '' : ' disabled') + '>−</button><b>' + n + '</b><button type="button" data-plus="' + t + '" aria-label="עוד ' + esc(T[t][0]) + '">+</button></span>' +
       '<span class="tp-put">' + (l > 0 || cur.arm === t ? '<button type="button" class="btn small' + (cur.arm === t ? ' primary' : '') + '" data-arm="' + t + '">' + (cur.arm === t ? (t === 'mini' ? 'סיום' : 'לחצו בשרטוט') : 'למקם ' + l) + '</button>' : t === 'mini' && !n ? '<small>אין עדיין</small>' : '<em>✓</em>') + '</span></li>';
   }
@@ -298,7 +323,7 @@ window.SpaTpl = (function () {
       var opts = (JETS.indexOf(i.t) > -1 ? JETS : [i.t]);
       return '<strong>מקום פנוי</strong><span>לשים כאן:</span>' + opts.map(function (t) { return '<button class="btn small' + (left(t) > 0 ? ' primary' : '') + '" type="button" data-fill="' + t + '">' + esc(T[t][0]) + '</button>'; }).join('') + '<button class="btn small danger" type="button" data-tp="del">להסיר את הסימון</button>';
     }
-    return '<strong>' + esc(T[i.t][0]) + '</strong>' + (JETS.indexOf(i.t) > -1 ? '<span>להחליף ל:</span>' + JETS.filter(function (t) { return t !== i.t; }).map(function (t) { return '<button class="btn small" type="button" data-size="' + t + '">' + NUM[t] + '"</button>'; }).join('') : '') +
+    return '<strong>' + esc(T[i.t][0]) + '</strong>' + (i.t === 'hand' ? '<span>גוררים את האמצע כדי להזיז, ואת החורים בקצוות כדי לשנות אורך וכיוון.</span>' : '') + (JETS.indexOf(i.t) > -1 ? '<span>להחליף ל:</span>' + JETS.filter(function (t) { return t !== i.t; }).map(function (t) { return '<button class="btn small" type="button" data-size="' + t + '">' + NUM[t] + '"</button>'; }).join('') : '') +
       (i.c ? '<button class="btn small" type="button" data-tp="okone">המיקום נכון</button>' : '') + '<button class="btn small danger" type="button" data-tp="del">מחיקה</button>';
   }
   function editHtml() {
@@ -378,7 +403,7 @@ window.SpaTpl = (function () {
     if (!cur || !cur.dirty) { then(); return; }
     api.ask('יש שינויים שלא נשמרו', '<p>לצאת בלי לשמור?</p>', 'לצאת בלי לשמור', true).then(function (ok) { if (ok) then(); });
   }
-  function plain(l) { return l.map(function (i) { var o = { t: i.t, x: r4(i.x), y: r4(i.y) }; if (i.c) o.c = 1; return o; }); }
+  function plain(l) { return l.map(function (i) { var o = { t: i.t, x: r4(i.x), y: r4(i.y) }; if (i.c) o.c = 1; if (i.dx != null) { o.dx = r4(i.dx); o.dy = r4(i.dy); } return o; }); }
   async function save() {
     if (!cur || cur.busy) return; var e = cur, meta = api.db.collection('meta'), ref = meta.doc(docId(e.key)), mref = meta.doc(docId(e.m + '|*')), md = false;
     e.busy = true; e.arm = ''; render();
@@ -430,19 +455,23 @@ window.SpaTpl = (function () {
   var lastDrag = 0;
   function onDown(ev) {
     if (!cur || cur.arm || ev.button > 0) return; var g = ev.target.closest('#tpSvg [data-id]'), i = g && find(+g.dataset.id); if (!i || isFree(i)) return;
-    var p = pt(ev); drag = { i: i, g: g, dx: i.x - p.x, dy: i.y - p.y, sx: ev.clientX, sy: ev.clientY, pid: ev.pointerId, ox: i.x, oy: i.y, moved: false };
+    var p = pt(ev); drag = { i: i, g: g, dx: i.x - p.x, dy: i.y - p.y, sx: ev.clientX, sy: ev.clientY, pid: ev.pointerId, ox: i.x, oy: i.y, odx: i.dx, ody: i.dy, end: 0, moved: false };
+    var en = i.t === 'hand' && ev.target.closest('[data-end]'); if (en) { var hf = half(i), e = drag.end = +en.dataset.end; drag.fx = i.x - e * hf[0] / W; drag.fy = i.y - e * hf[1] / H(); } // one end is dragged, the other one stays
     try { $('tpSvg').setPointerCapture(ev.pointerId); } catch (e) {} ev.preventDefault();
   }
   function onMove(ev) {
     if (!drag || ev.pointerId !== drag.pid) return;
     if (!drag.moved && Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < 4) return;
     if (!drag.moved) { drag.moved = true; keep(drag.i.t === 'mini'); }
-    var p = pt(ev); drag.i.x = Math.min(1, Math.max(0, p.x + drag.dx)); drag.i.y = Math.min(1, Math.max(0, p.y + drag.dy));
+    var p = pt(ev), it = drag.i;
+    if (drag.end) { if (Math.hypot((p.x - drag.fx) * W, (p.y - drag.fy) * H()) < 12 * W / widthCm(cur.m)) return; it.x = (p.x + drag.fx) / 2; it.y = (p.y + drag.fy) / 2; it.dx = drag.end * (p.x - drag.fx) / 2; it.dy = drag.end * (p.y - drag.fy) / 2; }
+    else { it.x = Math.min(1, Math.max(0, p.x + drag.dx)); it.y = Math.min(1, Math.max(0, p.y + drag.dy)); }
+    if (it.t === 'hand') { var sv = itemSvg(it); drag.g.innerHTML = sv.slice(sv.indexOf('>') + 1, -4); }
     drag.g.setAttribute('transform', 'translate(' + (drag.i.x * W).toFixed(1) + ' ' + (drag.i.y * H()).toFixed(1) + ')');
   }
   function onUp(ev) {
     if (!drag || ev.pointerId !== drag.pid) return; var d = drag; drag = null;
-    if (d.moved && ev.type === 'pointercancel') { d.i.x = d.ox; d.i.y = d.oy; cur.undo.pop(); }
+    if (d.moved && ev.type === 'pointercancel') { d.i.x = d.ox; d.i.y = d.oy; if (d.odx == null) { delete d.i.dx; delete d.i.dy; } else { d.i.dx = d.odx; d.i.dy = d.ody; } cur.undo.pop(); }
     else if (d.moved) delete d.i.c; // moved by hand = checked
     cur.sel = d.i.id; lastDrag = Date.now(); render();
   }

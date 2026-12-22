@@ -68,3 +68,4 @@
   #printArea .tp-sg { width: 6.6mm; height: 6.6mm; display: block; margin: 0 auto; direction: ltr; }
   #printArea .tp-tb .q { font-size: 12pt; text-align: center; width: 1%; white-space: nowrap; } #printArea .tp-tb .d { font-size: 14pt; font-weight: 800; } #printArea .tp-tb .k { font-weight: 700; direction: ltr; text-align: center; width: 1%; white-space: nowrap; }
 }
+.tp-name i.k-hand, .tp-dot.k-hand { width: 16px; height: 7px; border-radius: 4px; }
