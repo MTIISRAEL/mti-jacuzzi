@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261222-143523';
+  var APP_VERSION = '20261225-120118';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -337,6 +337,11 @@
     if (canTpl()) unsub.push(db.collection('meta').where('type', '==', 'spasketch').onSnapshot(function (s) { SpaTpl.setSaved(s.docs.map(function (d) { return d.data(); })); }, function () {}), db.collection('meta').doc('spadrill').onSnapshot(function (s) { SpaTpl.setDrill(s.exists ? s.data().d : {}); }, function () {}));
     if (isOffice() && !spaOnly()) unsub.push(counterRef.onSnapshot(function (s) { var d = s.exists ? s.data() : null; st.nextSerial = d && d.serial ? d.serial : FIRST_SERIAL; showSerial(); }, function () {}));
     if (SH && !spaOnly()) SH.onStart();
+    // the Barkan orders in Integral: requests and the office computer that prepares and sends them (barkan/worker.py)
+    if (isOffice() && !spaOnly()) {
+      unsub.push(db.collection('erpOrders').onSnapshot(function (s) { st.erp = {}; s.docs.forEach(function (d) { st.erp[d.id] = d.data(); }); render(); }, function () {}));
+      unsub.push(db.collection('meta').doc('erpOffice').onSnapshot(function (s) { st.erpOffice = s.exists ? s.data() : null; render(); }, function () {}));
+    }
     if (isOffice() && !spaOnly()) unsub.push(usersCol.onSnapshot(function (snap) { users = snap.docs.map(function (d) { return Object.assign({ email: d.id }, d.data()); }); st.usersDirty = true; render(); }, function () {}));
     render();
   }
@@ -450,6 +455,7 @@
     h += sendBox(o, '');
     if (f.unknown) return h + '<div class="issue warn">המסך הזה פועל בגרסה ישנה ולא מכיר את השלב של ההזמנה. <button class="btn small" type="button" data-reload="1">רענון</button></div></div>';
     if (!del) h += kitHtml(o, f);
+    h += erpHtml(o);
     h += rcvHtml(o);
     if (!del && canWrite()) {
       h += '<div class="who">מי מעדכן עכשיו: ' + (missOpen(o) && !tubSent(o) ? 'משרד / מחסן אשדוד: לשלוח את האמבטיה לברקן' : f.s.who) + '</div>';
@@ -552,6 +558,7 @@
         fSel('nModel', 'דגם אמבטיה', MODELS.map(function (m) { return [m.code, (m.name || m.code) + ' · ' + m.dims]; }), v('model'), 'בחירת דגם') +
         fSel('nSys', 'מערכת', [['BASIC', 'BASIC'], ['TITANIUM', 'TITANIUM'], ['אחר', 'אחר']], v('system') || 'BASIC') + agentSel +
         fInp('nPhone', 'טלפון הלקוח (נייד, 05XXXXXXXX)', v('phone'), ' inputmode="tel" dir="ltr" maxlength="16" placeholder="05XXXXXXXX"') + fInp('nEmail', 'מייל הלקוח', v('custEmail'), ' type="email" dir="ltr"') +
+        fSel('nTubColor', 'גוון אמבטיה', TUB_COLORS, v('tubColor') || 'לבן') +
         fChk('nPanel', 'הלקוח הזמין פאנל', v('panel')) + addonsForm(v);
     }
     h += '<label class="wide" for="nNotes">הערות<textarea id="nNotes" rows="2">' + esc(v('notes')) + '</textarea></label></div>' +
@@ -848,6 +855,41 @@
   function kitNow(o) { var d = kitDraft(o); return d.length || !(o.kitList && o.kitList.length) ? d : o.kitList; }
   function kitDraft(o) { var l = kitBase(o); return l.concat((o.kitExtra || []).map(function (x, i) { return { n: x.n, q: x.q, sku: x.sku || '', extra: i }; })); }
   function skuHtml(x) { return x.sku ? '<span class="sku">מק"ט ' + esc(x.sku) + '</span>' : ''; }
+  // ---------- the Barkan orders in Integral (Meir, 25/12/2026) ----------
+  // Instead of Shuri typing them: the kit order and the tub order (tub + support bed) for customer 2992, prepared by the
+  // office computer as drafts, shown here, and sent to Integral only after someone in the office approves them here.
+  var TUB_COLORS = [['לבן', 'לבן'], ['פרגמון', 'פרגמון'], ['צבע', 'צבע']];
+  function erpKit(o) { var l = o.kitList && o.kitList.length && IDX[o.stage] > IDX.kit ? o.kitList : kitNow(o); return l.map(function (x) { return { sku: x.sku || '', n: x.n, q: +x.q || 0 }; }).filter(function (x) { return x.q > 0; }); }
+  function erpOffline() { var s = st.erpOffice && st.erpOffice.seen; var t = s && s.toDate ? s.toDate().getTime() : 0; return Date.now() - t > 3 * 60 * 1000; }
+  function erpDraftHtml(title, d) {
+    return '<div class="erp-d"><strong>' + title + ' · טיוטה ' + esc(d.draft) + '</strong><table class="erp-t"><thead><tr><th>מק"ט</th><th>פריט</th><th>כמות</th><th>מחיר</th><th>סה"כ</th></tr></thead><tbody>' +
+      (d.lines || []).map(function (x) { return '<tr><td>' + esc(x.code) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.q) + '</td><td>' + esc(x.price) + '</td><td>' + esc(x.total) + '</td></tr>'; }).join('') +
+      '</tbody></table><div class="who">' + 'לפני מע"מ ' + esc(d.totalEx) + ' ₪ · כולל מע"מ ' + esc(d.totalInc) + ' ₪</div>' +
+      ((d.warnings || []).length ? '<ul class="skwarn">' + d.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+  }
+  function erpHtml(o) {
+    if (kindOf(o) !== 'jacuzzi' || !isOffice() || IDX[o.stage] < IDX.kit) return '';
+    var id = esc(o.id), r = (st.erp || {})[o.id], busy = st.busy[o.id] ? ' disabled' : '', h = '<div class="kitbox erpbox"><strong>הזמנות לברקן באינטגרל</strong>';
+    if (o.erp && (o.erp.kit || o.erp.tub)) return h + '<div class="rcv-ok">✓ נפתחו באינטגרל' + (o.erp.kit ? ' · קיט: הזמנה ' + esc(o.erp.kit) : '') + (o.erp.tub ? ' · אמבטיה: הזמנה ' + esc(o.erp.tub) : '') + '</div></div>';
+    var off = erpOffline() ? '<div class="issue warn">המחשב במשרד לא מחובר עכשיו, אז ההזמנות יוכנו כשהוא יחזור.</div>' : '';
+    var s = r && r.status;
+    if (s === 'new' || s === 'working') return h + '<div class="who">⏳ המחשב במשרד מכין את ההזמנות…</div>' + off + '</div>';
+    if (s === 'approved' || s === 'sending') return h + '<div class="who">⏳ נשלח לאינטגרל…</div>' + off + '</div>';
+    if (s === 'draft') {
+      var dr = r.drafts || {};
+      h += (r.note ? '<div class="issue warn">' + esc(r.note) + '</div>' : '') + (dr.kit ? erpDraftHtml('הזמנת קיט', dr.kit) : '') + (dr.tub ? erpDraftHtml('הזמנת אמבטיה', dr.tub) : '<div class="who">אמבטיה: מהמלאי בברקן, בלי הזמנה.</div>');
+      return h + '<div class="row"><button class="btn primary" type="button" data-erpok="' + id + '"' + busy + '>אישור ושליחה לאינטגרל</button><button class="btn" type="button" data-erpdel="' + id + '"' + busy + '>ביטול</button></div>' + off + '</div>';
+    }
+    if (s === 'error') h += '<div class="issue bad">' + esc(r.error || 'משהו השתבש') + '</div>' + (r.sent && (r.sent.kit || r.sent.tub) ? '<div class="who">כבר נפתחו: ' + [r.sent.kit ? 'קיט ' + esc(r.sent.kit) : '', r.sent.tub ? 'אמבטיה ' + esc(r.sent.tub) : ''].filter(Boolean).join(' · ') + '</div>' : '');
+    var kit = erpKit(o), noSku = kit.filter(function (x) { return !x.sku; });
+    var tubLine = o.rcvTub && o.rcvTub.stock ? 'אמבטיה: מהמלאי בברקן, בלי הזמנה.' : 'אמבטיה ' + esc(mname(o.model)) + (sideOf(o) ? ' · ' + esc(sideTxt(o)) : '') + ' · ' + esc(o.tubColor || 'לבן') + ' + מיטת תמיכה';
+    h += '<div class="who">קיט: ' + kit.length + ' פריטים · ' + tubLine + '</div>';
+    if (noSku.length) h += '<div class="issue warn">שורות בלי מק"ט לא נכנסות להזמנה: ' + noSku.map(function (x) { return esc(x.n); }).join(', ') + '. מוסיפים מק"ט או מסירים אותן מהקיט.</div>';
+    if (s === 'error' && /אמבטיה|ידנית/.test(r.error || '')) h += '<div class="row"><label for="erpTub-' + id + '">מק"ט אמבטיה</label><input id="erpTub-' + id + '" class="skuin" inputmode="numeric" autocomplete="off" value="' + esc((r && r.tubCode) || '') + '"></div>';
+    h += '<div class="row"><button class="btn" type="button" data-erpgo="' + id + '"' + (busy || (noSku.length || !kit.length || !o.tubNum ? ' disabled' : '')) + '>' + (s === 'error' ? 'לנסות שוב' : 'הכנת ההזמנות לברקן') + '</button></div>';
+    if (!o.tubNum) h += '<div class="who">חסר מספר סידורי.</div>';
+    return h + '<div class="who">המחשב במשרד מכין טיוטות. שום דבר לא נכנס לאינטגרל לפני שמאשרים כאן.</div>' + off + '</div>';
+  }
   function kitLi(x) { return '<li><span class="q">' + esc(x.q) + '</span><span class="n">' + esc(x.n) + skuHtml(x) + '</span></li>'; }
   function kitHtml(o, f) {
     var id = esc(o.id), k = f.s.k, h = '';
@@ -1328,6 +1370,16 @@
       ask('ביטול הקבלה', orderLine(o) + '<p>' + (part === 'rcvTub' ? 'האמבטיה' : 'הקיט') + ' יסומן שוב כ"עוד לא התקבל".</p>', 'כן, לבטל').then(function (ok) { if (!ok) return; var x = {}; x[part] = null; write(o.id, function () { return col.doc(o.id).update(x); }); });
     })(o, d.part);
     else if (d.kitprint && (o = find(d.kitprint))) printKit(o);
+    else if (d.erpgo && (o = find(d.erpgo))) { var old = (st.erp || {})[o.id] || {}, tc = $('erpTub-' + o.id), sd = o.sketch && o.sketch.side;
+      var req = { orderId: o.id, serial: o.tubNum || '', model: o.model || '', side: MODEL[o.model] && MODEL[o.model].sides ? (sd === 'R' || sd === 'L' ? sd : '') : '', color: o.tubColor || 'לבן',
+        noTub: !!(o.rcvTub && o.rcvTub.stock), tubCode: tc ? tc.value.replace(/\D/g, '').slice(0, 10) : (old.tubCode || ''), kit: erpKit(o), status: 'new', error: '', note: '',
+        sent: old.sent || {}, at: new Date().toISOString(), by: me.email, byName: me.name || me.email };
+      if (old.sent && old.sent.kit) req.kit = []; // the kit order is already in Integral: only the tub is left
+      write(o.id, function () { return db.collection('erpOrders').doc(o.id).set(req); }); }
+    else if (d.erpok && (o = find(d.erpok))) (function (o) { var r = (st.erp || {})[o.id]; if (!r || r.status !== 'draft') return; var dr = r.drafts || {};
+      ask('לשלוח לאינטגרל?', orderLine(o) + '<p>' + [dr.kit ? 'הזמנת קיט · ' + dr.kit.totalInc + ' ₪ כולל מע"מ' : '', dr.tub ? 'הזמנת אמבטיה · ' + dr.tub.totalInc + ' ₪ כולל מע"מ' : ''].filter(Boolean).join('<br>') + '</p><p class="who">ההזמנות ייפתחו באינטגרל ללקוח 2992 (ברקן). אי אפשר לבטל אותן מכאן, רק באינטגרל.</p>', 'כן, לשלוח').then(function (ok) {
+        if (ok) write(o.id, function () { return db.collection('erpOrders').doc(o.id).update({ status: 'approved', approvedTotals: { kit: dr.kit ? dr.kit.totalInc : 0, tub: dr.tub ? dr.tub.totalInc : 0 }, approvedBy: me.name || me.email, approvedAt: new Date().toISOString() }); }); }); })(o);
+    else if (d.erpdel && (o = find(d.erpdel))) write(o.id, function () { return db.collection('erpOrders').doc(o.id).delete(); });
     else if (d.stk && (o = find(d.stk))) printStickers(o, d.parts.split(','));
     else if (d.skprint && (o = find(d.skprint))) printSketch(o);
     else if (d.skipappr && (o = find(d.skipappr))) (function (o) { ask('דילוג על אישור הלקוח', orderLine(o) + stepLine(STAGES[IDX[o.stage]].n, STAGES[IDX.kit].n) +
@@ -1392,7 +1444,7 @@
         delivery: val('nDelivery'), controller: val('nController'), jetSeries: val('nJetSer'), lightSides: parseInt(val('nLights'), 10) || 0,
         touch4: on('nTouch4'), ozone: on('nOzone') || !!(window.SpaKit && SpaKit.ozoneStd({ equipName: en })), uv: on('nUv'), wifi: on('nWifi'), waterfall: on('nWaterfall'), blower: on('nBlower'),
         acc: SPA.accessories.filter(function (a, k) { return on('nAcc' + k); }).map(function (a) { return a[0]; }) });
-    } else Object.assign(d, { system: val('nSys'), custEmail: val('nEmail'), panel: on('nPanel'),
+    } else Object.assign(d, { system: val('nSys'), custEmail: val('nEmail'), panel: on('nPanel'), tubColor: val('nTubColor') || 'לבן',
       tap: val('nTap'), tapFin: val('nTapFin'), pillow: val('nPillow'), pillowColor: val('nPillowColor'), pillowQty: Math.max(1, Math.min(4, parseInt(val('nPillowQty'), 10) || 1)), waste: val('nWaste') });
     return d;
   }
