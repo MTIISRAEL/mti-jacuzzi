@@ -1,0 +1,3 @@
+-keepclassmembers class il.co.mti.tracking.MainActivity$Bridge { @android.webkit.JavascriptInterface <methods>; }
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }
