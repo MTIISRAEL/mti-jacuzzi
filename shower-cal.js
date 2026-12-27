@@ -15,6 +15,7 @@
   // ---------- permission ----------
   function token() { try { var t = JSON.parse(sessionStorage.getItem('mtiCal') || 'null'); return t && t.exp > Date.now() + 60000 ? t.t : null; } catch (e) { return null; } }
   async function connect() {
+    if (window.MTIApp) { state.err = 'את היומן מחברים מהמחשב, לא מהאפליקציה בטלפון.'; c().render(); return; }
     var p = new firebase.auth.GoogleAuthProvider(); p.addScope(SCOPE); p.setCustomParameters({ login_hint: c().me().email });
     try {
       var r = await firebase.auth().currentUser.reauthenticateWithPopup(p), t = r.credential && r.credential.accessToken;

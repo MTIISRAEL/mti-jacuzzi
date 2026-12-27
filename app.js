@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261227-185237';
+  var APP_VERSION = '20261227-190354';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -277,7 +277,7 @@
   function show(view) { ['loginView', 'noAccessView', 'appView', 'scanView'].forEach(function (v) { $(v).hidden = v !== view; }); }
   $('scanLoginBtn').addEventListener('click', function () { show('loginView'); $('loginBtn').click(); });
   // Inside our Android app (android/): Google does not allow its web sign-in in an app, so the phone's own account picker is used and hands us a Google token
-  var APP = window.MTIApp || null, WEB_CLIENT = '__WEB_CLIENT__';
+  var APP = window.MTIApp || null, WEB_CLIENT = '78905589092-824ak4jm83sjvrrlm6f4mupqh3r6cd14.apps.googleusercontent.com';
   if (APP) {
     window.print = function () { APP.print(document.title); };
     window.MTISignedIn = function (t) { auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(t)).catch(function () { $('loginErr').textContent = 'הכניסה לא הצליחה. נסו שוב.'; }); };
