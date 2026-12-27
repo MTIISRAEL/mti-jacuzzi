@@ -21,3 +21,23 @@ jobs:
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); cp $BT/lib/apksigner.jar out/
           cd out && git init -q -b android-build && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "build ${{ github.sha }}"
           git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} android-build
+  # opens the app on a virtual phone and leaves screenshots and the log in the branch "android-test"
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: android-build, path: b }
+      - uses: actions/checkout@v4
+        with: { path: src }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          keytool -genkeypair -keystore t.p12 -storetype PKCS12 -storepass testtest -alias t -keyalg RSA -validity 30 -dname CN=t
+          java -jar b/apksigner.jar sign --ks t.p12 --ks-pass pass:testtest --out t.apk b/app-release-unsigned.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, script: bash src/android/try.sh }
+      - if: always()
+        run: |
+          mkdir -p out && cd out && git init -q -b android-test && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm test --allow-empty
+          git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} android-test

@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261227-131001';
+  var APP_VERSION = '20261227-185237';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -276,8 +276,25 @@
   }
   function show(view) { ['loginView', 'noAccessView', 'appView', 'scanView'].forEach(function (v) { $(v).hidden = v !== view; }); }
   $('scanLoginBtn').addEventListener('click', function () { show('loginView'); $('loginBtn').click(); });
+  // Inside our Android app (android/): Google does not allow its web sign-in in an app, so the phone's own account picker is used and hands us a Google token
+  var APP = window.MTIApp || null, WEB_CLIENT = '__WEB_CLIENT__';
+  if (APP) {
+    window.print = function () { APP.print(document.title); };
+    window.MTISignedIn = function (t) { auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(t)).catch(function () { $('loginErr').textContent = 'הכניסה לא הצליחה. נסו שוב.'; }); };
+    window.MTISignFailed = function (c) { if (c !== 'cancel') $('loginErr').textContent = 'הכניסה עם Google לא הצליחה בטלפון הזה (' + c + ').'; };
+  }
+  // the phone's Back button in the app: closes the top thing that is open. false: nothing is open, so the app goes to the background
+  window.MTIBack = function () {
+    var vis = function (sel) { return [].filter.call(document.querySelectorAll(sel), function (e) { return e.offsetParent || e.getClientRects().length; })[0]; };
+    var b = vis('#confirmBox [data-cf="0"]') || vis('[data-tp="list"]') || vis('[data-tp="close"]') || vis('#skClose') || vis('[data-wfclose]') || vis('[data-scan="close"]');
+    if (b) { b.click(); return true; }
+    if (st.form || st.editId) { ask('לצאת מהטופס?', '<p>מה שלא נשמר יימחק.</p>', 'יציאה', true).then(function (ok) { if (ok) { st.form = false; st.editId = null; render(); } }); return true; }
+    if (st.usersOpen || st.shipOpen || st.openId) { st.usersOpen = st.shipOpen = false; st.openId = null; render(); return true; }
+    return false;
+  };
   $('loginBtn').addEventListener('click', async function () {
     $('loginErr').textContent = '';
+    if (APP) { APP.signIn(WEB_CLIENT); return; }
     var provider = new firebase.auth.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
     try { await auth.signInWithPopup(provider); }
     catch (e) {
@@ -286,7 +303,7 @@
       $('loginErr').textContent = 'הכניסה לא הצליחה. נסו שוב.';
     }
   });
-  function logout() { unsub.forEach(function (u) { u(); }); unsub = []; me = null; auth.signOut(); }
+  function logout() { unsub.forEach(function (u) { u(); }); unsub = []; me = null; if (APP) APP.signOut(); auth.signOut(); }
   $('scanBtn').addEventListener('click', function () { openScanner(); });
   $('loadListBtn').addEventListener('click', printLoadList);
   $('shipBtn').addEventListener('click', function () { st.shipOpen = !st.shipOpen; st.form = false; st.usersOpen = false; render(); if (st.shipOpen) window.scrollTo({ top: 0, behavior: 'smooth' }); });
