@@ -65,8 +65,7 @@
       '<div class="wf-grid">' +
       '<label>חדר<input data-k="room" value="' + esc(s.room) + '" placeholder="למשל: הורים"></label>' +
       SH.sizeFields(s, 'data-k') +
-      '<label>צבע פרזול<select data-k="finish">' + SH.keepOpts(SH.FINISH, s.finish, 'בחירה') + '</select></label>' +
-      '<label>סוג זכוכית<select data-k="glass">' + SH.keepOpts(SH.GLASS, s.glass, 'בחירה') + '</select></label>' +
+      choiceHtml(s, 'finish', 'צבע פרזול', SH.FINISH) + choiceHtml(s, 'glass', 'סוג זכוכית', SH.GLASS) +
       '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>' +
       '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
       // the top view and the elevation side by side: the tablet is used in landscape (Meir, 14/12/2026)
@@ -89,6 +88,25 @@
       (t ? ' · ' + esc(/^\d+$/.test(t.k) ? 'MTI-' + t.k + ' ' + t.n : t.n) : '') + '</span>' +
       '<span class="wf-hstat' + (m.length ? '' : ' ok') + '">' + (m.length ? (t ? 'חסרות ' + m.length + ' מידות' : 'עוד לא נבחר דגם') : '✓ כל המידות מולאו') + '</span>';
   }
+  // glass type and hardware colour: the customer may not have decided on the spot, or is weighing two (or three) up. The measurer
+  // finishes anyway; the office closes it with the customer, then sends the whole order for approval by WhatsApp (Meir, 28/12/2026)
+  var UNDECIDED = '?', WEIGHING = '?2';
+  function choiceHtml(s, k, label, list) {
+    var v = s[k], opts = function (cur) { return SH.keepOpts(list, cur, 'בחירה'); };
+    var h = '<label>' + label + '<select data-k="' + k + '">' + opts(v === UNDECIDED || v === WEIGHING ? '' : v) +
+      '<option value="' + WEIGHING + '"' + (v === WEIGHING ? ' selected' : '') + '>הלקוח מתלבט…</option><option value="' + UNDECIDED + '"' + (v === UNDECIDED ? ' selected' : '') + '>הלקוח עוד לא החליט</option></select></label>';
+    if (v === WEIGHING) h += ['A', 'B', 'C'].map(function (n, i) { return '<label>' + (i === 0 ? 'מתלבט בין' : i === 1 ? 'לבין' : 'או (לא חובה)') + '<select data-k="' + k + n + '">' + opts(s[k + n]) + '</select></label>'; }).join('');
+    return h;
+  }
+  function openIn(s) { return [s.glass, s.finish].some(function (v) { return v === UNDECIDED || v === WEIGHING; }); }
+  function anyOpen() { return F.showers.some(function (x) { return openIn(x.s); }); }
+  // into the order: glass '' and glassOpen { opts: [...] } (empty: not decided); back into the form when it is opened again
+  function packChoice(s) { ['glass', 'finish'].forEach(function (k) {
+    var v = s[k], o = null;
+    if (v === WEIGHING) o = { opts: ['A', 'B', 'C'].map(function (n) { return s[k + n]; }).filter(Boolean) }; else if (v === UNDECIDED) o = { opts: [] };
+    if (o) s[k] = ''; s[k + 'Open'] = o; ['A', 'B', 'C'].forEach(function (n) { delete s[k + n]; }); }); }
+  function unpackChoice(s) { ['glass', 'finish'].forEach(function (k) { var o = s[k + 'Open']; if (!o || s[k]) return;
+    s[k] = o.opts && o.opts.length ? WEIGHING : UNDECIDED; (o.opts || []).forEach(function (v, i) { s[k + 'ABC'[i]] = v; }); }); }
   // the panels, lettered as in the Designer: the width (empty = the side shared equally, as the Designer's "auto"),
   // and, only when needed, a slope or a cut (notch) as in the Designer's advanced panel options
   function partsHtml(i) {
@@ -170,8 +188,10 @@
       (sg.at ? '<div class="stamp">נחתם ' + (sg.mode === 'link' ? 'בקישור' : 'בטאבלט') + ' · ' + esc(sg.name || '') + '</div>' : '<div class="wf-lbl">חתימה</div><div class="wf-pad sig"><canvas width="900" height="300" id="wfSig"></canvas></div><div class="row"><button class="btn small" type="button" data-wfsigclear="1">ניקוי החתימה</button></div>') +
       '<p class="who">הלקוח לא נמצא? "שליחה ללקוח לחתימה" שומר את הטופס ופותח WhatsApp עם קישור שבו הלקוח קורא ומאשר מהטלפון.</p></section>';
     h += '<div class="wf-actions"><div id="wfMsg" class="who" role="status"></div>' +
-      '<button class="btn primary big" type="button" data-wfsave="sign">' + (sg.at ? 'שמירה וסיום המדידה' : 'הלקוח חתם, שמירה וסיום') + '</button>' +
-      (sg.at ? '' : '<button class="btn big" type="button" data-wfsave="link">שליחה ללקוח לחתימה ב-WhatsApp</button>') +
+      (anyOpen() ? '<div class="wf-open">הלקוח עוד לא בחר הכול. המשרד יסגור איתו את הבחירה וישלח לו את ההזמנה לאישור ב-WhatsApp.</div>' +
+        '<button class="btn primary big" type="button" data-wfsave="sign">סיום המדידה (הבחירות עוברות למשרד)</button>'
+      : '<button class="btn primary big" type="button" data-wfsave="sign">' + (sg.at ? 'שמירה וסיום המדידה' : 'הלקוח חתם, שמירה וסיום') + '</button>' +
+      (sg.at ? '' : '<button class="btn big" type="button" data-wfsave="link">שליחה ללקוח לחתימה ב-WhatsApp</button>')) +
       '<button class="btn" type="button" data-wfsave="draft">שמירת טיוטה (בלי לסיים)</button></div>' +
       '</div>';
     return h;
@@ -255,10 +275,12 @@
     var list = (o.showers && o.showers.length ? o.showers : [{}]);
     var nMeas = o.form && o.form.n != null ? o.form.n : (o.form ? list.length : 0);
     F.showers = list.map(function (s, si) { s = Object.assign({}, s); if (Array.isArray(s.pv)) s.pv = s.pv.map(function (v) { v = Object.assign({}, v); if (v.wa) { delete v.w; delete v.wa; } return v; }); if (si >= nMeas) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
+      unpackChoice(s);
       return { s: s, sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
     F.v = {}; b.innerHTML = ''; draw(); b.scrollTop = 0;
   }
   function onFormChange(ev) {
+    if (ev.target.closest('[data-k="glass"],[data-k="finish"]')) { readFields(); draw(); return; } // weighing up: show the choices
     var st = ev.target.closest('[data-k="tpl"],[data-k="mir"]');
     if (st) { var sx = F.showers[+st.closest('.wf-sh').dataset.i]; readFields(); if (sx) sx.s.pv = []; draw(); return; }
     var inp = ev.target.closest('[data-wfphoto]'); if (!inp) return;
@@ -294,15 +316,16 @@
     var miss = mode === 'draft' || nc ? [] : missing();
     if (miss.length) { F.check = true; draw();
       msg('חסר למלא: ' + miss.join(' · ')); var bad = box().querySelector('.wf :invalid'); if (bad) bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    if (mode === 'sign' && !signed && !nc && (!F.sig || F.sig.empty())) { msg('חסרה חתימה. מחתימים את הלקוח, או שולחים לו קישור לחתימה.'); return; }
-    if (mode === 'sign' && !signed && !nc && !v.wfSignName) { msg('חסר שם החותם.'); return; }
+    var open = anyOpen();
+    if (mode === 'sign' && !signed && !nc && !open && (!F.sig || F.sig.empty())) { msg('חסרה חתימה. מחתימים את הלקוח, או שולחים לו קישור לחתימה.'); return; }
+    if (mode === 'sign' && !signed && !nc && !open && !v.wfSignName) { msg('חסר שם החותם.'); return; }
     if (mode === 'link' && !o.phone) { msg('אין טלפון ללקוח בהזמנה. אפשר להוסיף אותו במשרד, או להחתים בטאבלט.'); }
     box().querySelectorAll('[data-wfsave]').forEach(function (x) { x.disabled = true; });
     try {
       msg('שומר תמונות…');
       var col = media(o), showers = [], sketches = [];
       for (var i = 0; i < F.showers.length; i++) {
-        var x = F.showers[i], s = Object.assign({}, withAuto(x.s)); delete s.sketch; delete s.photos;
+        var x = F.showers[i], s = Object.assign({}, withAuto(x.s)); delete s.sketch; delete s.photos; packChoice(s);
         s.mir = !!s.mir; if (s.tpl) { s.bw = s.dx || ''; s.d = s.dy || ''; SH.syncSides(s); } else delete s.mir; // the red dot is the width and the depth
         if (x.pad && x.pad.dirty && !x.pad.empty()) { var sd = x.pad.data(), sref = col.doc(); await sref.set({ type: 'sketch', data: sd, at: now, by: me.email }); x.sketch = { id: sref.id, data: sd }; x.pad.dirty = false; x.padDirty = false; }
         else if (x.pad && x.pad.empty()) x.sketch = null;
@@ -322,7 +345,7 @@
           changesAck: o.result && o.result.changesAck && o.result.changesNote === note ? o.result.changesAck : null },
         form: { at: now, by: me.email, byName: by, draft: mode === 'draft', n: showers.length } };
       if (!o.ordered) u.ordered = { showers: ordered, at: now };
-      if (mode === 'sign' && !signed && F.sig && !F.sig.empty()) {
+      if (mode === 'sign' && !signed && !open && F.sig && !F.sig.empty()) {
         var gref = col.doc(); await gref.set({ type: 'sig', data: F.sig.data(), at: now, by: me.email });
         u.sign = { mode: 'tablet', signer: v.wfSigner || 'customer', name: (v.wfSignName || '').slice(0, 80), at: now, media: gref.id };
       }
@@ -337,6 +360,7 @@
       if (mode === 'sign' && u.sign && o.stage === 'wApprove') { to = 'wGlass'; note = 'נחתם בטאבלט · ' + u.sign.name; }
       if (mode !== 'draft' && o.stage === 'wMeasure') {
         if (nc) { to = 'wNotClosed'; note = 'נמדד, הלקוח לא סגר'; }
+        else if (open) { to = 'wApprove'; note = 'נמדד; הלקוח עוד לא בחר הכול, המשרד סוגר איתו'; }
         else if (mode === 'sign' || signed) { to = 'wGlass'; note = 'נמדד ונחתם בטאבלט' + (u.sign ? ' · ' + u.sign.name : ''); }
         else { to = 'wApprove'; note = 'נמדד, נשלח ללקוח לחתימה'; }
       }
@@ -425,7 +449,7 @@
         : SH.hasSides(s) ? row('שמאל (מ"מ)', side(s, 'l')) + row('חזית (מ"מ)', side(s, 'b')) + row('ימין (מ"מ)', side(s, 'r')) + row('גובה (מ"מ)', s.h || '')
         : row('מידות', SH.dimsText(s));
       return '<div class="p-sh"><h2 class="p-sec">' + esc(s.room || 'מקלחון ' + (i + 1)) + ((dfp.rows[i] || {}).added ? ' · נוסף במדידה' : '') + '</h2><table class="p-kit"><tbody>' +
-        row('דגם', s.struct || '') + row('צבע פרזול', SH.canon(s.finish)) + row('סוג זכוכית', SH.canon(s.glass)) +
+        row('דגם', s.struct || '') + row('צבע פרזול', SH.openTxt(s, 'finish') || SH.canon(s.finish)) + row('סוג זכוכית', SH.openTxt(s, 'glass') || SH.canon(s.glass)) +
         row('ציפוי ננו', SH.nanoName(s) || 'ללא') + sizes + row('מערכת הזזה', s.sys || '') + row('הערות', s.notes || '') + '</tbody></table>' +
         // the parts table: no side names (Meir, 21/12/2026), the hardware one item to a line in a wide column
         (SH.panels(s).length ? '<table class="p-kit p-parts"><colgroup><col style="width:6%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:33%"></colgroup>' +
@@ -443,7 +467,25 @@
     var t = document.title; document.title = 'מדידה ' + [o.customer || o.store, o.city].filter(Boolean).join(' - '); window.print(); document.title = t;
   }
 
+  // the office sends the whole order to the customer for approval by WhatsApp, once every choice is made (Meir, 28/12/2026)
+  async function sendLink(o, btn) {
+    var c = SH.ctx(); if (!c) return;
+    if (SH.openList(o).length) { c.ask('הלקוח עוד לא בחר הכול', '<ul>' + SH.openList(o).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>', 'סגירה'); return; }
+    if (btn) btn.disabled = true;
+    try {
+      var by = {}, sketches = [], now = new Date().toISOString(), me = c.me();
+      try { (await media(o).get()).docs.forEach(function (d) { by[d.id] = d.data().data; }); } catch (e) {}
+      (o.showers || []).forEach(function (s, i) { if (s.sketch && by[s.sketch]) sketches.push({ i: i, data: by[s.sketch] }); });
+      var token = (o.wlink && o.wlink.token) || newToken(), u = { thick: o.thick || '8', measure: o.measure || {}, showers: o.showers || [], wlink: { token: token, at: now, byName: me.name || me.email, signer: 'customer' } };
+      await c.db.collection('wapprovals').doc(token).set(approvalDoc(o, u, sketches, now));
+      await c.col.doc(o.id).update({ wlink: u.wlink });
+      var ph = intl(o.phone), text = 'שלום' + (o.customer ? ' ' + o.customer : '') + ', כאן MTI. מצורפת הזמנת המקלחון אחרי המדידה. נא לעבור על הפרטים ולאשר בקישור:\n' + custLink(token);
+      if (ph) window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(text), '_blank'); else prompt('העתיקו ושלחו ללקוח:', custLink(token));
+    } catch (e) { c.ask('השליחה לא הצליחה', '<p>נסו שוב.</p>', 'סגירה'); }
+    if (btn) btn.disabled = false;
+  }
   document.addEventListener('click', function (ev) {
+    var sb = ev.target.closest('[data-wsend]'); if (sb && SH.ctx()) { var so = SH.ctx().find(sb.dataset.wsend); if (so) sendLink(so, sb); return; }
     var b = ev.target.closest('[data-wform],[data-wprint]'); if (!b || !SH.ctx()) return; var o = SH.ctx().find(b.dataset.wform || b.dataset.wprint); if (!o) return;
     if (b.dataset.wform) open(o); else printForm(o);
   });

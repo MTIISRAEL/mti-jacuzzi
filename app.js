@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261227-190354';
+  var APP_VERSION = '20261228-071436';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -1345,6 +1345,7 @@
         if (kindOf(o) === 'jacuzzi' && nx.k === 'toAshdod') ex = { tubLoc: locMark('truckA') };
         if (kindOf(o) === 'jacuzzi' && o.stage === 'toAshdod') ex = { tubLoc: locMark('ashdod') };
         if (kindOf(o) === 'shower') ex = SH.stepSave(cur.k, ask.vals, o);
+        if (ex && ex._stop) return; // a shower whose customer has not chosen everything yet does not move on
         var to = nx.k; if (ex && ex._to) { to = ex._to; delete ex._to; } // a shower measured but not closed goes to the office's follow-up list
         write(o.id, function () { return move(o, to, null, ex); });
         if (kindOf(o) === 'spa' && o.stage === TR.kitStage && ex && ex.kitList) learnSpaKit(o, ex.kitList); });

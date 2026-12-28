@@ -213,3 +213,6 @@ body.wmine .board2 { display: block; }
 #printArea .p-parts { table-layout: fixed; width: 100%; }
 #printArea .p-parts td, #printArea .p-parts th { text-align: center; vertical-align: middle; }
 #printArea .p-parts td.p-hw { text-align: right; line-height: 1.5; }
+/* the customer has not chosen everything yet (Meir, 28/12/2026) */
+.wf-open { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+.shrow label .chip { font-size: 12px; margin-inline-start: 4px; }

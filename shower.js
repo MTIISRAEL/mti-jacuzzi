@@ -236,7 +236,13 @@
     return s.w || s.h ? [s.w, s.h].filter(Boolean).join(' × ') + ' ס"מ' : '';
   }
   // one shower as plain text, in the Designer's order of things
-  function shText(s) { return [s.struct, s.sys ? 'מערכת ' + s.sys : '', dimsText(s), canon(s.glass), s.finish ? 'פרזול ' + canon(s.finish) : '', nanoName(s)].filter(Boolean).join(' · '); }
+  // a choice the customer has not made yet (Meir, 28/12/2026): glassOpen / finishOpen = { opts: [...] }, empty when not decided
+  function openTxt(s, k) { var o = s && s[k + 'Open']; if (!o || s[k]) return ''; var n = k === 'glass' ? 'זכוכית' : 'פרזול';
+    return o.opts && o.opts.length ? n + ': מתלבט ' + o.opts.map(canon).join(' / ') : n + ': עוד לא נבחר'; }
+  function openList(o) { var out = []; (o.showers || []).forEach(function (s, i) { ['glass', 'finish'].forEach(function (k) { var t = openTxt(s, k); if (t) out.push((s.room || 'מקלחון ' + (i + 1)) + ' · ' + t); }); }); return out; }
+  function glassTxt(s) { return openTxt(s, 'glass') || canon(s.glass); }
+  function finishTxt(s) { return openTxt(s, 'finish') || (s.finish ? 'פרזול ' + canon(s.finish) : ''); }
+  function shText(s) { return [s.struct, s.sys ? 'מערכת ' + s.sys : '', dimsText(s), glassTxt(s), finishTxt(s), nanoName(s)].filter(Boolean).join(' · '); }
 
   // ---------- the top view, drawn like the Designer's (back wall on top, the front at the bottom) ----------
   // Hatched walls, glass panels with their letters, a door drawn open outwards with its swing, a sliding door with its arrow,
@@ -511,8 +517,8 @@
     s = s || {};
     return '<div class="shrow">' +
       '<label>חדר<input data-f="room" autocomplete="off" placeholder="למשל: הורים" value="' + esc(s.room) + '"></label>' +
-      '<label>צבע פרזול<select data-f="finish">' + keepOpts(FINISH, s.finish, 'בחירה') + '</select></label>' +
-      '<label>סוג זכוכית<select data-f="glass">' + keepOpts(GLASS, s.glass, 'בחירה') + '</select></label>' +
+      '<label>צבע פרזול' + (openTxt(s, 'finish') ? ' <b class="chip hold">' + esc(openTxt(s, 'finish').replace('פרזול: ', '')) + '</b>' : '') + '<select data-f="finish">' + keepOpts(FINISH, s.finish, 'בחירה') + '</select></label>' +
+      '<label>סוג זכוכית' + (openTxt(s, 'glass') ? ' <b class="chip hold">' + esc(openTxt(s, 'glass').replace('זכוכית: ', '')) + '</b>' : '') + '<select data-f="glass">' + keepOpts(GLASS, s.glass, 'בחירה') + '</select></label>' +
       '<label>ציפוי ננו<select data-f="nano">' + pairOpts(NANO, nanoOf(s)) + '</select></label>' +
       sizeFields(s, 'data-f') +
       '<button class="btn small danger" type="button" data-shdel="1">הסרה</button></div>';
@@ -528,6 +534,7 @@
     (box ? box.querySelectorAll('.shrow') : []).forEach(function (r) {
       var s = {}; r.querySelectorAll('[data-f]').forEach(function (el) { var v = el.value.trim().slice(0, 80); if (v) s[el.dataset.f] = v; });
       if (s.mir) s.mir = true; if (s.tpl) syncSides(s);
+      if (s.glass) s.glassOpen = null; if (s.finish) s.finishOpen = null; // the office closed the customer's choice
       if (Object.keys(s).length) out.push(s);
     });
     return out.slice(0, 30);
@@ -650,8 +657,8 @@
       var ta = tplOf(a), tb = tplOf(b);
       if (ta && tb && ta.k !== tb.k) row.why.push('דגם ' + (/^\d+$/.test(ta.k) ? 'MTI-' + ta.k : ta.n) + ' ← ' + (/^\d+$/.test(tb.k) ? 'MTI-' + tb.k : tb.n));
       else if (!ta && a.struct && String(a.struct).trim() !== String(b.struct || '').trim()) row.why.push('מבנה: ' + a.struct + ' ← ' + (b.struct || ''));
-      if (a.glass && canon(a.glass) !== canon(b.glass)) row.why.push('זכוכית ' + canon(a.glass) + ' ← ' + (canon(b.glass) || 'ריק'));
-      if (a.finish && canon(a.finish) !== canon(b.finish)) row.why.push('פרזול ' + canon(a.finish) + ' ← ' + (canon(b.finish) || 'ריק'));
+      if (a.glass && !b.glassOpen && canon(a.glass) !== canon(b.glass)) row.why.push('זכוכית ' + canon(a.glass) + ' ← ' + (canon(b.glass) || 'ריק'));
+      if (a.finish && !b.finishOpen && canon(a.finish) !== canon(b.finish)) row.why.push('פרזול ' + canon(a.finish) + ' ← ' + (canon(b.finish) || 'ריק'));
       if (nanoOf(a) !== nanoOf(b)) row.why.push('ננו: ' + (nanoName(a) || 'ללא') + ' ← ' + (nanoName(b) || 'ללא'));
       var pa = priceOf(a, thick), pb = priceOf(b, thick); row.pa = pa; row.pb = pb;
       if (pa && pb) {
@@ -672,7 +679,7 @@
   }
   // one shower's line on the card: the measurement only
   function shLine(s) {
-    return [s.struct, dimsText(s), s.tpl && (s.dx || s.dy) ? 'נקודה אדומה: ' + dotText(s) : '', canon(s.glass), s.finish ? 'פרזול ' + canon(s.finish) : '', nanoName(s)].filter(Boolean).map(esc).join(' · ');
+    return [s.struct, dimsText(s), s.tpl && (s.dx || s.dy) ? 'נקודה אדומה: ' + dotText(s) : '', glassTxt(s), finishTxt(s), nanoName(s)].filter(Boolean).map(esc).join(' · ');
   }
   // the card's separate box: what the store sold, and what it comes to by the catalog against the measurement
   function orderBox(o) {
@@ -701,6 +708,7 @@
     if (o.cancelled) h += '<span class="chip ex">בוטל: הלקוח לא הזמין</span>';
     if (m.date && (s === 'wSched' || s === 'wMeasure')) h += '<span class="chip' + (s === 'wMeasure' && late(m.date) ? ' late' : '') + '">מדידה: ' + when(m) + '</span>';
     if (r.changes && !r.changesAck && s !== 'delivered') h += '<span class="chip hold">יש שינוי מההזמנה</span>';
+    if (openList(o).length && s !== 'delivered') h += '<span class="chip hold">חסרה בחירה של הלקוח</span>';
     if (g.eta && (s === 'wHw' || s === 'wGlassIn')) h += '<span class="chip' + (late(g.eta) ? ' late' : '') + '">זכוכית צפויה: ' + dmy(g.eta) + '</span>';
     if (ins.date && (s === 'wInstSched' || s === 'wInstall')) h += '<span class="chip">הרכבה: ' + dmy(ins.date) + (ins.who ? ' · ' + esc(ins.who) : '') + '</span>';
     if (o.service && o.service.open) h += '<span class="chip hold">קריאת שירות' + (o.service.date ? ' · ' + when(o.service) : '') + '</span>';
@@ -733,6 +741,11 @@
       h += '<div class="sendbox"><strong>נשלח ללקוח לחתימה · ' + (ctx ? ctx.fmt(o.wlink.at) : '') + '</strong><div class="row">' + (ph ? '<a class="btn small primary" target="_blank" rel="noopener" href="https://wa.me/' + ph + '?text=' + encodeURIComponent('שלום, כאן MTI. תזכורת: נא לחתום על טופס המדידה של המקלחון בקישור:\n' + wl) + '">שליחה שוב ב-WhatsApp</a>' : '') +
         '<input readonly dir="ltr" value="' + esc(wl) + '" onfocus="this.select()" aria-label="הקישור ללקוח"></div></div>'; }
     var sh = o.showers || [], df = diffShowers(o.ordered && o.ordered.showers, sh, o.thick);
+    var opn = openList(o);
+    if (opn.length) h += '<div class="alert"><strong>לסגור עם הלקוח</strong><ul>' + opn.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+      '<div class="who">בוחרים ב"עריכת פרטי ההזמנה". אחרי שהכול נסגר שולחים ללקוח את ההזמנה לאישור ב-WhatsApp.</div></div>';
+    else if (o.stage === 'wApprove' && !(o.sign && o.sign.at) && !(o.wlink && o.wlink.token) && ctx && ctx.isOffice())
+      h += '<div class="row"><button class="btn primary" type="button" data-wsend="' + esc(o.id) + '">שליחה ללקוח לאישור ב-WhatsApp</button></div>';
     if (sh.length) h += (o.ordered ? '<div class="who">מה שנמדד:</div>' : '') + '<ol class="shlist">' + sh.map(function (s, i) {
       return '<li><b>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</b>' + (df.rows[i] && df.rows[i].added ? ' <span class="wchg big">נוסף במדידה</span>' : '') + '<span>' + shLine(s) + '</span>' + (planSvg(s) ? '<details class="shpl"><summary>מבט על והיטל</summary>' + planSvg(s) + PLAN_LEGEND + elevSvg(s) + '</details>' : '') + '</li>';
     }).join('') + '</ol>' + df.rows.filter(function (r) { return r.removed; }).map(function (r) { return '<div class="wchg big">מקלחון ' + (r.i + 1) + ' שהוזמן ירד במדידה</div>'; }).join('');
@@ -759,6 +772,7 @@
   function sel(id, list, cur) { return '<select id="' + id + '">' + list.map(function (x) { var v = Array.isArray(x) ? x[0] : x, n = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>'; }
   function stepFields(k, o, all) {
     var g = o.glass || {}, ins = o.inst || {}, m = o.measure || {};
+    if ((k === 'wApprove' || k === 'wGlass') && openList(o).length) return '<div class="alert"><strong>אי אפשר להמשיך: הלקוח עוד לא בחר הכול</strong><ul>' + openList(o).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
     if (k === 'wSched') return lbl('תאריך המדידה', '<input type="date" id="xMDate" value="' + esc(m.date || '') + '">') +
       lbl('שעה (לא חובה, המודד מתאם)', '<input type="time" id="xMTime" value="' + esc(m.time || '') + '">') +
       lbl('דמי מדידה (₪)', '<input inputmode="numeric" id="xFee" value="' + esc(m.fee != null && m.fee !== '' ? m.fee : 150) + '">') +
@@ -781,6 +795,7 @@
   // what to save with the stage change. _to sends the order somewhere other than the next stage (app.js takes it out).
   function stepSave(k, v, o) {
     v = v || {}; var me = ctx ? ctx.me() : {}, by = me ? me.name || me.email : '';
+    if ((k === 'wApprove' || k === 'wGlass') && openList(o).length) return { _stop: true };
     if (k === 'wSched') { var fee = parseInt(v.xFee, 10); return { measure: Object.assign({}, o.measure || {}, { date: v.xMDate || '', time: v.xMTime || '', fee: isNaN(fee) ? '' : fee, collect: v.xCollect || 'eli', notes: (v.xMNotes || '').trim().slice(0, 500) }) }; }
     if (k === 'wMeasure') {
       var nc = v.xClosed === 'no', chg = v.xChg === 'yes', m = Object.assign({}, o.measure || {}), out = {};
@@ -902,6 +917,9 @@
     if (SHX.calPoke) SHX.calPoke();
     if (ctx.st.kind !== 'shower') return '';
     var h = SHX.calBar ? SHX.calBar() : '', chg = ctx.st.orders.filter(function (o) { return o.result && o.result.changes && !o.result.changesAck && o.stage !== 'delivered'; });
+    var opn = ctx.st.orders.filter(function (o) { return o.stage !== 'delivered' && !o.cancelled && openList(o).length; });
+    if (opn.length) h += '<div class="alert"><strong>לסגור עם הלקוח: סוג זכוכית / צבע פרזול (' + opn.length + ')</strong><ul>' + opn.map(function (o) {
+      return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</button> <span class="who">' + esc(openList(o).join(' · ')) + '</span></li>'; }).join('') + '</ul></div>';
     if (chg.length) h += '<div class="alert"><strong>מדידות עם שינוי מההזמנה: לעדכן את החנות (' + chg.length + ')</strong><ul>' + chg.map(function (o) {
       return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</button> <span class="who">' + esc(o.result.changesNote || '') + '</span></li>'; }).join('') + '</ul></div>';
     if (tasks.length) h += '<div class="alert truck"><strong>איסופים פתוחים (' + tasks.length + ')</strong><ul>' + tasks.map(function (x) {
@@ -959,5 +977,5 @@
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,
     attach: attach, onStart: onStart, renderMine: renderMine, alertsHtml: alertsHtml,
-    ctx: function () { return ctx; }, tasks: function () { return tasks; }, diffShowers: diffShowers, shLine: shLine, priceOf: priceOf, orderBox: orderBox };
+    ctx: function () { return ctx; }, tasks: function () { return tasks; }, diffShowers: diffShowers, shLine: shLine, openList: openList, openTxt: openTxt, glassTxt: glassTxt, finishTxt: finishTxt, priceOf: priceOf, orderBox: orderBox };
 })();
