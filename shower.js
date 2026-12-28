@@ -262,6 +262,64 @@
   // ---------- the top view, drawn like the Designer's (back wall on top, the front at the bottom) ----------
   // Hatched walls, glass panels with their letters, a door drawn open outwards with its swing, a sliding door with its arrow,
   // a harmonica as a zigzag, and the red dot with its two measures. The glass is drawn outside the line it is planned from.
+  // ---------- what stands around the shower, in the top view (Meir, 28/12/2026) ----------
+  // s.fx: [{ t: 'toilet' | 'sink' | 'bath' | 'rain', wall: 'l' | 'r' | 'b' (the left / right wall outside the glass, or the back wall),
+  //   depth (mm, how far it stands out from its wall), dist (mm from the glass line along the wall; empty = not measured),
+  //   w (mm along the wall; empty = a usual size) }]. The depth of the toilet and the sink is what decides how wide the fixed glass
+  // must be for the door to open past them, so a door whose swing reaches one is flagged.
+  var FX = { toilet: ['אסלה', 380], sink: ['כיור', 600], bath: ['אמבטיה', 1700], rain: ['ראש גשם', 0] };
+  function fixtures(s, W, D, S, fs, sd, swings, out, line, text, grow, r) {
+    var list = Array.isArray(s.fx) ? s.fx : []; if (!list.length) return [];
+    var reach = 0, warn = [];
+    list.forEach(function (f) { if (f.t !== 'rain' && f.wall !== 'b') reach = Math.max(reach, (+f.dist || 0) + (+f.w || FX[f.t][1]) + 150); });
+    // the side walls go on past the glass, into the bathroom, as far as what stands on them
+    if (reach) ['l', 'r'].forEach(function (k) { var x = k === 'l' ? 0 : W, wb = S * 0.05, dir = k === 'l' ? -1 : 1;
+      out.push('<path d="M' + r(x) + ' ' + r(D) + ' L' + r(x) + ' ' + r(D + reach) + ' L' + r(x + dir * wb) + ' ' + r(D + reach) + ' L' + r(x + dir * wb) + ' ' + r(D) + 'Z" class="pwb"/>');
+      line(x, D, x, D + reach, 'pw', S * 0.006); });
+    list.forEach(function (f) {
+      var nm = FX[f.t] ? FX[f.t][0] : '', dep = +f.depth || 0, w = +f.w || (FX[f.t] || [0, 400])[1], dist = f.dist === '' || f.dist == null ? null : +f.dist, rect = null;
+      if (f.t === 'rain') { // a rain head: inside the shower, at its place or in the middle
+        var cx = +f.x || W / 2, cy = +f.y || D / 2, rr2 = S * 0.05;
+        out.push('<circle cx="' + r(cx) + '" cy="' + r(cy) + '" r="' + r(rr2) + '" class="pfx"/>');
+        for (var a = 0; a < 6; a++) { var an = a * Math.PI / 3; out.push('<circle cx="' + r(cx + Math.cos(an) * rr2 * 0.55) + '" cy="' + r(cy + Math.sin(an) * rr2 * 0.55) + '" r="' + r(rr2 * 0.1) + '" class="pfxd"/>'); }
+        text(cx, cy + rr2 + fs * 0.8, nm, 'sm', fs * 0.6); return; }
+      var y0 = D + (dist != null ? dist : 120); // not measured: drawn just past the glass, as in the sketch
+      if (f.wall === 'l' || f.wall === 'r') {
+        var xw = f.wall === 'l' ? 0 : W, dx = f.wall === 'l' ? 1 : -1, x1 = xw + dx * dep;
+        rect = [Math.min(xw, x1), y0, Math.abs(dep), w];
+        if (f.t === 'toilet') { // the cistern against the wall, the bowl out from it
+          var tk = Math.min(200, dep * 0.35), bx0 = xw + dx * tk;
+          out.push('<rect x="' + r(Math.min(xw, bx0)) + '" y="' + r(y0) + '" width="' + r(tk) + '" height="' + r(w) + '" class="pfx"/>');
+          out.push('<ellipse cx="' + r((bx0 + x1) / 2) + '" cy="' + r(y0 + w / 2) + '" rx="' + r(Math.abs(x1 - bx0) / 2) + '" ry="' + r(w * 0.45) + '" class="pfx"/>');
+        } else if (f.t === 'sink') {
+          out.push('<rect x="' + r(rect[0]) + '" y="' + r(y0) + '" width="' + r(rect[2]) + '" height="' + r(w) + '" rx="' + r(S * 0.01) + '" class="pfx"/>');
+          out.push('<ellipse cx="' + r((xw + x1) / 2 + dx * dep * 0.05) + '" cy="' + r(y0 + w / 2) + '" rx="' + r(dep * 0.32) + '" ry="' + r(w * 0.33) + '" class="pfxd"/>');
+        } else {
+          out.push('<rect x="' + r(rect[0]) + '" y="' + r(y0) + '" width="' + r(rect[2]) + '" height="' + r(w) + '" rx="' + r(S * 0.03) + '" class="pfx"/>');
+        }
+        grow(rect[0], y0); grow(rect[0] + rect[2], y0 + w);
+        // its depth, measured out from the wall, and where it stands when that was measured
+        var ly = y0 + w + fs * 0.9;
+        line(xw, ly - fs * 0.3, x1, ly - fs * 0.3, 'pdim', S * 0.003);
+        text((xw + x1) / 2, ly + fs * 0.45, nm + ' · עומק ' + (dep || '?'), 'sm', fs * 0.6);
+        text((xw + x1) / 2, ly + fs * 1.2, dist != null ? 'מהזכוכית ' + dist : 'המרחק מהזכוכית לא נמדד', 'sm', fs * 0.5);
+        grow(xw, ly + fs * 1.4);
+      } else if (f.t === 'bath') { // a bath against the back wall, inside
+        rect = [+f.x || 0, 0, w, dep || 700];
+        out.push('<rect x="' + r(rect[0]) + '" y="0" width="' + r(w) + '" height="' + r(rect[3]) + '" rx="' + r(S * 0.03) + '" class="pfx"/>');
+        text(rect[0] + w / 2, rect[3] / 2, nm, 'sm', fs * 0.6);
+      }
+      // a door whose swing reaches it
+      if (rect && f.t !== 'bath') swings.forEach(function (sw) {
+        var hit = false;
+        for (var i = 0; i <= 6 && !hit; i++) for (var j = 0; j <= 6 && !hit; j++) {
+          var px = rect[0] + rect[2] * i / 6 - sw.h[0], py = rect[1] + rect[3] * j / 6 - sw.h[1];
+          if (px * sw.n[0] + py * sw.n[1] > 0 && px * sw.u[0] + py * sw.u[1] >= 0 && Math.hypot(px, py) < sw.r) hit = true; }
+        if (hit) warn.push('הדלת ' + sw.letter + ' נפתחת אל ה' + nm + (dist == null ? ' (לפי מיקום משוער, המרחק לא נמדד)' : ''));
+      });
+    });
+    return warn;
+  }
   // strict (the measurer's form): a size he has not typed is drawn but labelled "?", so nothing is taken as given (Meir, 14/12/2026)
   function planSvg(s, strict) {
     s = s || {};
@@ -289,8 +347,9 @@
       line(x1, y1, x2, y2, 'pw', S * 0.006);
     }
     // the sides: start = the outside viewer's left end, end = his right end, (nx, ny) out of the shower
-    var SD = { l: [0, 0, 0, D, -1, 0], b: [0, D, W, D, 0, 1], r: [W, D, W, 0, 1, 0] }, mids = {};
+    var SD = { l: [0, 0, 0, D, -1, 0], b: [0, D, W, D, 0, 1], r: [W, D, W, 0, 1, 0] }, mids = {}, swings = [];
     wall(-(sd.l ? 0 : wb), 0, W + (sd.r ? 0 : wb), 0, 0, -1);
+    var under = out.length; // what stands around the shower is drawn under the glass and its letters
     ['l', 'b', 'r'].forEach(function (k) {
       var g = SD[k], x1 = g[0], y1 = g[1], x2 = g[2], y2 = g[3], nx = g[4], ny = g[5], len = k === 'b' ? W : D;
       if (!sd[k]) { wall(x1, y1, x2, y2, nx, ny); return; }
@@ -332,6 +391,7 @@
           return;
         }
         line(hx, hy, ox, oy, 'pd', gl);
+        swings.push({ h: [hx, hy], u: [(ex - hx) / (rr || 1), (ey - hy) / (rr || 1)], n: [nx, ny], r: rr, letter: p.letter });
         out.push('<path d="M' + r(ex) + ' ' + r(ey) + ' A' + r(rr) + ' ' + r(rr) + ' 0 0 ' + ((ex - hx) * ny - (ey - hy) * nx > 0 ? 1 : 0) + ' ' + r(ox) + ' ' + r(oy) + '" class="pa" stroke-width="' + r(S * 0.004) + '" stroke-dasharray="' + r(S * 0.014) + ',' + r(S * 0.01) + '"/>');
         out.push('<circle cx="' + r(hx) + '" cy="' + r(hy) + '" r="' + r(gl * 0.8) + '" class="pd"/>');
         text((hx + ox) / 2 + nx * fs * 0.8 - ny * 0 + (k === 'b' ? (p.hr ? -fs * 0.7 : fs * 0.7) : 0), (hy + oy) / 2 + (k === 'b' ? 0 : (p.hr === (k === 'l') ? fs * 1.2 : -fs * 0.6)), p.letter, 'plet');
@@ -353,6 +413,9 @@
       if (p.sb === 'g' || p.sb === 'gu') t = Math.min(t, S * 0.3);
       line(m.x, m.y, m.x + dx * t, m.y + dy * t, 'psb', S * 0.008, S * 0.02 + ',' + S * 0.01);
     });
+    var mark = out.length, warns = fixtures(s, W, D, S, fs, sd, swings, out, line, text, grow, r);
+    Array.prototype.splice.apply(out, [under, 0].concat(out.splice(mark)));
+    (warns || []).forEach(function (w2, i) { text(W / 2, box[3] + fs * 1.1, '⚠ ' + w2, 'red', fs * 0.6); });
     // sizes: the front width under the front, the depth by a side, the height and thickness on top
     if (!strict) text(W / 2, box[3] + fs * 1.2, 'רוחב ' + (nums(s.bw)[0] || '?'), '');
     var dl = sd.l ? W + wb + fs * 1.1 : -wb - fs * 1.1;

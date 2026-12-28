@@ -216,3 +216,8 @@ body.wmine .board2 { display: block; }
 /* the customer has not chosen everything yet (Meir, 28/12/2026) */
 .wf-open { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
 .shrow label .chip { font-size: 12px; margin-inline-start: 4px; }
+
+/* what stands around the shower in the top view: toilet, sink, bath, rain head (28/12/2026) */
+.shplan .pfx { fill: #f4f6f8; stroke: #5b6672; stroke-width: 8; }
+.shplan .pfxd { fill: none; stroke: #5b6672; stroke-width: 6; }
+.shplan .pdim { stroke: #5b6672; }

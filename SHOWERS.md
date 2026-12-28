@@ -345,3 +345,12 @@
 - After the glass is ordered (wHw onwards): the form is locked to the measurer; "הלקוח מבקש שינוי" sends a note (o.chgReqs)
   that shows red on the card and on top of the board until the office presses "טופל". The office can still open the form; its
   correction is listed the same way and the order stays in its stage.
+
+## What stands around the shower, in the top view (28/12/2026)
+- s.fx: [{ t: toilet | sink | bath | rain, wall: l | r | b, depth, dist (from the glass; empty = not measured), w }].
+- The depth of the toilet and the sink matters most: it decides how wide the fixed glass must be so the door opens past them
+  without hitting them. Their distance from the glass is sometimes measured too (to be taught later).
+- Drawn under the glass: the side walls go on past the glass; a toilet as cistern + bowl, a sink as a top with a basin, a bath as a
+  rounded tub, a rain head as a round head with nozzles inside the shower. Each with its depth and whether its distance was
+  measured. A door whose swing reaches one is flagged in red under the drawing (with "estimated place" when the distance is not
+  measured). Not yet in the measurer's form.
