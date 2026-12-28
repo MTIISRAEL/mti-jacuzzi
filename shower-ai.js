@@ -5,7 +5,7 @@
 (function () {
   var SH = window.MTI_SHOWER; if (!SH) return;
   // the web app URL of the Apps Script (Deploy → Web app), ending in /exec. Empty = not connected yet.
-  var URL = window.MTI_AI_URL || '';
+  var URL = window.MTI_AI_URL || 'https://script.google.com/macros/s/AKfycbw2tsEDBx8I6j88Y9WPShSS3i4Ue4g0aEK6b8zi0BbZro48ulWhxoal6D04GQoIECrVtA/exec';
 
   var LEGEND = [
     'אתה ממיר סקיצה ידנית של מקלחון זכוכית, שמודד צייר בטאבלט על נייר משבצות, לנתוני מדידה מדויקים של MTI.',
@@ -71,14 +71,14 @@
     var u = firebase.auth().currentUser; if (!u) throw new Error('נדרשת התחברות');
     var token = await u.getIdToken();
     var hint = [s.tpl ? 'המודד כבר בחר דגם MTI-' + s.tpl + (s.mir ? ' הפוך' : '') + ' (אפשר לתקן אם הסקיצה מראה אחרת).' : '', s.notes ? 'הערות המודד: ' + s.notes : '', s.room ? 'חדר: ' + s.room : ''].filter(Boolean).join('\n');
-    var body = { idToken: token, max_tokens: 4000, system: LEGEND + '\n' + catalog(), tools: [TOOL], tool_choice: { type: 'tool', name: 'fill_shower' },
+    var body = { idToken: token, max_tokens: 4000, system: LEGEND + '\n' + catalog(), tools: [TOOL], tool_choice: { type: 'auto' },
       messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.replace(/^data:image\/\w+;base64,/, '') } },
-        { type: 'text', text: 'המר את הסקיצה.' + (hint ? '\n' + hint : '') }] }] };
+        { type: 'text', text: 'המר את הסקיצה. התשובה רק דרך הכלי fill_shower.' + (hint ? '\n' + hint : '') }] }] };
     // text/plain: no preflight, as Apps Script needs
     var r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
     var j = await r.json(); if (j.error) throw new Error(j.error);
     var use = (j.content || []).filter(function (c) { return c.type === 'tool_use'; })[0];
-    if (!use) throw new Error('לא התקבלה תשובה מסודרת');
+    if (!use) throw new Error(j.stop_reason === 'max_tokens' ? 'התשובה נקטעה. לנסות שוב' : 'לא התקבלה תשובה מסודרת');
     return use.input;
   }
 
