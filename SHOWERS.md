@@ -380,3 +380,11 @@
 
 ## Changing the model keeps each glass's details (Meir, 28/12/2026)
 - Choosing another model after measuring or converting (the customer changed his mind, e.g. harmonica → MTI-743 mirrored) keeps what was typed for every glass of the same kind on the same side (first matched to first): cut, slope, clamps, bar, handle, sizes. Switching only the mirror keeps every glass's details with it on the other side, slope and cut directions flipped. Before this, a new model cleared the panels (and the old screen could leak into the new ones).
+
+## A cut over a step: up to three slopes (Meir, 28/12/2026)
+- A bottom cut over a stage (a concealed cistern, a step) can have any of three slopes, none, one, two or all three, each written in its own place on the sketch:
+  - the stage's front face (pv cs): written beside the cut's upright edge; + the glass beside the stage is wider at the stage's top than on the floor (a dashed width at the stage's top, 675 against 680 on the floor, is the same thing: −5);
+  - the stage's top (pv cn): written on the cut's top line; + the stage is higher at the wall;
+  - the wall above the stage (pv sl, as before): written at the top corner on the wall side, measured from the stage's top.
+- The cut's width (the stage's depth) is measured at the stage's top. The glass width = floor + cut + the front-face slope; the top width adds the wall slope.
+- The elevation draws the stage's slopes larger than they are, with the signed number beside each; the form has two more fields by the cut; the printed parts table and the change notes name them.

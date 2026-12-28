@@ -192,7 +192,7 @@
     var sl = ps.filter(function (p) { return p.t === 'L'; }).length, aw = autoWidths(s);
     return '<div class="wf-parts"><div class="wf-lbl">חלקים</div>' +
       (sl ? '<div class="who">חפיפה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת</div>' : '') + '<div class="wf-prow3">' + ps.map(function (p) {
-      var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch || pv.ft || pv.fb || pv.hh;
+      var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch || pv.cs || pv.cn || pv.ft || pv.fb || pv.hh;
       return '<div class="wf-panel' + (p.t !== 'S' ? ' door' : '') + '"><div class="wf-prow"><b class="wf-let">' + p.letter + '</b><span>' + SH.sideName(p.side) + ' · ' + SH.PART[p.t] + (p.t !== 'S' ? ' · ' + SH.handleText(p) : '') + '</span>' +
         // every size is typed by the measurer: nothing is filled in or suggested (Meir, 14/12/2026)
         (p.i in aw ? '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" data-auto="1" class="wf-auto' + (aw[p.i] < 0 ? ' bad' : '') + '" dir="ltr" readonly tabindex="-1" value="' + (aw[p.i] > 0 ? aw[p.i] : '') + '"></label>'
@@ -209,12 +209,15 @@
             '<label>מתלה מגבת<select data-pv="' + p.i + ':tw"><option value="">בלי</option><option value="1"' + (pv.tw === '1' ? ' selected' : '') + '>יש מתלה מגבת</option></select></label></div>' : '') +
         (open ? '<div class="wf-grid wf-adv">' +
           // the slope in one field, signed (-2): a number field, so the tablet opens its number pad with the minus key (Meir, 28/12/2026)
-          '<label>שיפוע (מ"מ, למשל 2 או -2)<input data-pv="' + p.i + ':sl" type="number" step="1" dir="ltr" value="' + esc(pv.sl || '') + '"></label>' +
+          '<label>שיפוע הקיר (מ"מ, למשל 2 או -2)<input data-pv="' + p.i + ':sl" type="number" step="1" dir="ltr" value="' + esc(pv.sl || '') + '"></label>' +
           '<label>כיוון השיפוע<select data-pv="' + p.i + ':sd">' + SH.pairOpts(SH.DIRS, pv.sd || 'L') + '</select></label>' +
           '<label>חיתוך: רוחב (מ"מ, מתווסף לזכוכית)<input data-pv="' + p.i + ':cw" dir="ltr" inputmode="numeric" value="' + esc(pv.cw || '') + '"></label>' +
           '<label>חיתוך: גובה (מ"מ)<input data-pv="' + p.i + ':ch" dir="ltr" inputmode="numeric" value="' + esc(pv.ch || '') + '"></label>' +
           '<label>חיתוך: מרחק מלמטה (מ"מ)<input data-pv="' + p.i + ':cy" dir="ltr" inputmode="numeric" value="' + esc(pv.cy || '') + '"></label>' +
           '<label>כיוון החיתוך<select data-pv="' + p.i + ':cd">' + SH.pairOpts(SH.DIRS, pv.cd || 'L') + '</select></label>' +
+          // a cut over a step can have its own slopes, besides the wall above it (Meir, 28/12/2026): + / − as written on the sketch
+          '<label>שיפוע חזית הבמה (מ"מ, + רחב יותר בראש הבמה)<input data-pv="' + p.i + ':cs" type="number" step="1" dir="ltr" value="' + esc(pv.cs || '') + '"></label>' +
+          '<label>שיפוע ראש הבמה (מ"מ, + גבוה יותר ליד הקיר)<input data-pv="' + p.i + ':cn" type="number" step="1" dir="ltr" value="' + esc(pv.cn || '') + '"></label>' +
           // a clamp or a hinge moved up or down when the wall needs it; empty = the standard place (Meir, 21/12/2026)
           (p.t === 'S' || p.t === 'D' ? '<label>' + (p.t === 'S' ? 'זווית עליונה' : 'ציר עליון') + ': מרחק מלמעלה (מ"מ)<input data-pv="' + p.i + ':ft" dir="ltr" inputmode="numeric" placeholder="200 (סטנדרט)" value="' + esc(pv.ft || '') + '"></label>' +
             '<label>' + (p.t === 'S' ? 'זווית תחתונה' : 'ציר תחתון') + ': מרחק מלמטה (מ"מ)<input data-pv="' + p.i + ':fb" dir="ltr" inputmode="numeric" placeholder="' + (p.t === 'S' ? 215 : 200) + ' (סטנדרט)" value="' + esc(pv.fb || '') + '"></label>' : '') +
@@ -424,7 +427,7 @@
     if (d.wfadd) { readFields(); F.showers.push({ s: {}, sketch: null, photos: [], open: true }); draw(); box().lastElementChild && setTimeout(function () { var secs = box().querySelectorAll('.wf-sh'); secs[secs.length - 1].scrollIntoView({ behavior: 'smooth' }); }, 50); return; }
     if (d.wfdel) { var i = +d.wfdel; SH.ctx().ask('להסיר את מקלחון ' + (i + 1) + '?', '', 'כן, להסיר', true).then(function (ok) { if (!ok) return; readFields(); F.showers.splice(i, 1); if (!F.showers.length) F.showers.push({ s: {}, sketch: null, photos: [] }); draw(true); changed(); }); return; }
     if (d.pvadv) { readFields(); var xs = F.showers[+b.closest('.wf-sh').dataset.i]; xs.adv = xs.adv || {}; var pv0 = (xs.s.pv || [])[+d.pvadv] || {};
-      xs.adv[+d.pvadv] = !(xs.adv[+d.pvadv] || pv0.sl || pv0.cw || pv0.ch || pv0.ft || pv0.fb || pv0.hh); if (!xs.adv[+d.pvadv] && pv0) { delete pv0.sl; delete pv0.cw; delete pv0.ch; delete pv0.cy; delete pv0.ft; delete pv0.fb; delete pv0.hh; } draw(); return; }
+      xs.adv[+d.pvadv] = !(xs.adv[+d.pvadv] || pv0.sl || pv0.cw || pv0.ch || pv0.cs || pv0.cn || pv0.ft || pv0.fb || pv0.hh); if (!xs.adv[+d.pvadv] && pv0) { delete pv0.sl; delete pv0.cw; delete pv0.ch; delete pv0.cy; delete pv0.cs; delete pv0.cn; delete pv0.ft; delete pv0.fb; delete pv0.hh; } draw(); return; }
     if (d.wfpadon) { readFields(); F.showers[+d.wfpadon].padOn = true; draw(); return; }
     if (d.wftool) { var xt = F.showers[+d.i]; xt.tool = d.wftool; if (xt.pad) xt.pad.mode = d.wftool;
       b.parentNode.querySelectorAll('[data-wftool]').forEach(function (q) { q.classList.toggle('primary', q.dataset.wftool === d.wftool); }); return; }
@@ -625,7 +628,7 @@
         // the parts table: no side names (Meir, 21/12/2026), the hardware one item to a line in a wide column
         (SH.panels(s).length ? '<table class="p-kit p-parts"><colgroup><col style="width:6%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:33%"></colgroup>' +
           '<thead><tr><th>חלק</th><th>סוג</th><th>רוחב</th><th>גובה</th><th>ידית / כיוון</th><th>שיפוע</th><th>חיתוך</th><th>פרזול</th></tr></thead><tbody>' + SH.panels(s).map(function (p) {
-          return '<tr><th>' + p.letter + '</th><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? (p.sl > 0 ? '+' : '') + p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td class="p-hw">' + SH.hwText(p).split(' · ').filter(Boolean).map(esc).join('<br>') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+          return '<tr><th>' + p.letter + '</th><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? (p.sl > 0 ? '+' : '') + p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') + esc(SH.cutSlopes(p)) : '') + '</td><td class="p-hw">' + SH.hwText(p).split(' · ').filter(Boolean).map(esc).join('<br>') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
         (SH.planSvg(s) ? '<div class="p-views"><div class="p-plan">' + SH.planSvg(s) + '</div><div class="p-plan">' + SH.elevSvg(s) + '</div></div>' : '') + (s.sketch && by[s.sketch] ? '<img class="p-skimg" src="' + by[s.sketch] + '" alt="">' : '') +
         ((s.photos || []).length ? '<div class="p-photos">' + s.photos.filter(function (id) { return by[id]; }).map(function (id) { return '<img src="' + by[id] + '" alt="">'; }).join('') + '</div>' : '') + '</div>';
     }).join('');

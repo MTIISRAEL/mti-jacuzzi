@@ -152,12 +152,15 @@
         // the measurer measures the floor (Meir, 28/12/2026): a cut at the bottom (over a toilet, a step) is added to the glass by
         // the program, so a floor of 600 with a 200 cut is a glass of 800. Only showers saved by the new form (fl) mean that;
         // in older ones the typed width was already the whole glass.
-        var fw = w || each, add = s.fl && fw && nums(v.cw)[0] && nums(v.ch)[0] && !nums(v.cy)[0] ? nums(v.cw)[0] : 0;
+        // a cut over a step (a concealed cistern's stage) can have three slopes (Meir, 28/12/2026): its front face (cs: + the glass beside
+        // the stage is wider at the stage's top than on the floor), its top (cn: + the stage is higher at the wall) and the wall above it (sl)
+        var bc = s.fl && nums(v.cw)[0] && nums(v.ch)[0] && !nums(v.cy)[0];
+        var fw = w || each, add = bc && fw ? nums(v.cw)[0] + (nums(v.cs)[0] || 0) : 0;
         // a door hung on the other side of the same model (Meir, 28/12/2026: e.g. MTI-743 with the door on the side glass at the
         // corner): the measurer turns its hinges over, and the handle goes to the other edge
         var hr = (p.t === 'D' || p.t === 'L') && v.hf === '1' ? !p.hr : !!p.hr;
         out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: hr, hf: v.hf === '1', hm: !!p.hm, w: fw ? fw + add : 0, fw: fw, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
-          sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L',
+          sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L', cs: nums(v.cy)[0] ? 0 : nums(v.cs)[0] || 0, cn: nums(v.cy)[0] ? 0 : nums(v.cn)[0] || 0,
           hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', ft: nums(v.ft)[0] || 0, fb: nums(v.fb)[0] || 0, hh: p.t === 'D' || p.t === 'L' ? nums(v.hh)[0] || 0 : 0, cl: cl, ct: /^180[tb]?$/.test(v.cl || '') ? v.cl : '', le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
         i++;
       });
@@ -183,10 +186,12 @@
   function sideName(k) { return k === 'l' ? 'צד שמאל' : k === 'r' ? 'צד ימין' : 'חזית'; }
   function handleText(p) { return p.t === 'D' ? (p.hm ? 'הרמוניקה, ' : '') + 'ידית ' + (p.hr ? 'ימין' : 'שמאל') : p.t === 'L' ? 'נגררת ' + (p.hr ? 'ימינה' : 'שמאלה') : ''; }
   // one panel in a line: "B · דלת 296 × 1885 · ידית ימין · שיפוע 5 שמאל · חיתוך 326×461 מלמטה 0 שמאל"
+  function sgn(n) { return (n > 0 ? '+' : '') + n; }
+  function cutSlopes(p) { return (p.cs ? ' · שיפוע חזית הבמה ' + sgn(p.cs) : '') + (p.cn ? ' · שיפוע ראש הבמה ' + sgn(p.cn) : ''); }
   function panelText(p) {
     return [p.letter + ' · ' + PART[p.t] + (p.w ? ' ' + p.w + (p.manual ? '' : ' (אוטו׳)') : '') + (p.h ? ' × ' + p.h : ''), handleText(p),
       p.sl ? 'שיפוע ' + p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '',
-      p.cw || p.ch ? 'חיתוך ' + p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') : '', hwText(p)].filter(Boolean).join(' · ');
+      p.cw || p.ch ? 'חיתוך ' + p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') + cutSlopes(p) : '', hwText(p)].filter(Boolean).join(' · ');
   }
   // the red dot: what Eli wrote, or where it usually is: the inner front corner by the entrance (Meir, 10/12/2026)
   function dotOf(s) {
@@ -461,8 +466,10 @@
         cur.push('<path d="M' + r(tcx) + ' ' + r(ty) + ' L' + r(tcx + tdx * ta) + ' ' + r(ty) + ' L' + r(tcx) + ' ' + r(ty + tv * ta) + 'Z" class="eslope"/>'); }
       // a cut is a notch in the edge: at the bottom (over a toilet, a step) or higher up (into a soap niche: Meir, 28/12/2026)
       var pts = [[x0, top], [x1, top]], cut = p.cw && p.ch, cl = p.cd !== 'R', nt = bot - (p.cy || 0) - p.ch, nb = bot - (p.cy || 0);
-      if (cut && !cl) { pts.push([x1, nt], [x1 - p.cw, nt], [x1 - p.cw, nb]); if (p.cy) pts.push([x1, nb], [x1, bot]); } else pts.push([x1, bot]);
-      if (cut && cl) { if (p.cy) pts.push([x0, bot], [x0, nb]); pts.push([x0 + p.cw, nb], [x0 + p.cw, nt], [x0, nt]); } else pts.push([x0, bot]);
+      // the stage's slopes are a few mm: drawn larger so they show, the number beside them (as Meir writes them on the sketch)
+      var ex = function (n) { return n ? (n > 0 ? 1 : -1) * fs * 0.7 : 0; }, en = ex(p.cn), es = ex(p.cs);
+      if (cut && !cl) { pts.push([x1, nt - en], [x1 - p.cw, nt], [x1 - p.cw - es, nb]); if (p.cy) pts.push([x1, nb], [x1, bot]); } else pts.push([x1, bot]);
+      if (cut && cl) { if (p.cy) pts.push([x0, bot], [x0, nb]); pts.push([x0 + p.cw + es, nb], [x0 + p.cw, nt], [x0, nt - en]); } else pts.push([x0, bot]);
       cur.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
       // a cut, measured as in the Designer's manufacture report (Meir, 15/12/2026)
       if (cut) {
@@ -475,6 +482,8 @@
           txt(cl ? cx1 - cf * 0.55 : cx0 + cf * 1.05, (ctop + cbot) / 2, String(p.ch), 'ew', cf, -90);
         }
         if (p.cy) txt(cl ? x0 + cf * 1.0 : x1 - cf * 0.45, (cbot + bot) / 2, String(p.cy), 'ew', cf, -90); // from the bottom up to the notch
+        if (p.cs) txt(cl ? cx1 + cf * 1.1 : cx0 - cf * 1.1, ctop + cf * 2.8, sgn(p.cs), 'ew', cf, 0); // the stage's front face
+        if (p.cn) txt((cx0 + cx1) / 2, ctop - cf * 0.5 - Math.abs(en) / 2, sgn(p.cn), 'ew', cf); // the stage's top
         txt(cl ? x0 + cf * 1.0 : x1 - cf * 0.45, ctop / 2, String(Math.round(ctop)), 'ew', cf, -90);
       }
       var hgx = p.hr ? x0 : x1, hdx = p.hr ? x1 : x0, dir = p.hr ? 1 : -1;
@@ -489,7 +498,7 @@
       var bw0 = strict && !p.manual ? 0 : p.w;
       if (cut && !p.cy) { // a cut at the bottom: the whole glass on top, the floor under the glass where it stands (Meir, 28/12/2026)
         txt((x0 + x1) / 2, -fs * 0.35, bw0 ? String(bw0 + (p.sl || 0)) : '?', 'ew', fs * 0.85);
-        txt(cl ? (x0 + p.cw + x1) / 2 : (x0 + x1 - p.cw) / 2, bot + fs * 0.95, bw0 ? String(bw0 - p.cw) : '?', 'ew', fs * 0.85);
+        txt(cl ? (x0 + p.cw + x1) / 2 : (x0 + x1 - p.cw) / 2, bot + fs * 0.95, bw0 ? String(bw0 - p.cw - (p.cs || 0)) : '?', 'ew', fs * 0.85);
       } else {
         txt((x0 + x1) / 2, bot + fs * 0.95, String(bw0 || '?'), 'ew', fs * 0.85);
         if (p.sl && bw0) txt((x0 + x1) / 2, -fs * 0.35, String(bw0 + p.sl), 'ew', fs * 0.85);
@@ -1164,7 +1173,7 @@
   }
   function alertMsg(s) { var b = document.getElementById('banner'); if (b) { b.hidden = false; b.textContent = s; } }
 
-  var SHX = window.MTI_SHOWER = { stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
+  var SHX = window.MTI_SHOWER = { cutSlopes: cutSlopes, stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
     sizeFields: sizeFields, cornerEnd: cornerEnd, measDiff: measDiff, measured: measured, editable: editable, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, elevSvg: elevSvg, unitWarn: unitWarn, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
     HANDLES: HANDLES, CLAMPS: CLAMPS, BARS: BARS, hwText: hwText, SLIDE_OVERLAP: SLIDE_OVERLAP, TPL: TPL, tplOf: tplOf, tplName: tplName, sideName: sideName, handleText: handleText, panels: panels, panelText: panelText, dotOf: dotOf, dotText: dotText, syncSides: syncSides, DIRS: DIRS, SLIDE: SLIDE, waitWord: 'נמדדו ולא נסגרו',
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,

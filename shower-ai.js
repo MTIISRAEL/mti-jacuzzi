@@ -27,6 +27,10 @@
     '- קו אלכסוני קצר שעולה מראש קבוע = מוט תמיכה אלכסוני (sb=w45). קו ארוך מהפינה של זכוכית, מעל הצד השני ועד הקיר הנגדי, עם עיגול בכל קצה = מוט מאונך מהפינה (sb=c90). קבוע בלי מוט מצויר: sb=none.',
     '- שקע בתחתית הזכוכית עם רוחב וגובה = חיתוך מעל אסלה/מדרגה (cw, ch, cy=0, cd לפי הצד). המודד מודד רצפה: w הוא רוחב הרצפה בלי החיתוך.',
     '- שקע גבוה יותר בקצה = חיתוך לנישת סבונים: cw, ch, cy = המרחק מהרצפה.',
+    '- לחיתוך מעל במה (ניאגרה סמויה, מדרגה) יכולים להיות עד שלושה שיפועים, כל אחד, שניים, אחד או אף אחד, כל אחד כתוב במקום שלו:',
+    '  · מספר עם סימן ליד הקצה האנכי של החיתוך (חזית הבמה) = cs. + = הזכוכית שליד הבמה רחבה יותר בראש הבמה מאשר ברצפה. מספר מקווקו בגובה ראש הבמה (למשל 675 כשברצפה 680) הוא אותו דבר: cs = ההפרש.',
+    '  · מספר עם סימן על הקו העליון של החיתוך (ראש הבמה) = cn. + = הבמה גבוהה יותר ליד הקיר.',
+    '  · מספר עם סימן בפינה העליונה בצד הקיר = sl (הקיר מעל הבמה), נמדד מראש הבמה. cw = עומק הבמה, נמדד בראש הבמה.',
     '- +0.8 / -0.5 ליד פינה עליונה = שיפוע sl במ"מ עם סימן (+ למעלה רחב יותר, - למעלה צר יותר), sd = הצד (L/R).',
     '- דלת שתלויה בצד השני מזה שבדגם (למשל ב-743 דלת שתלויה בפינה על זכוכית הצד): hf=true.',
     '',
@@ -59,7 +63,7 @@
       letter: { type: 'string' }, t: { type: 'string', enum: ['S', 'D', 'L'] }, w: INT, h: INT,
       hd: { type: 'string', enum: ['b', 's', 'h'] }, hf: { type: 'boolean' },
       sl: INT, sd: { type: 'string', enum: ['L', 'R'] },
-      cw: INT, ch: INT, cy: INT, cd: { type: 'string', enum: ['L', 'R'] },
+      cw: INT, ch: INT, cy: INT, cd: { type: 'string', enum: ['L', 'R'] }, cs: INT, cn: INT,
       cl: { type: 'string', enum: ['', '180', '180t', '180b', 'none'] },
       sb: { type: 'string', enum: ['w45', 'w90', 'c90', 'g', 'gu', 'none'] },
       tw: { type: 'boolean' }, ft: INT, fb: INT, hh: INT }, required: ['letter'] } },
@@ -102,7 +106,7 @@
       else if (ai.length === ps.length && got.split('').reverse().join('') === kinds && got !== kinds) pick = ai.slice().reverse();
       ps.forEach(function (p, i) {
         var q = (pick[i] || (a.panels || []).filter(function (x) { return String(x.letter || '').toUpperCase() === p.letter; })[0]) || {}, v = {};
-        ['w', 'h', 'sl', 'cw', 'ch', 'cy', 'ft', 'fb', 'hh'].forEach(function (k) { if (q[k] != null && q[k] !== 0) v[k] = String(q[k]); });
+        ['w', 'h', 'sl', 'cw', 'ch', 'cy', 'cs', 'cn', 'ft', 'fb', 'hh'].forEach(function (k) { if (q[k] != null && q[k] !== 0) v[k] = String(q[k]); });
         if (q.cw && !q.cy) v.cy = '';
         ['hd', 'sd', 'cd', 'cl', 'sb'].forEach(function (k) { if (q[k] != null) v[k] = q[k]; });
         if (q.hf) v.hf = '1'; if (q.tw) v.tw = '1';
