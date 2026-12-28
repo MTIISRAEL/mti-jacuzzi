@@ -324,3 +324,13 @@
 - New support bar "מוט תמיכה מאונך מהפינה לקיר הנגדי" (sb = 'c90'): from the glass's corner straight across to the opposite wall,
   along the other side's glass line, over its door. Top view: a dashed bar just inside that glass line. Elevation: a bar along
   the top of the other side, from the corner to the wall, with a fixing circle at each end — as Meir draws it.
+
+## Parked: turning the measurer's freehand sketch into the measured shower (Meir, 28/12/2026)
+- Idea: the measurer draws freely (the existing "שרטוט ידני" pad) and writes the numbers; AI reads it and fills the form, and the
+  precise top view and elevation come out of it; the measurer checks before finishing.
+- Trial on 6 of Meir's sketches: structure, doors, handles, hinges, cuts, slopes and clamps read right; misses were a symbol the
+  system lacks (harmonica hinge on a fixed glass), one unclear digit, and one width not written.
+- To do it in the field it needs a small server (Firebase function, Blaze plan) and an Anthropic API key; through the chat alone
+  the measurer would not learn of a missing size on site.
+- Open with it: a door hinge type "רגיל / הרמוניקה (180°)"; a model for the door on the side glass at the corner (now MTI-743
+  with "צד הצירים: הפוך"). Meir: "הרעיון טוב, נחזור לזה".
