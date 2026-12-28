@@ -147,8 +147,11 @@
       '<button class="btn small' + (tool === 'erase' ? ' primary' : '') + '" type="button" data-wftool="erase" data-i="' + i + '">מחק</button>' +
       '<button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>' +
       '<label class="wf-wide">הערות למקלחון<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label>' +
-      '<div class="row"><button class="btn primary" type="button" data-wfconv="' + i + '">המרה</button>' +
-      (cv && cv.status === 'pending' ? '<span class="chip">נשלח להמרה · ממתין</span>' : '') + '</div></div>';
+      '<div class="row"><button class="btn primary" type="button" data-wfconv="' + i + '"' + (x.converting ? ' disabled' : '') + '>' + (x.converting ? 'ממיר…' : cv && cv.status === 'done' ? 'המרה מחדש' : 'המרה') + '</button>' +
+      (cv && cv.status === 'pending' ? '<span class="chip">נשלח להמרה · ממתין</span>' : '') + '</div>' +
+      // what was read, and what the measurer has to answer before finishing (yellow)
+      (cv && cv.status === 'done' ? '<div class="wf-conv">' + (cv.read ? '<div><b>מה זוהה:</b> ' + esc(cv.read) + '</div>' : '') +
+        (cv.questions && cv.questions.length ? '<div class="wf-convq"><b>לבדוק ולהשלים:</b><ul>' + cv.questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ul></div>' : '<div>✓ אין שאלות. בודקים את המבט על וההיטל ואת המידות למטה.</div>') + '</div>' : '') + '</div>';
   }
   // the folded line: "מקלחון 1 · בנות · MTI-724 שני קבועים ודלת" and what is left to measure
   function headHtml(i) {
@@ -396,8 +399,16 @@
       b.parentNode.querySelectorAll('[data-wftool]').forEach(function (q) { q.classList.toggle('primary', q.dataset.wftool === d.wftool); }); return; }
     if (d.wfconv) { var xc = F.showers[+d.wfconv]; readFields();
       if (!xc.pad || xc.pad.empty()) { msg('קודם משרטטים, ואז לוחצים המרה.'); return; }
-      xc.s.conv = { status: 'pending', at: new Date().toISOString() }; draw(); changed(); A.dirty = true;
-      if (F.o.stage === 'wMeasure') save('auto'); msg('השרטוט נשלח להמרה.'); return; }
+      if (!(SH.ai && SH.ai.url())) { // not connected yet: mark it for the office
+        xc.s.conv = { status: 'pending', at: new Date().toISOString() }; draw(); changed(); A.dirty = true;
+        if (F.o.stage === 'wMeasure') save('auto'); msg('השרטוט נשלח להמרה.'); return; }
+      var fo = F, img = xc.pad.data(); xc.converting = true; draw(); msg('ממיר את השרטוט… (כמה שניות)');
+      SH.ai.convert(img, xc.s).then(function (a) {
+        if (F !== fo) return; xc.converting = false; readFields(); SH.ai.apply(xc.s, a); xc.open = true; draw(true); changed(); // fresh: the screen no longer matches
+        msg((xc.s.conv.questions || []).length ? 'הומר. יש דברים לבדוק (בצהוב).' : 'הומר. בודקים את המבט על וההיטל.');
+        var sec = box().querySelectorAll('.wf-sh')[+d.wfconv]; if (sec) { var cvb = sec.querySelector('.wf-conv'); if (cvb) cvb.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      }, function (e) { if (F !== fo) return; xc.converting = false; draw(); msg('ההמרה לא הצליחה: ' + (e && e.message || e) + '. השרטוט נשמר; אפשר לנסות שוב או להקליד את המידות.'); });
+      return; }
     if (d.wfundo) { F.showers[+d.wfundo].pad.undo(); return; }
     if (d.wfclear) { F.showers[+d.wfclear].pad.clear(); return; }
     if (d.wfsigclear) { F.sig && F.sig.clear(); return; }

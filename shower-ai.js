@@ -1,0 +1,109 @@
+// MTI showers: turning the measurer's hand sketch into the measured shower (Meir, 28/12/2026).
+// The tablet sends the sketch to a small Google Apps Script (tools/apps-script/Code.gs), which checks the sign-in, holds the
+// Anthropic key and passes the request to Claude. Everything about how a sketch is read is here, so it can be taught more
+// without touching the script: the legend (claude/showers/sketch-legend.md), the catalog models, and the shape of the answer.
+(function () {
+  var SH = window.MTI_SHOWER; if (!SH) return;
+  // the web app URL of the Apps Script (Deploy → Web app), ending in /exec. Empty = not connected yet.
+  var URL = window.MTI_AI_URL || '';
+
+  var LEGEND = [
+    'אתה ממיר סקיצה ידנית של מקלחון זכוכית, שמודד צייר בטאבלט על נייר משבצות, לנתוני מדידה מדויקים של MTI.',
+    'בסקיצה יכולים להיות: היטל (המקלחון מבחוץ, עומדים מולו) ו/או מבט על (מלמעלה). תמיד ענה דרך הכלי fill_shower.',
+    '',
+    'כללים:',
+    '- המספרים בסקיצה בס"מ (190, 152.5, 0.8). הפלט במ"מ: כפול 10 (1900, 1525, 8).',
+    '- אל תנחש. ספרה לא ברורה (8/00, 1/7, 5/6), סימן לא מוכר או מידה חסרה: כתוב שאלה קצרה בעברית ב-questions, והשאר את השדה ריק.',
+    '- בכל צד שיש בו יותר מזכוכית אחת חייבים רוחב לכל הזכוכיות חוץ מאחת. אם חסר, שאל.',
+    '',
+    'היטל:',
+    '- פינתי מצויר מקופל כמו ספר פתוח (הפינה קרובה, כל צד הולך אחורה). חזיתי מצויר שטוח.',
+    '- מספר מתחת לצד = רוחב הרצפה של כל הצד (X בחזית, Y בצד). מספר מתחת לזכוכית אחת = רוחב אותה זכוכית. גובה כתוב ליד הקצה השמאלי.',
+    '- ריבוע בקצה = ציר רגיל (על הקיר: דלת תלויה על הקיר; משני צדי חיבור: דלת תלויה על זכוכית).',
+    '- שני עיגולים קטנים זה מעל זה (":") = ציר הרמוניקה, תמיד. דלת שתלויה על קבוע בצירי הרמוניקה (נפתחת 180°) עוד אין לה דגם: שאל.',
+    '- חצי עיגול בקצה = זווית 90° לקיר. אליפסה = זווית 180°. בפינה בין קבוע לדלת אין זוויות.',
+    '- עיגול קטן על הזכוכית = ידית כפתור (hd=b). קו אופקי עם עיגול בכל קצה = ידית מתלה מגבת (hd=h). מוט אנכי עם עיגולים = ידית ישרה (hd=s).',
+    '- קו אלכסוני קצר שעולה מראש קבוע = מוט תמיכה אלכסוני (sb=w45). קו ארוך מהפינה של זכוכית, מעל הצד השני ועד הקיר הנגדי, עם עיגול בכל קצה = מוט מאונך מהפינה (sb=c90). קבוע בלי מוט מצויר: sb=none.',
+    '- שקע בתחתית הזכוכית עם רוחב וגובה = חיתוך מעל אסלה/מדרגה (cw, ch, cy=0, cd לפי הצד). המודד מודד רצפה: w הוא רוחב הרצפה בלי החיתוך.',
+    '- שקע גבוה יותר בקצה = חיתוך לנישת סבונים: cw, ch, cy = המרחק מהרצפה.',
+    '- +0.8 / -0.5 ליד פינה עליונה = שיפוע sl במ"מ עם סימן (+ למעלה רחב יותר, - למעלה צר יותר), sd = הצד (L/R).',
+    '- דלת שתלויה בצד השני מזה שבדגם (למשל ב-743 דלת שתלויה בפינה על זכוכית הצד): hf=true.',
+    '',
+    'מבט על:',
+    '- הקיר האחורי למעלה, הקו המנוקד הוא קו הזכוכית. המספר בין הקיר האחורי לקו המנוקד = Y.',
+    '- אסלה = עיגול (קערה) עם מיכל צמוד לקיר. כיור = מלבן עם אגן. מספר לידם = העומק שלהם (כמה הם בולטים מהקיר), לא המרחק מהזכוכית.',
+    '- מרחק מהזכוכית רק אם כתוב במפורש ככזה; אחרת dist ריק.',
+    '- גם אמבטיה וראש גשם (ראש עגול בתוך המקלחון).',
+    '',
+    'הדגמים (חלקים לפי הסדר: צד שמאל מהקיר האחורי קדימה, החזית משמאל לימין, צד ימין מקדימה אחורה, כפי שרואים מבחוץ; אותיות A, B, C… לפי הסדר הזה):',
+    'mir=true הופך את הדגם (ימין↔שמאל, וכל ידית לצד השני). בחר את הדגם הקרוב ביותר שמתאים בדיוק למבנה; אם אף דגם לא מתאים, שאל.'
+  ].join('\n');
+
+  function catalog() {
+    var P = { S: 'קבוע', D: 'דלת', L: 'נגררת' };
+    function part(p) { return P[p.t] + (p.t === 'D' ? (p.hm ? ' הרמוניקה' : '') + ' ידית ' + (p.hr ? 'ימין' : 'שמאל') : p.t === 'L' ? ' ' + (p.hr ? 'ימינה' : 'שמאלה') : ''); }
+    return SH.TPL.map(function (t) {
+      return 'MTI-' + t.k + ' · ' + t.g + ' · ' + t.n + ' · ' + [t.l ? 'צד שמאל: ' + t.l.map(part).join(', ') : '', 'חזית: ' + t.b.map(part).join(', '), t.r ? 'צד ימין: ' + t.r.map(part).join(', ') : ''].filter(Boolean).join(' | ');
+    }).join('\n');
+  }
+
+  var INT = { type: 'integer' };
+  var TOOL = { name: 'fill_shower', description: 'נתוני המקלחון כפי שנקראו מהסקיצה, במ"מ.', input_schema: { type: 'object', properties: {
+    read: { type: 'string', description: 'סיכום קצר בעברית של מה שזוהה בסקיצה' },
+    tpl: { type: 'string', description: 'מספר הדגם בלי MTI-, למשל 743' },
+    mir: { type: 'boolean' },
+    dx: INT, dy: INT, h: INT,
+    panels: { type: 'array', description: 'לפי סדר האותיות של הדגם', items: { type: 'object', properties: {
+      letter: { type: 'string' }, w: INT, h: INT,
+      hd: { type: 'string', enum: ['b', 's', 'h'] }, hf: { type: 'boolean' },
+      sl: INT, sd: { type: 'string', enum: ['L', 'R'] },
+      cw: INT, ch: INT, cy: INT, cd: { type: 'string', enum: ['L', 'R'] },
+      cl: { type: 'string', enum: ['', '180', '180t', '180b', 'none'] },
+      sb: { type: 'string', enum: ['w45', 'w90', 'c90', 'g', 'gu', 'none'] },
+      tw: { type: 'boolean' }, ft: INT, fb: INT, hh: INT }, required: ['letter'] } },
+    fixtures: { type: 'array', items: { type: 'object', properties: {
+      t: { type: 'string', enum: ['toilet', 'sink', 'bath', 'rain'] }, wall: { type: 'string', enum: ['l', 'r', 'b'] }, depth: INT, dist: INT, w: INT }, required: ['t'] } },
+    questions: { type: 'array', items: { type: 'string' }, description: 'שאלות למודד על מה שלא ברור או חסר' }
+  }, required: ['read', 'questions'] } };
+
+  async function convert(img, s) {
+    if (!URL) throw new Error('nourl');
+    var u = firebase.auth().currentUser; if (!u) throw new Error('נדרשת התחברות');
+    var token = await u.getIdToken();
+    var hint = [s.tpl ? 'המודד כבר בחר דגם MTI-' + s.tpl + (s.mir ? ' הפוך' : '') + ' (אפשר לתקן אם הסקיצה מראה אחרת).' : '', s.notes ? 'הערות המודד: ' + s.notes : '', s.room ? 'חדר: ' + s.room : ''].filter(Boolean).join('\n');
+    var body = { idToken: token, max_tokens: 4000, system: LEGEND + '\n' + catalog(), tools: [TOOL], tool_choice: { type: 'tool', name: 'fill_shower' },
+      messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.replace(/^data:image\/\w+;base64,/, '') } },
+        { type: 'text', text: 'המר את הסקיצה.' + (hint ? '\n' + hint : '') }] }] };
+    // text/plain: no preflight, as Apps Script needs
+    var r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    var j = await r.json(); if (j.error) throw new Error(j.error);
+    var use = (j.content || []).filter(function (c) { return c.type === 'tool_use'; })[0];
+    if (!use) throw new Error('לא התקבלה תשובה מסודרת');
+    return use.input;
+  }
+
+  // the answer into the shower's form fields (what the measurer would have typed), and what is left to ask
+  function apply(s, a) {
+    var qs = (a.questions || []).slice();
+    if (a.tpl && SH.TPL.some(function (t) { return t.k === String(a.tpl).replace(/\D/g, ''); })) { s.tpl = String(a.tpl).replace(/\D/g, ''); s.mir = !!a.mir; }
+    else if (a.tpl) qs.unshift('הדגם MTI-' + a.tpl + ' לא ברשימה: לבחור דגם.');
+    ['dx', 'dy', 'h'].forEach(function (k) { if (a[k]) s[k] = String(a[k]); });
+    if (s.tpl) {
+      var ps = SH.panels({ tpl: s.tpl, mir: s.mir }), pv = [];
+      ps.forEach(function (p, i) {
+        var q = (a.panels || []).filter(function (x) { return String(x.letter || '').toUpperCase() === p.letter; })[0] || {}, v = {};
+        ['w', 'h', 'sl', 'cw', 'ch', 'cy', 'ft', 'fb', 'hh'].forEach(function (k) { if (q[k] != null && q[k] !== 0) v[k] = String(q[k]); });
+        if (q.cw && !q.cy) v.cy = '';
+        ['hd', 'sd', 'cd', 'cl', 'sb'].forEach(function (k) { if (q[k] != null) v[k] = q[k]; });
+        if (q.hf) v.hf = '1'; if (q.tw) v.tw = '1';
+        pv[i] = v;
+      });
+      s.pv = pv;
+    }
+    if (Array.isArray(a.fixtures)) s.fx = a.fixtures.map(function (f) { return { t: f.t, wall: f.wall || 'l', depth: f.depth ? String(f.depth) : '', dist: f.dist ? String(f.dist) : '', w: f.w ? String(f.w) : '' }; });
+    s.conv = { status: 'done', at: new Date().toISOString(), read: String(a.read || '').slice(0, 600), questions: qs.slice(0, 12) };
+    return s;
+  }
+
+  SH.ai = { url: function () { return URL; }, convert: convert, apply: apply, LEGEND: LEGEND, TOOL: TOOL, catalog: catalog };
+})();

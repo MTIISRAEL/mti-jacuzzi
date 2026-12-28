@@ -363,3 +363,13 @@
   (s.conv = { status: 'pending', at }) and saves; the office sees "שרטוט ממתין להמרה" on the card and a list on top of the board.
   The mark goes when the measurement is finished in full. The conversion itself is plugged in later (server + key).
 - Fixed: a sketch reopened in the form could be dropped by a save made before its picture had loaded.
+
+## Converting the hand sketch: server and key (28/12/2026)
+- tools/apps-script/Code.gs: a Google Apps Script web app (no Firebase Blaze, no command line). It holds ANTHROPIC_API_KEY in its
+  Script Properties, checks the caller's Firebase sign-in and that their users/{email} role is admin / office / measurer (read
+  with their own token), and passes the request to the Anthropic Messages API (model from the MODEL property, default
+  claude-opus-5-5). Deployed as Web app, execute as me, access: anyone.
+- shower-ai.js (in the site): the legend (from claude/showers/sketch-legend.md), the catalog models, and the answer's shape
+  (tool fill_shower). "המרה" sends the sketch (JPEG) and what is already known; the answer fills the shower's fields (model, X/Y/H,
+  each glass, fixtures), and "מה זוהה" + yellow "לבדוק ולהשלים" show under the button. The measurer checks, answers, finishes.
+- Until the URL is set (var URL in shower-ai.js), "המרה" only marks the sketch as waiting for the office.
