@@ -69,7 +69,9 @@
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(ink, 0, 0); return c.toDataURL('image/jpeg', 0.8); };
     // an earlier picture comes back as ink: its white becomes see-through, so the squares show and the eraser can rub it out
     if (base) { var im = new Image(); im.onload = function () {
-      var c = document.createElement('canvas'); c.width = ink.width; c.height = ink.height; var x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height);
+      var c = document.createElement('canvas'); c.width = ink.width; c.height = ink.height; var x = c.getContext('2d');
+      // as drawn, not stretched: a sketch from the smaller pad (before 28/12/2026) stays at the top, the same size
+      var k = Math.min(c.width / im.width, c.height / im.height); x.drawImage(im, 0, 0, im.width * k, im.height * k);
       try { var d = x.getImageData(0, 0, c.width, c.height), a = d.data; for (var i = 0; i < a.length; i += 4) if (a[i] > 225 && a[i + 1] > 225 && a[i + 2] > 225) a[i + 3] = 0; x.putImageData(d, 0, 0); } catch (e) {}
       bg = c; pend = null; paint(); }; im.src = base; }
     paint();
@@ -142,7 +144,7 @@
   // "המרה" when it is done (Meir, 28/12/2026). Until the conversion runs in the field, it marks the sketch as waiting to be converted.
   function sketchHtml(i) {
     var x = F.showers[i], s = x.s, tool = x.tool || 'pen', cv = s.conv || null;
-    return '<div class="wf-sketch"><div class="wf-lbl">שרטוט ידני</div><div class="wf-pad big"><canvas width="1600" height="1000" data-pad="' + i + '"></canvas></div>' +
+    return '<div class="wf-sketch"><div class="wf-lbl">שרטוט ידני</div><div class="wf-pad big"><canvas width="1600" height="1280" data-pad="' + i + '"></canvas></div>' +
       '<div class="row wf-padtools"><button class="btn small' + (tool === 'pen' ? ' primary' : '') + '" type="button" data-wftool="pen" data-i="' + i + '">✏️ עט</button>' +
       '<button class="btn small' + (tool === 'erase' ? ' primary' : '') + '" type="button" data-wftool="erase" data-i="' + i + '">מחק</button>' +
       '<button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>' +

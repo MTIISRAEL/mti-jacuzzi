@@ -226,13 +226,16 @@ body.wmine .board2 { display: block; }
 .wf-sketch { margin: 10px 0 14px; }
 .wf-pad.big { border: 2px solid #9fb3c8; border-radius: 8px; }
 .wf-pad.big canvas { cursor: crosshair; }
+/* the pad as big as the screen allows (Meir, 28/12/2026): the full width standing up, and the whole of it in view lying down */
+.wf-pad.big { width: min(100%, calc((100vh - 150px) * 1.25)); margin: 0 auto; }
 .wf-padtools { margin-top: 8px; }
 .wf-padtools .btn { min-height: 44px; min-width: 88px; font-size: 16px; }
 .wf-sketch [data-wfconv] { min-height: 48px; min-width: 140px; font-size: 17px; }
 
 /* what the conversion read, and what the measurer has to check (28/12/2026) */
-.wf-conv { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: #f4f8fb; border: 1px solid #cfdbe6; display: flex; flex-direction: column; gap: 6px; }
-.wf-convq { background: #fff7d6; border: 1px solid #f0d36b; border-radius: 6px; padding: 6px 10px; }
+.wf-conv { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: #f4f8fb; border: 1px solid #cfdbe6; display: flex; flex-direction: column; gap: 6px; color: #172026; font-size: 16px; line-height: 1.5; }
+.wf-conv b { color: #0b3a5c; }
+.wf-convq { color: #3d2e00; background: #fff7d6; border: 1px solid #f0d36b; border-radius: 6px; padding: 6px 10px; }
 .wf-convq ul { margin: 4px 0 0; padding-inline-start: 18px; }
 
 .wf-converr{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fde8e8;color:#a61b1b;font-weight:600}
