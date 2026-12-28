@@ -275,3 +275,16 @@
   - במשרד: תג "חסרה בחירה של הלקוח", תיבה "לסגור עם הלקוח" בכרטיס, ורשימה בראש הלוח. סוגרים ב"עריכת פרטי ההזמנה" (בחירה בשדה מנקה את הפתוח). כל עוד משהו פתוח אי אפשר להעביר שלב ("הלקוח אישר" / "הזכוכית הוזמנה").
   - אחרי שהכול נסגר: כפתור "שליחה ללקוח לאישור ב-WhatsApp" בכרטיס — הלקוח מאשר את כל ההזמנה בקישור, וההזמנה עוברת לבד ל"הזמנת זכוכית".
   - בחירה פתוחה לא נחשבת "שינוי מההזמנה".
+
+## The measurer measures the floor; a bottom cut is added to the glass (Meir, 28/12/2026)
+- Example: a shower of 80/80 over a toilet. The floor is 60, the glass is 80: 20 is a cut over the toilet.
+- The measurer types X/Y and the glass widths as he measures them on the floor. A cut at the bottom (no distance from the bottom)
+  is added by the program: glass width = floor width + cut width. Showers saved by the new form carry `fl: 1`; older showers
+  keep their typed width as the whole glass, and the form converts them (width − cut) when it opens them.
+- Top view: the floor part of the glass solid, the part over the cut dashed with "+cut"; the red label reads "X 600 +200".
+- Elevation: the glass at its full width; under the cut, the floor width.
+- The catalogue price is checked on the glass size (floor + cut).
+- Toilet / sink drawn in the top view: to be decided later.
+
+## Slope on the tablet (Meir, 28/12/2026)
+- The slope number is typed in a digits-only field (the tablet opens its large number pad); + or − is chosen in a list beside it.

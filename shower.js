@@ -146,7 +146,11 @@
         // a fixed panel gets 2 clamps on each outer edge unless the measurer says otherwise (Meir, 13/12/2026)
         var clAuto = le === 'wall' || re === 'wall' ? 'w' : le === 'glass' || re === 'glass' ? 'g' : '';
         var cl = p.t !== 'S' ? '' : v.cl === 'none' ? '' : v.cl || clAuto;
-        out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: w || each, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
+        // the measurer measures the floor (Meir, 28/12/2026): a cut at the bottom (over a toilet, a step) is added to the glass by
+        // the program, so a floor of 600 with a 200 cut is a glass of 800. Only showers saved by the new form (fl) mean that;
+        // in older ones the typed width was already the whole glass.
+        var fw = w || each, add = s.fl && fw && nums(v.cw)[0] && nums(v.ch)[0] && !nums(v.cy)[0] ? nums(v.cw)[0] : 0;
+        out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: fw ? fw + add : 0, fw: fw, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
           sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L',
           hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', ft: nums(v.ft)[0] || 0, fb: nums(v.fb)[0] || 0, hh: p.t === 'D' || p.t === 'L' ? nums(v.hh)[0] || 0 : 0, cl: cl, ct: /^180[tb]?$/.test(v.cl || '') ? v.cl : '', le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
         i++;
@@ -154,6 +158,8 @@
     });
     return out;
   }
+  // how much the glass of a side reaches past the floor the measurer measured: the bottom cuts on it
+  function cutAdd(s, k, ps) { return (ps || panels(s)).reduce(function (a, p) { return a + (p.side === k ? (p.w || 0) - (p.fw || 0) : 0); }, 0); }
   // the hardware Shira adds by hand in the Designer (Meir, 13/12/2026), so the measurer records it: the handle of a door,
   // and on a fixed panel its clamps (זוויות), a support bar with its bracket, and a towel bar (מתלה מגבת).
   // The Designer's names: buttonHandle / straightHandle / hanger, G_W_90_clamp / G_G_90_clamp, supportBar with support1–4.
@@ -253,7 +259,10 @@
     var sd = sidesOf(s); if (!sd) return '';
     // the red dot sets where the glass stands (Meir, 13/12/2026): the front glass on its Y line, the glass side on its X line,
     // so when the installer moves the dot (Y 800 instead of the depth) the glass moves with it
-    var dt = dotOf(s), ps = panels(s), W = dt.x > 0 ? dt.x : nums(s.bw)[0] || 1000, D = dt.y > 0 ? dt.y : nums(s.d)[0] || 900, S = Math.max(W, D);
+    var dt = dotOf(s), ps = panels(s), cB = cutAdd(s, 'b', ps), cS = Math.max(cutAdd(s, 'l', ps), cutAdd(s, 'r', ps));
+    // a bottom cut makes the glass longer than the floor: the room is drawn to the glass, the dot X/Y stay the floor
+    dt = Object.assign({}, dt, { x: dt.x > 0 ? dt.x + cB : dt.x, y: dt.y > 0 ? dt.y + cS : dt.y });
+    var W = dt.x > 0 ? dt.x : nums(s.bw)[0] || 1000, D = dt.y > 0 ? dt.y : nums(s.d)[0] || 900, S = Math.max(W, D);
     var gl = S * 0.016, wb = S * 0.05, fs = S / (strict ? 11 : 18), // bigger letters on the tablet (Meir, 14/12/2026)
       out = [], box = [0, 0, W, D];
     function grow(x, y) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }
@@ -284,6 +293,13 @@
         var gap = Math.min(sl * 0.04, S * 0.01), gx = ux * gap, gy = uy * gap;
         mids[p.i] = { x: (ax + bx) / 2, y: (ay + by) / 2, nx: nx, ny: ny, k: k };
         var lx = (ax + bx) / 2 + nx * (gl + fs * 0.9), ly = (ay + by) / 2 + ny * (gl + fs * 0.9) + (k === 'b' ? fs * 0.35 : fs * 0.35);
+        if (p.t === 'S' && p.w > p.fw) { // the floor part solid, the part over the cut dashed, with its width (Meir, 28/12/2026)
+          var cf = (p.w - p.fw) / p.w, cl0 = p.cd !== 'R', mx0 = cl0 ? ax + (bx - ax) * cf : bx - (bx - ax) * cf, my0 = cl0 ? ay + (by - ay) * cf : by - (by - ay) * cf;
+          if (cl0) { line(ax + gx, ay + gy, mx0, my0, 'pg', gl * 0.45, S * 0.014 + ',' + S * 0.01); line(mx0, my0, bx - gx, by - gy, 'pg', gl); }
+          else { line(ax + gx, ay + gy, mx0, my0, 'pg', gl); line(mx0, my0, bx - gx, by - gy, 'pg', gl * 0.45, S * 0.014 + ',' + S * 0.01); }
+          var qx = cl0 ? (ax + mx0) / 2 : (mx0 + bx) / 2, qy = cl0 ? (ay + my0) / 2 : (my0 + by) / 2;
+          text(qx + nx * (gl + fs * 0.9), qy + ny * (gl + fs * 0.9) + fs * 0.3, '+' + (p.w - p.fw), 'sm', fs * 0.7, k === 'b' ? 0 : (k === 'l' ? -90 : 90));
+          text(k === 'b' ? (ax + bx) / 2 : lx, k === 'b' ? ly : (ay + by) / 2 + fs * 0.35, p.letter, 'plet'); return; }
         if (p.t === 'S') { line(ax + gx, ay + gy, bx - gx, by - gy, 'pg', gl); text(k === 'b' ? (ax + bx) / 2 : lx, k === 'b' ? ly : (ay + by) / 2 + fs * 0.35, p.letter, 'plet'); return; }
         if (p.t === 'L') {
           var oo = gl * 1.6, ov = sl * 0.18, sgn = p.hr ? 1 : -1;
@@ -332,9 +348,10 @@
       var cx = dt.dir === 'L' ? W - (dt.x || W) : (dt.x || W), cy = dt.y || D, wx = dt.dir === 'L' ? W : 0;
       line(wx, cy, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
       line(cx, 0, cx, cy, 'pr', S * 0.004, S * 0.012 + ',' + S * 0.01);
-      text((wx + cx) / 2, cy - fs * 0.45, 'X ' + ((strict ? nums(s.dx)[0] : dt.x) || '?'), 'red', fs * 0.75);
+      var tx0 = strict ? nums(s.dx)[0] : dt.x - cB, ty0 = strict ? nums(s.dy)[0] : dt.y - cS;
+      text((wx + cx) / 2, cy - fs * 0.45, 'X ' + (tx0 || '?') + (tx0 && cB ? ' +' + cB : ''), 'red', fs * 0.75);
       grow(cx + (dt.dir === 'L' ? fs * 3 : -fs * 3), cy / 2);
-      out.push('<text x="' + r(cx + (dt.dir === 'L' ? fs * 0.3 : -fs * 0.3)) + '" y="' + r(cy / 2) + '" font-size="' + r(fs * 0.75) + '" text-anchor="' + (dt.dir === 'L' ? 'start' : 'end') + '" class="red">Y ' + ((strict ? nums(s.dy)[0] : dt.y) || '?') + '</text>');
+      out.push('<text x="' + r(cx + (dt.dir === 'L' ? fs * 0.3 : -fs * 0.3)) + '" y="' + r(cy / 2) + '" font-size="' + r(fs * 0.75) + '" text-anchor="' + (dt.dir === 'L' ? 'start' : 'end') + '" class="red">Y ' + (ty0 || '?') + (ty0 && cS ? ' +' + cS : '') + '</text>');
       out.push('<circle cx="' + r(cx) + '" cy="' + r(cy) + '" r="' + r(S * 0.02) + '" class="pr"/>');
     }
     var pad = fs * 0.5, vb = [box[0] - pad, box[1] - pad, box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2].map(r);
@@ -623,7 +640,7 @@
   // { model, w1, w2, h (cm, catalog steps), price, install, out: size outside the catalog's range } or null when it cannot be priced
   function priceOf(s, thick) {
     var t = tplOf(s); if (!t || !/^\d+$/.test(t.k)) return null;
-    var dt = dotOf(s), wmm = dt.x || nums(s.bw)[0], dmm = dt.y || nums(s.d)[0], hmm = nums(s.h)[0], C = cat();
+    var dt = dotOf(s), ps0 = panels(s), wmm = (dt.x || nums(s.bw)[0]) + cutAdd(s, 'b', ps0), dmm = (dt.y || nums(s.d)[0]) + Math.max(cutAdd(s, 'l', ps0), cutAdd(s, 'r', ps0)), hmm = nums(s.h)[0], C = cat();
     var corner = !!(t.l || t.r), r = { k: t.k };
     if (!C) { r.w1 = stepOf(5, wmm); r.w2 = corner ? stepOf(5, dmm) : 0; r.h = stepOf(10, hmm); return r; }
     var model = null; C.models.forEach(function (m) { if (m.id === t.k) model = m; }); if (!model) return r;

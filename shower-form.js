@@ -130,9 +130,11 @@
             '<label>מוט תמיכה<select data-pv="' + p.i + ':sb">' + SH.pairOpts(SH.BARS, pv.sb || 'w45') + '</select></label>' +
             '<label>מתלה מגבת<select data-pv="' + p.i + ':tw"><option value="">בלי</option><option value="1"' + (pv.tw === '1' ? ' selected' : '') + '>יש מתלה מגבת</option></select></label></div>' : '') +
         (open ? '<div class="wf-grid wf-adv">' +
-          '<label>שיפוע (מ"מ, + או −)<input data-pv="' + p.i + ':sl" dir="ltr" inputmode="text" placeholder="+2 / -2" value="' + esc(pv.sl || '') + '"></label>' +
+          // the slope: digits only, so the tablet opens its big number pad (Meir, 28/12/2026); + or − is chosen beside it
+          '<label>שיפוע: + או −<select data-slsg="' + p.i + '"><option value="+">+ (למעלה רחב יותר)</option><option value="-"' + (/^-/.test(pv.sl || '') ? ' selected' : '') + '>− (למעלה צר יותר)</option></select></label>' +
+          '<label>שיפוע (מ"מ)<input data-slabs="' + p.i + '" dir="ltr" inputmode="numeric" pattern="[0-9]*" value="' + esc(String(pv.sl || '').replace(/\D/g, '')) + '"></label>' +
           '<label>כיוון השיפוע<select data-pv="' + p.i + ':sd">' + SH.pairOpts(SH.DIRS, pv.sd || 'L') + '</select></label>' +
-          '<label>חיתוך: רוחב (מ"מ)<input data-pv="' + p.i + ':cw" dir="ltr" inputmode="numeric" value="' + esc(pv.cw || '') + '"></label>' +
+          '<label>חיתוך: רוחב (מ"מ, מתווסף לזכוכית)<input data-pv="' + p.i + ':cw" dir="ltr" inputmode="numeric" value="' + esc(pv.cw || '') + '"></label>' +
           '<label>חיתוך: גובה (מ"מ)<input data-pv="' + p.i + ':ch" dir="ltr" inputmode="numeric" value="' + esc(pv.ch || '') + '"></label>' +
           '<label>חיתוך: מרחק מלמטה (מ"מ)<input data-pv="' + p.i + ':cy" dir="ltr" inputmode="numeric" value="' + esc(pv.cy || '') + '"></label>' +
           '<label>כיוון החיתוך<select data-pv="' + p.i + ':cd">' + SH.pairOpts(SH.DIRS, pv.cd || 'L') + '</select></label>' +
@@ -214,6 +216,8 @@
     b.querySelectorAll('.wf-sh').forEach(function (sec) { var x = F.showers[+sec.dataset.i]; if (!x) return; sec.querySelectorAll('[data-k]').forEach(function (el) { x.s[el.dataset.k] = el.value.trim().slice(0, 300); });
       sec.querySelectorAll('[data-pv]').forEach(function (el) { var a = el.dataset.pv.split(':'), j = +a[0]; if (!Array.isArray(x.s.pv)) x.s.pv = [];
         while (x.s.pv.length <= j) x.s.pv.push({}); var v = el.tagName === 'SELECT' ? el.value : el.dataset.auto ? '' : el.value.replace(/[^\d-]/g, '').slice(0, 5); x.s.pv[j][a[1]] = v; });
+      sec.querySelectorAll('[data-slabs]').forEach(function (el) { var j = +el.dataset.slabs, sg = sec.querySelector('[data-slsg="' + j + '"]'), n = el.value.replace(/\D/g, '').slice(0, 4);
+        while (x.s.pv.length <= j) x.s.pv.push({}); x.s.pv[j].sl = n && +n ? ((sg && sg.value === '-') ? '-' : '') + n : ''; });
       if (x.pad && x.pad.dirty) x.padDirty = true; });
     ['wfThick', 'wfDate', 'wfDoor', 'wfDoorNote', 'wfChg', 'wfChgNote', 'wfClosed', 'wfNcNote', 'wfPayWay', 'wfPaid', 'wfSigner', 'wfSignName'].forEach(function (id) { var el = $(id); if (el) F.v[id] = el.value.trim(); });
   }
@@ -247,7 +251,7 @@
     var c = Object.assign({}, s), pv = (s.pv || []).map(function (o) { return Object.assign({}, o); });
     ks.forEach(function (i) { while (pv.length <= i) pv.push({}); pv[i].w = a[i] > 0 ? String(a[i]) : ''; pv[i].wa = '1'; }); // wa: worked out, not typed
     ps.forEach(function (p) { while (pv.length <= p.i) pv.push({}); if (!pv[p.i].h && hAuto(s, p)) pv[p.i].h = String(hAuto(s, p)); });
-    c.pv = pv; return c;
+    c.pv = pv; c.fl = 1; return c; // fl: the widths are the floor, a bottom cut is added to the glass
   }
   function missingOne(x) {
     var s = x.s, m = [];
@@ -274,7 +278,9 @@
     try { var snap = await media(o).get(); snap.docs.forEach(function (d) { F.byId[d.id] = d.data().data; }); } catch (e) {}
     var list = (o.showers && o.showers.length ? o.showers : [{}]);
     var nMeas = o.form && o.form.n != null ? o.form.n : (o.form ? list.length : 0);
-    F.showers = list.map(function (s, si) { s = Object.assign({}, s); if (Array.isArray(s.pv)) s.pv = s.pv.map(function (v) { v = Object.assign({}, v); if (v.wa) { delete v.w; delete v.wa; } return v; }); if (si >= nMeas) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
+    F.showers = list.map(function (s, si) { s = Object.assign({}, s); if (Array.isArray(s.pv)) s.pv = s.pv.map(function (v) { v = Object.assign({}, v); if (v.wa) { delete v.w; delete v.wa; }
+        // a shower measured before 28/12/2026: its width with a bottom cut was the whole glass, the form now takes the floor
+        if (!s.fl && v.w && +v.cw && +v.ch && !+v.cy) v.w = String(Math.max(0, parseInt(v.w, 10) - parseInt(v.cw, 10))); return v; }); if (si >= nMeas) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
       unpackChoice(s);
       return { s: s, sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
     F.v = {}; b.innerHTML = ''; draw(); b.scrollTop = 0;
@@ -325,7 +331,7 @@
       msg('שומר תמונות…');
       var col = media(o), showers = [], sketches = [];
       for (var i = 0; i < F.showers.length; i++) {
-        var x = F.showers[i], s = Object.assign({}, withAuto(x.s)); delete s.sketch; delete s.photos; packChoice(s);
+        var x = F.showers[i], s = Object.assign({}, withAuto(x.s)); delete s.sketch; delete s.photos; packChoice(s); s.fl = 1; // widths are the floor; bottom cuts are added
         s.mir = !!s.mir; if (s.tpl) { s.bw = s.dx || ''; s.d = s.dy || ''; SH.syncSides(s); } else delete s.mir; // the red dot is the width and the depth
         if (x.pad && x.pad.dirty && !x.pad.empty()) { var sd = x.pad.data(), sref = col.doc(); await sref.set({ type: 'sketch', data: sd, at: now, by: me.email }); x.sketch = { id: sref.id, data: sd }; x.pad.dirty = false; x.padDirty = false; }
         else if (x.pad && x.pad.empty()) x.sketch = null;
