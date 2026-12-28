@@ -226,6 +226,9 @@
       '<label class="wf-wide">מה השתנה?<input id="wfChgNote" value="' + esc(fv('wfChgNote', r.changesNote || '')) + '"></label></div></section>'; // "did the customer close?" was removed (Meir, 15/12/2026)
     if (m.collect !== 'none') h += '<section class="wf-card"><h3>דמי מדידה' + (m.fee ? ': ' + esc(m.fee) + ' ₪' : '') + '</h3><div class="wf-grid"><label>איך שולם?<select id="wfPayWay">' + opts(['מזומן', 'אשראי', 'העברה / ביט', 'לא שילם'], fv('wfPayWay', (m.paid || {}).way || 'מזומן')) + '</select></label>' +
       '<label>סכום שנגבה (₪)<input id="wfPaid" inputmode="numeric" value="' + esc(fv('wfPaid', (m.paid && m.paid.amount !== undefined && m.paid.amount !== '') ? m.paid.amount : (m.fee || ''))) + '"></label></div></section>';
+    if (F.fix) return h + '<div class="wf-actions"><div id="wfMsg" class="who" role="status"></div>' +
+      '<div class="wf-open">' + (SH.editable(o) ? 'תיקון אחרי המדידה: מה שהשתנה יירשם בכרטיס, והלקוח יאשר שוב את ההזמנה בקישור ב-WhatsApp.' : 'הזכוכית כבר הוזמנה: השינוי יירשם בכרטיס, וההזמנה נשארת בשלב שלה.') + '</div>' +
+      '<button class="btn primary big" type="button" data-wfsave="fix">שמירת התיקון</button></div></div>';
     h += '<section class="wf-card"><h3>תנאים וחתימה</h3><ol class="wf-terms">' + TERMS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p class="wf-decl">' + esc(DECLARE) + '</p>' +
       '<div class="wf-grid"><label>מי חותם<select id="wfSigner">' + opts(SIGNERS, fv('wfSigner', sg.signer || 'customer')) + '</select></label><label class="wf-wide">שם החותם<input id="wfSignName" value="' + esc(fv('wfSignName', sg.name || o.customer || '')) + '"></label></div>' +
       (sg.at ? '<div class="stamp">נחתם ' + (sg.mode === 'link' ? 'בקישור' : 'בטאבלט') + ' · ' + esc(sg.name || '') + '</div>' : '<div class="wf-lbl">חתימה</div><div class="wf-pad sig"><canvas width="900" height="300" id="wfSig"></canvas></div><div class="row"><button class="btn small" type="button" data-wfsigclear="1">ניקוי החתימה</button></div>') +
@@ -316,7 +319,9 @@
   function msg(s) { var m = $('wfMsg'); if (m) m.textContent = s; }
   async function open(o) {
     var c = SH.ctx(); if (!c) return;
-    F = { o: o, showers: [], v: {}, byId: {}, ordered: (o.ordered && o.ordered.showers) || o.showers || [] };
+    if (c.me() && c.me().role === 'measurer' && SH.measured(o) && !SH.editable(o)) {
+      c.ask('הזכוכית כבר הוזמנה', '<p>את המדידה אי אפשר לשנות עכשיו. אם הלקוח מבקש שינוי, לוחצים "הלקוח מבקש שינוי" והמשרד יחליט.</p>', 'הבנתי'); return; }
+    F = { o: o, fix: SH.measured(o), showers: [], v: {}, byId: {}, ordered: (o.ordered && o.ordered.showers) || o.showers || [] };
     var b = box(); b.hidden = false; b.innerHTML = '<div class="wrap"><div class="state">טוען את טופס המדידה…</div></div>';
     try { var snap = await media(o).get(); snap.docs.forEach(function (d) { F.byId[d.id] = d.data().data; }); } catch (e) {}
     var list = (o.showers && o.showers.length ? o.showers : [{}]);
@@ -429,6 +434,16 @@
       // where the order goes: draft stays; not closed → office follow-up; signed → glass order; link → waiting for the customer's signature
       var to = null, note = '';
       if (mode === 'sign' && u.sign && o.stage === 'wApprove') { to = 'wGlass'; note = 'נחתם בטאבלט · ' + u.sign.name; }
+      // a correction after the measurement (Meir, 28/12/2026): what changed goes on the card; before the glass is ordered the
+      // customer's signature falls and he approves again by WhatsApp; after it, the order stays where it is
+      if (mode === 'fix') {
+        var lines = SH.measDiff(o.showers || [], showers);
+        if (!lines.length) { A.busy = false; msg('לא שונה כלום.'); box().querySelectorAll('[data-wfsave]').forEach(function (x) { x.disabled = false; }); return; }
+        u.measChg = { at: now, by: me.email, byName: by, lines: lines.slice(0, 40), seen: null };
+        note = ('שונה אחרי המדידה: ' + lines.join('; ')).slice(0, 400);
+        if (SH.editable(o)) { to = 'wApprove'; if (o.sign && o.sign.at) { u.signs = (o.signs || []).concat([o.sign]); u.sign = null; } u.wlink = null; }
+        else u.history = (o.history || []).concat([c.event(o.stage, note)]);
+      }
       if (mode !== 'draft' && o.stage === 'wMeasure') {
         if (nc) { to = 'wNotClosed'; note = 'נמדד, הלקוח לא סגר'; }
         else if (open) { to = 'wApprove'; note = 'נמדד; הלקוח עוד לא בחר הכול, המשרד סוגר איתו'; }

@@ -334,3 +334,14 @@
   the measurer would not learn of a missing size on site.
 - Open with it: a door hinge type "רגיל / הרמוניקה (180°)"; a model for the door on the side glass at the corner (now MTI-743
   with "צד הצירים: הפוך"). Meir: "הרעיון טוב, נחזור לזה".
+
+## A customer changes something after the measurement (Meir, 28/12/2026)
+- The measurer's screen has "מדידות אחרונות": every measured order whose shower is not installed yet (wNotClosed … wInstall),
+  newest first.
+- Before the glass is ordered (wNotClosed, wApprove, wGlass): "תיקון המדידה" opens the form in correction mode (no signature, one
+  button "שמירת התיקון"). Saving lists what changed (measDiff: model, X/Y/H, glass, finish, nano, each glass's details, sketch,
+  notes) in o.measChg, moves the old signature into signs, clears the link, and sends the order back to "ממתין לחתימת הלקוח"; the
+  office sends it for approval by WhatsApp. Card: "שונה אחרי המדידה" with the lines and "ראיתי"; chip; list on top of the board.
+- After the glass is ordered (wHw onwards): the form is locked to the measurer; "הלקוח מבקש שינוי" sends a note (o.chgReqs)
+  that shows red on the card and on top of the board until the office presses "טופל". The office can still open the form; its
+  correction is listed the same way and the order stays in its stage.

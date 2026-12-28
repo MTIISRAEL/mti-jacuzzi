@@ -731,6 +731,43 @@
     }
     return out;
   }
+  // ---------- a measurement changed after it was finished (Meir, 28/12/2026) ----------
+  // Before the glass is ordered the measurer may correct it himself: what changed is listed on the card, the customer's signature
+  // falls and he approves again by WhatsApp. Once the glass is ordered the form is locked to him: he only passes on the request.
+  var EDITABLE = ['wNotClosed', 'wApprove', 'wGlass'], AFTER = ['wNotClosed', 'wApprove', 'wGlass', 'wHw', 'wGlassIn', 'wInstSched', 'wInstall'];
+  function measured(o) { return !!(o && o.form && !o.form.draft && AFTER.indexOf(o.stage) > -1); }
+  function editable(o) { return measured(o) && EDITABLE.indexOf(o.stage) > -1; }
+  function measDiff(a, b) {
+    var out = [], n = Math.max(a.length, b.length);
+    for (var i = 0; i < n; i++) {
+      var x = a[i], y = b[i], name = ((y || x || {}).room || 'מקלחון ' + (i + 1));
+      if (!x) { out.push(name + ': נוסף'); continue; } if (!y) { out.push(name + ': ירד'); continue; }
+      var f = [];
+      if (tplName(x) !== tplName(y)) f.push('דגם ' + (tplName(x) || '—') + ' ← ' + (tplName(y) || '—'));
+      [['dx', 'X'], ['dy', 'Y'], ['h', 'H']].forEach(function (k) { if (String(x[k[0]] || '') !== String(y[k[0]] || '')) f.push(k[1] + ' ' + (x[k[0]] || '—') + ' ← ' + (y[k[0]] || '—')); });
+      [['זכוכית', glassTxt], ['פרזול', finishTxt], ['ננו', nanoName]].forEach(function (k) { var u = k[1](x) || '—', v = k[1](y) || '—'; if (u !== v) f.push(k[0] + ': ' + u.replace(/^פרזול /, '') + ' ← ' + v.replace(/^פרזול /, '')); });
+      var pa = panels(x), pb = panels(y);
+      pb.forEach(function (q, j) { var p = pa[j]; if (!p) return;
+        var A = panelText(p).split(' · ').slice(1), B = panelText(q).split(' · ').slice(1);
+        var rm = A.filter(function (s) { return B.indexOf(s) < 0; }), ad = B.filter(function (s) { return A.indexOf(s) < 0; });
+        if (rm.length || ad.length) f.push(q.letter + ': ' + (rm.join(', ') || '—') + ' ← ' + (ad.join(', ') || '—')); });
+      if ((x.sketch || '') !== (y.sketch || '')) f.push('השרטוט הידני עודכן');
+      if ((x.notes || '') !== (y.notes || '')) f.push('הערות: ' + (y.notes || '—'));
+      if (f.length) out.push(name + ': ' + f.join(' · '));
+    }
+    return out;
+  }
+  function measChgHtml(o) {
+    var h = '', mc = o.measChg, isOff = ctx && ctx.isOffice();
+    if (mc && mc.lines && mc.lines.length) h += '<div class="alert' + (mc.seen ? ' ap-ok' : '') + '"><strong>שונה אחרי המדידה · ' + esc(mc.byName || '') + (ctx ? ' · ' + ctx.fmt(mc.at) : '') + '</strong><ul>' +
+      mc.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
+      (mc.seen ? '<div class="who">המשרד ראה · ' + esc(mc.seen.byName || '') + '</div>' : isOff ? '<div class="row"><button class="btn small primary" type="button" data-wmcseen="' + esc(o.id) + '">ראיתי</button></div>' : '') + '</div>';
+    (o.chgReqs || []).forEach(function (r, i) { if (r.done) return;
+      h += '<div class="alert bad"><strong>הלקוח מבקש שינוי (אחרי הזמנת הזכוכית) · ' + esc(r.byName || '') + (ctx ? ' · ' + ctx.fmt(r.at) : '') + '</strong><div>' + esc(r.note) + '</div>' +
+        (isOff ? '<div class="row"><button class="btn small primary" type="button" data-wcrdone="' + esc(o.id) + '" data-i="' + i + '">טופל</button></div>' : '') + '</div>'; });
+    return h;
+  }
+  function openReqs(o) { return (o.chgReqs || []).filter(function (r) { return !r.done; }).length; }
   // one shower's line on the card: the measurement only
   function shLine(s) {
     return [s.struct, dimsText(s), s.tpl && (s.dx || s.dy) ? 'נקודה אדומה: ' + dotText(s) : '', glassTxt(s), finishTxt(s), nanoName(s)].filter(Boolean).map(esc).join(' · ');
@@ -763,6 +800,8 @@
     if (m.date && (s === 'wSched' || s === 'wMeasure')) h += '<span class="chip' + (s === 'wMeasure' && late(m.date) ? ' late' : '') + '">מדידה: ' + when(m) + '</span>';
     if (r.changes && !r.changesAck && s !== 'delivered') h += '<span class="chip hold">יש שינוי מההזמנה</span>';
     if (openList(o).length && s !== 'delivered') h += '<span class="chip hold">חסרה בחירה של הלקוח</span>';
+    if (o.measChg && !o.measChg.seen && s !== 'delivered') h += '<span class="chip hold">שונה אחרי המדידה</span>';
+    if (openReqs(o) && s !== 'delivered') h += '<span class="chip late">הלקוח מבקש שינוי</span>';
     if (g.eta && (s === 'wHw' || s === 'wGlassIn')) h += '<span class="chip' + (late(g.eta) ? ' late' : '') + '">זכוכית צפויה: ' + dmy(g.eta) + '</span>';
     if (ins.date && (s === 'wInstSched' || s === 'wInstall')) h += '<span class="chip">הרכבה: ' + dmy(ins.date) + (ins.who ? ' · ' + esc(ins.who) : '') + '</span>';
     if (o.service && o.service.open) h += '<span class="chip hold">קריאת שירות' + (o.service.date ? ' · ' + when(o.service) : '') + '</span>';
@@ -783,6 +822,7 @@
       ['זכוכית', [g.supplier, g.ref ? 'הזמנה ' + g.ref : '', g.eta ? 'צפויה ' + dmy(g.eta) : '', g.inAt ? 'התקבלה ' + dmy(g.inAt) : ''].filter(Boolean).join(' · ')],
       ['הרכבה', [ins.date ? dmy(ins.date) : '', ins.who].filter(Boolean).join(' · ')]];
     var h = '<dl class="spec">' + rows.filter(function (x) { return x[1]; }).map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>';
+    h += measChgHtml(o);
     if (r.notClosed) h += '<div class="alert"><strong>נמדד ולא נסגר</strong>' + (r.notClosedNote ? '<div>' + esc(r.notClosedNote) + '</div>' : '') + '</div>';
     if (r.changes) h += '<div class="alert' + (r.changesAck ? ' ap-ok' : '') + '"><strong>שינוי מההזמנה (לפי המודד)</strong><div>' + esc(r.changesNote || '') + '</div>' +
       (r.changesAck ? '<div class="who">המשרד עדכן את החנות · ' + esc(r.changesAck.byName || '') + '</div>'
@@ -936,8 +976,22 @@
     var list = jobs(), groups = [], cur = null;
     list.forEach(function (j) { var k = j.date || ''; if (!cur || cur.k !== k) { cur = { k: k, items: [] }; groups.push(cur); } cur.items.push(j); });
     var head = view.mine && role() !== 'measurer' ? '<div class="banner">כך המודד רואה את המסך שלו. <button class="btn small" type="button" data-wview="board">חזרה ללוח</button></div>' : '';
-    if (!groups.length) return head + '<div class="state">אין כרגע מדידות, שירות או איסופים שמחכים לך.</div>';
-    return head + groups.map(function (g) { return '<h2 class="wday' + (g.k && g.k < today() ? ' late' : g.k === today() ? ' today' : '') + '">' + esc(dayName(g.k)) + ' (' + g.items.length + ')</h2>' + g.items.map(jobHtml).join(''); }).join('');
+    var rec = recentHtml();
+    if (!groups.length) return head + '<div class="state">אין כרגע מדידות, שירות או איסופים שמחכים לך.</div>' + rec;
+    return head + groups.map(function (g) { return '<h2 class="wday' + (g.k && g.k < today() ? ' late' : g.k === today() ? ' today' : '') + '">' + esc(dayName(g.k)) + ' (' + g.items.length + ')</h2>' + g.items.map(jobHtml).join(''); }).join('') + rec;
+  }
+  // the measurements he finished whose shower is not installed yet, newest first: a customer who calls to change something is found here
+  function recentHtml() {
+    var list = ctx.st.orders.filter(measured).sort(function (a, b) { return String(b.form.at || '').localeCompare(String(a.form.at || '')); });
+    if (!list.length) return '';
+    return '<h2 class="wday">מדידות אחרונות (' + list.length + ')</h2>' + list.map(function (o) {
+      var st = STAGES.filter(function (s) { return s.k === o.stage; })[0] || {}, id = esc(o.id), title = [o.store, o.customer].filter(Boolean).join(' - ') || 'ללא שם';
+      return '<div class="wjob recent"><div class="wj-top"><span class="wj-type">' + esc(st.n || '') + '</span>' + (o.form.at ? '<span class="who">נמדד ' + esc(dmy(o.form.at)) + '</span>' : '') + '</div>' +
+        '<div class="wj-title">' + esc(title) + '</div><div class="wj-addr">' + esc([o.address, o.city].filter(Boolean).join(', ')) + '</div>' +
+        (editable(o) ? '<div class="row"><button class="btn" type="button" data-wform="' + id + '">תיקון המדידה</button></div>'
+          : '<div class="who">הזכוכית כבר הוזמנה: את המדידה אי אפשר לשנות.</div><div class="row"><button class="btn" type="button" data-wchgreq="' + id + '">הלקוח מבקש שינוי</button></div>') +
+        (openReqs(o) ? '<div class="chip late">נשלחה בקשת שינוי למשרד</div>' : '') + '</div>';
+    }).join('');
   }
   // app.js calls this from render(): returns true when it drew Eli's screen (and the board must not be drawn)
   var BOARD = ['tiles', 'alerts', 'tabs', 'side', 'foot', 'newBtn', 'scanBtn', 'loadListBtn', 'shipBtn', 'form'];
@@ -972,6 +1026,11 @@
     if (ctx.st.kind !== 'shower') return '';
     var h = SHX.calBar ? SHX.calBar() : '', chg = ctx.st.orders.filter(function (o) { return o.result && o.result.changes && !o.result.changesAck && o.stage !== 'delivered'; });
     var opn = ctx.st.orders.filter(function (o) { return o.stage !== 'delivered' && !o.cancelled && openList(o).length; });
+    var rq = ctx.st.orders.filter(function (o) { return o.stage !== 'delivered' && openReqs(o); }), mch = ctx.st.orders.filter(function (o) { return o.stage !== 'delivered' && o.measChg && !o.measChg.seen; });
+    if (rq.length) h += '<div class="alert bad"><strong>לקוחות שמבקשים שינוי אחרי הזמנת הזכוכית (' + rq.length + ')</strong><ul>' + rq.map(function (o) {
+      return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</button> <span class="who">' + esc(o.chgReqs.filter(function (r) { return !r.done; }).map(function (r) { return r.note; }).join(' · ')) + '</span></li>'; }).join('') + '</ul></div>';
+    if (mch.length) h += '<div class="alert"><strong>מדידות ששונו אחרי המדידה (' + mch.length + ')</strong><ul>' + mch.map(function (o) {
+      return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</button> <span class="who">' + esc(o.measChg.lines.join(' · ')) + '</span></li>'; }).join('') + '</ul></div>';
     if (opn.length) h += '<div class="alert"><strong>לסגור עם הלקוח: סוג זכוכית / צבע פרזול (' + opn.length + ')</strong><ul>' + opn.map(function (o) {
       return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</button> <span class="who">' + esc(openList(o).join(' · ')) + '</span></li>'; }).join('') + '</ul></div>';
     if (chg.length) h += '<div class="alert"><strong>מדידות עם שינוי מההזמנה: לעדכן את החנות (' + chg.length + ')</strong><ul>' + chg.map(function (o) {
@@ -984,7 +1043,7 @@
     lbl('תאריך למודד (לא חובה)', '<input type="date" id="svcDate" value="' + esc(sv.date || '') + '">') + lbl('שעה', '<input type="time" id="svcTime" value="' + esc(sv.time || '') + '">'); }
 
   function onClick(ev) {
-    var b = ev.target.closest('[data-wview],[data-wnewsvc],[data-wnewtask],[data-wtaskdone],[data-wtaskdel],[data-wproblem],[data-wack],[data-wcancel]');
+    var b = ev.target.closest('[data-wview],[data-wnewsvc],[data-wnewtask],[data-wtaskdone],[data-wtaskdel],[data-wproblem],[data-wack],[data-wcancel],[data-wchgreq],[data-wmcseen],[data-wcrdone]');
     if (!b || !ctx || b.disabled) return; var d = b.dataset, o, me = ctx.me(), by = me.name || me.email, now = new Date().toISOString();
     if (d.wview) { view.mine = d.wview === 'mine'; ctx.render(); window.scrollTo({ top: 0 }); return; }
     if (d.wnewsvc) {
@@ -1017,6 +1076,17 @@
       });
       return;
     }
+    if (d.wchgreq && (o = ctx.find(d.wchgreq))) {
+      ctx.ask('הלקוח מבקש שינוי', ctx.orderLine(o) + '<p class="who">הזכוכית כבר הוזמנה, אז המשרד יחליט אם ואיך אפשר לשנות.</p>' + lbl('מה הלקוח ביקש?', '<textarea id="crNote" rows="3"></textarea>'), 'שליחה למשרד').then(function (ok) {
+        var v = ctx.askVals(), note = (v.crNote || '').trim().slice(0, 500); if (!ok || !note) return;
+        ctx.write(o.id, function () { var ev = ctx.event(o.stage, 'הלקוח מבקש שינוי: ' + note);
+          return ctx.col.doc(o.id).update({ chgReqs: (o.chgReqs || []).concat([{ at: now, by: me.email, byName: by, note: note, done: null }]), history: (o.history || []).concat([ev]) }); });
+      });
+      return;
+    }
+    if (d.wmcseen && (o = ctx.find(d.wmcseen))) { ctx.write(o.id, function () { return ctx.col.doc(o.id).update({ measChg: Object.assign({}, o.measChg, { seen: { at: now, byName: by } }) }); }); return; }
+    if (d.wcrdone && (o = ctx.find(d.wcrdone))) { var rs = (o.chgReqs || []).map(function (r, i) { return i === +d.i ? Object.assign({}, r, { done: { at: now, byName: by } }) : r; });
+      ctx.write(o.id, function () { return ctx.col.doc(o.id).update({ chgReqs: rs }); }); return; }
     if (d.wack && (o = ctx.find(d.wack))) { ctx.write(o.id, function () { return ctx.col.doc(o.id).update({ result: Object.assign({}, o.result, { changesAck: { at: now, byName: by } }) }); }); return; }
     if (d.wcancel && (o = ctx.find(d.wcancel))) {
       ctx.ask('הלקוח ויתר?', ctx.orderLine(o) + '<p>ההזמנה תיסגר ותעבור לרשימת "הורכבו" עם הסימון "בוטל".</p>', 'כן, לסגור', true).then(function (ok) {
@@ -1026,7 +1096,7 @@
   function alertMsg(s) { var b = document.getElementById('banner'); if (b) { b.hidden = false; b.textContent = s; } }
 
   var SHX = window.MTI_SHOWER = { stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
-    sizeFields: sizeFields, cornerEnd: cornerEnd, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, elevSvg: elevSvg, unitWarn: unitWarn, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
+    sizeFields: sizeFields, cornerEnd: cornerEnd, measDiff: measDiff, measured: measured, editable: editable, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, elevSvg: elevSvg, unitWarn: unitWarn, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
     HANDLES: HANDLES, CLAMPS: CLAMPS, BARS: BARS, hwText: hwText, SLIDE_OVERLAP: SLIDE_OVERLAP, TPL: TPL, tplOf: tplOf, tplName: tplName, sideName: sideName, handleText: handleText, panels: panels, panelText: panelText, dotOf: dotOf, dotText: dotText, syncSides: syncSides, DIRS: DIRS, SLIDE: SLIDE, waitWord: 'נמדדו ולא נסגרו',
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,
