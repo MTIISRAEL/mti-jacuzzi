@@ -377,3 +377,6 @@
 ## Harmonica split, and lettering of a converted sketch (Meir, 28/12/2026)
 - A harmonica door (two leaves: hinges to the wall or glass, harmonica hinges between them) is always split half and half. Its leaves are never typed; they share what is left of the side once every other glass on that side is typed (an odd millimetre goes to the second leaf).
 - Conversion: the glasses are lettered left to right as drawn in the elevation, also in a mirrored model, and each answer names its kind (S/D/L). If the answer was lettered as the catalog list (the kinds come out reversed), it is read backwards. On 28/12 a mirrored 744 put the side glass's cut on the harmonica door because of this.
+
+## Changing the model keeps each glass's details (Meir, 28/12/2026)
+- Choosing another model after measuring or converting (the customer changed his mind, e.g. harmonica → MTI-743 mirrored) keeps what was typed for every glass of the same kind on the same side (first matched to first): cut, slope, clamps, bar, handle, sizes. Switching only the mirror keeps every glass's details with it on the other side, slope and cut directions flipped. Before this, a new model cleared the panels (and the old screen could leak into the new ones).

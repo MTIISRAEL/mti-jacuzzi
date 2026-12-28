@@ -292,7 +292,7 @@
   function draw(fresh) {
     if (!fresh) readFields();
     var b = box(), y = b.scrollTop; b.innerHTML = formHtml(); b.hidden = false; b.scrollTop = y;
-    F.showers.forEach(function (x, i) { var c = b.querySelector('[data-pad="' + i + '"]'); if (!c) { x.pad = null; return; } var base = x.pad && !x.pad.empty() && x.pad.dirty ? x.pad.data() : x.sketch && x.sketch.data; x.pad = new Pad(c, base, { grid: true }); x.pad.mode = x.tool || 'pen'; if (x.padDirty) x.pad.dirty = true; });
+    F.showers.forEach(function (x, i) { x.drawn = { tpl: x.s.tpl, mir: x.s.mir }; var c = b.querySelector('[data-pad="' + i + '"]'); if (!c) { x.pad = null; return; } var base = x.pad && !x.pad.empty() && x.pad.dirty ? x.pad.data() : x.sketch && x.sketch.data; x.pad = new Pad(c, base, { grid: true }); x.pad.mode = x.tool || 'pen'; if (x.padDirty) x.pad.dirty = true; });
     var sc = $('wfSig'); if (sc) { F.sig = new Pad(sc, F.sig && !F.sig.empty() ? F.sig.data() : F.sigData || null); F.sigData = null; }
     autoStat(); // a redraw keeps the signature
   }
@@ -310,6 +310,20 @@
   function sideLen(s, k, list) { var len = parseInt(String((k === 'b' ? s.dx : s.dy) || '').replace(/\D/g, ''), 10) || 0; return len ? len + list.filter(function (p) { return p.t === 'L'; }).length * SH.SLIDE_OVERLAP : 0; }
   function typedW(s, p) { return parseInt(String(((s.pv || [])[p.i] || {}).w || '').replace(/\D/g, ''), 10) || 0; }
   function sidesOfPanels(s) { var by = {}; SH.panels(s).forEach(function (p) { (by[p.side] = by[p.side] || []).push(p); }); return by; }
+  // Another model chosen after measuring or converting (the customer changed his mind: Meir, 28/12/2026): every glass of the same
+  // kind on the same side keeps what was typed for it (cut, slope, clamps, bar, handle, sizes), the first of its kind on that side
+  // matched to the first. Only the mirror switched: the same glasses, so each keeps its own details on the other side.
+  function keepPanels(was, s) {
+    var pv = s.pv || [], out = [], olds = SH.tplOf(was) ? SH.panels({ tpl: was.tpl, mir: was.mir }) : [], news = SH.tplOf(s) ? SH.panels({ tpl: s.tpl, mir: s.mir }) : [];
+    if (!olds.length || !news.length) return [];
+    var flip = was.tpl === s.tpl && !was.mir !== !s.mir, side = function (k) { return flip ? ({ l: 'r', r: 'l' })[k] || k : k; };
+    function key(p, list, sd, rev) { var same = list.filter(function (q) { return sd(q.side) === sd(p.side) && q.t === p.t; });
+      if (rev && p.side === 'b') same = same.slice().reverse(); return sd(p.side) + p.t + same.indexOf(p); }
+    var by = {}; olds.forEach(function (p) { by[key(p, olds, side, flip)] = pv[p.i]; });
+    news.forEach(function (p) { var v = by[key(p, news, function (k) { return k; }, false)]; out[p.i] = v ? Object.assign({}, v) : {}; if (v && p.t !== 'D' && p.t !== 'L') { delete out[p.i].hd; delete out[p.i].hf; }
+      if (v && flip) ['sd', 'cd'].forEach(function (k) { if (out[p.i][k]) out[p.i][k] = out[p.i][k] === 'L' ? 'R' : 'L'; }); }); // in the mirror, a slope or cut on the left is on the right
+    return out;
+  }
   // A harmonica pair (hinges on the wall, harmonica hinges between the two leaves) is always split half and half (Meir, 28/12/2026):
   // its leaves are never typed; they share what is left of the side once every other glass on it is typed.
   function autoWidths(s) {
@@ -391,7 +405,9 @@
   function onFormChange(ev) {
     if (ev.target.closest('[data-k="glass"],[data-k="finish"],[data-pv$=":hf"]')) { readFields(); draw(); return; } // weighing up: show the choices
     var st = ev.target.closest('[data-k="tpl"],[data-k="mir"]');
-    if (st) { var sx = F.showers[+st.closest('.wf-sh').dataset.i]; readFields(); if (sx) sx.s.pv = []; draw(); return; }
+    if (st) { var sx = F.showers[+st.closest('.wf-sh').dataset.i]; if (!sx) return;
+      // as drawn: the typing already read the new choice into s
+      var was = sx.drawn || { tpl: sx.s.tpl, mir: sx.s.mir }; readFields(); sx.s.pv = keepPanels(was, sx.s); sx.adv = {}; draw(true); changed(); return; } // fresh: the screen still shows the old glasses
     var inp = ev.target.closest('[data-wfphoto]'); if (!inp) return;
     var i = +inp.dataset.wfphoto, x = F.showers[i], files = Array.prototype.slice.call(inp.files || [], 0, MAX_PHOTOS - x.photos.length);
     if (!files.length) { msg('אפשר עד ' + MAX_PHOTOS + ' תמונות למקלחון.'); return; }
