@@ -299,3 +299,11 @@
 - Opening the form brings back the tablet copy when it is newer than the cloud ("הוחזרו השינויים שנשמרו בטאבלט").
 - A refresh with the form open reopens it by itself. Closing the form loses nothing (no "discard" question any more).
 - Finishing the measurement (signed / sent / open choices) deletes the tablet copy.
+
+## Removing a shower (Meir, 28/12/2026)
+- Measuring form: removing a shower used to re-read the old screen into the shortened list, so the removed shower's details
+  landed on the next one ("the first never goes away", "removing the 4th removes the 2nd"). Fixed: after a removal the form is
+  redrawn without reading the screen back.
+- Each shower keeps its place in the order (form: x.oi; office form: data-oi on the row), so what the store sold and the
+  measurement stay with the right shower. A shower removed in measuring is listed in the change note ("מקלחון 2 (חדר) ירד");
+  removed in the office edit, it leaves the store-sold list and the measured count (form.n) with it.

@@ -74,7 +74,7 @@
     return { at: Date.now(), v: F.v, sig: F.sig && !F.sig.empty() ? F.sig.data() : F.sigData || null,
       showers: F.showers.map(function (x) {
         var sk = x.pad && !x.pad.empty() && (x.pad.dirty || x.padDirty) ? { id: null, data: x.pad.data() } : x.sketch;
-        return { s: x.s, open: !!x.open, adv: x.adv || {}, padOn: !!x.padOn, sketch: sk, padDirty: !!(sk && !sk.id), photos: x.photos }; }) };
+        return { oi: x.oi != null ? x.oi : null, s: x.s, open: !!x.open, adv: x.adv || {}, padOn: !!x.padOn, sketch: sk, padDirty: !!(sk && !sk.id), photos: x.photos }; }) };
   }
   function changed() { if (!F) return; A.dirty = true;
     clearTimeout(A.tLocal); A.tLocal = setTimeout(saveLocal, 800);
@@ -206,7 +206,7 @@
   // what the store ordered for this shower, so Eli sees what he is changing
   function orderedHtml(i) {
     // what the store sold, without its sizes: the measurer's sizes are the only sizes shown (Meir, 14/12/2026)
-    var a = F.ordered[i]; if (!a) return '<div class="wf-ord">מקלחון שלא היה בהזמנה</div>';
+    var oi = F.showers[i].oi, a = oi != null ? F.ordered[oi] : null; if (!a) return '<div class="wf-ord">מקלחון שלא היה בהזמנה</div>';
     var t = [a.struct, a.sys ? 'מערכת ' + a.sys : '', SH.canon(a.glass), a.finish ? 'פרזול ' + SH.canon(a.finish) : '', SH.nanoName(a)].filter(Boolean).join(' · ');
     return t ? '<div class="wf-ord">מה החנות מכרה: ' + esc(t) + '</div>' : '';
   }
@@ -245,8 +245,10 @@
       if (ev.target.dataset.auto && !ev.target.readOnly) { delete ev.target.dataset.auto; ev.target.classList.remove('wf-hauto'); } // he changed this height: now his
       readFields(); replan(sec);
       var hd = sec.querySelector('[data-wftoggle]'); if (hd) hd.innerHTML = headHtml(+sec.dataset.i); }); } return b; }
-  function draw() {
-    readFields();
+  // fresh: the list of showers changed (one removed), so the screen no longer matches it and must not be read back into it
+  // (that read put the removed shower's details into the next one: Meir, 28/12/2026)
+  function draw(fresh) {
+    if (!fresh) readFields();
     var b = box(), y = b.scrollTop; b.innerHTML = formHtml(); b.hidden = false; b.scrollTop = y;
     F.showers.forEach(function (x, i) { var c = b.querySelector('[data-pad="' + i + '"]'); if (!c) { x.pad = null; return; } var base = x.pad && !x.pad.empty() && x.pad.dirty ? x.pad.data() : x.sketch && x.sketch.data; x.pad = new Pad(c, base); if (x.padDirty) x.pad.dirty = true; });
     var sc = $('wfSig'); if (sc) { F.sig = new Pad(sc, F.sig && !F.sig.empty() ? F.sig.data() : F.sigData || null); F.sigData = null; }
@@ -321,11 +323,11 @@
         // a shower measured before 28/12/2026: its width with a bottom cut was the whole glass, the form now takes the floor
         if (!s.fl && v.w && +v.cw && +v.ch && !+v.cy) v.w = String(Math.max(0, parseInt(v.w, 10) - parseInt(v.cw, 10))); return v; }); if (si >= nMeas) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
       unpackChoice(s);
-      return { s: s, sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
+      return { oi: o.showers && o.showers.length ? si : null, s: s, sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
     F.v = {}; A = { tLocal: null, tCloud: null, busy: false, dirty: false, local: '', cloud: '' };
     var kept = await lget(o.id), cloudAt = o.form && o.form.at ? new Date(o.form.at).getTime() : 0;
     if (kept && kept.at > cloudAt && kept.showers && kept.showers.length) {
-      F.showers = kept.showers.map(function (x) { return { s: x.s, open: x.open, adv: x.adv, padOn: x.padOn, sketch: x.sketch, padDirty: x.padDirty, photos: x.photos || [] }; });
+      F.showers = kept.showers.map(function (x) { return { oi: x.oi != null ? x.oi : null, s: x.s, open: x.open, adv: x.adv, padOn: x.padOn, sketch: x.sketch, padDirty: x.padDirty, photos: x.photos || [] }; });
       F.v = kept.v || {}; F.sigData = kept.sig || null; F.restored = hm(new Date(kept.at)); A.dirty = true;
     } else if (kept) ldel(o.id);
     setOpen(o.id); b.innerHTML = ''; draw(); b.scrollTop = 0;
@@ -349,7 +351,7 @@
       sec2.classList.toggle('open', tx.open); sec2.querySelector('.wf-sh-body').hidden = !tx.open; b.setAttribute('aria-expanded', tx.open); b.innerHTML = headHtml(+d.wftoggle);
       if (tx.open) replan(sec2); return; }
     if (d.wfadd) { readFields(); F.showers.push({ s: {}, sketch: null, photos: [], open: true }); draw(); box().lastElementChild && setTimeout(function () { var secs = box().querySelectorAll('.wf-sh'); secs[secs.length - 1].scrollIntoView({ behavior: 'smooth' }); }, 50); return; }
-    if (d.wfdel) { var i = +d.wfdel; SH.ctx().ask('להסיר את מקלחון ' + (i + 1) + '?', '', 'כן, להסיר', true).then(function (ok) { if (!ok) return; readFields(); F.showers.splice(i, 1); if (!F.showers.length) F.showers.push({ s: {}, sketch: null, photos: [] }); draw(); }); return; }
+    if (d.wfdel) { var i = +d.wfdel; SH.ctx().ask('להסיר את מקלחון ' + (i + 1) + '?', '', 'כן, להסיר', true).then(function (ok) { if (!ok) return; readFields(); F.showers.splice(i, 1); if (!F.showers.length) F.showers.push({ s: {}, sketch: null, photos: [] }); draw(true); changed(); }); return; }
     if (d.pvadv) { readFields(); var xs = F.showers[+b.closest('.wf-sh').dataset.i]; xs.adv = xs.adv || {}; var pv0 = (xs.s.pv || [])[+d.pvadv] || {};
       xs.adv[+d.pvadv] = !(xs.adv[+d.pvadv] || pv0.sl || pv0.cw || pv0.ch || pv0.ft || pv0.fb || pv0.hh); if (!xs.adv[+d.pvadv] && pv0) { delete pv0.sl; delete pv0.cw; delete pv0.ch; delete pv0.cy; delete pv0.ft; delete pv0.fb; delete pv0.hh; } draw(); return; }
     if (d.wfpadon) { readFields(); F.showers[+d.wfpadon].padOn = true; draw(); return; }
@@ -400,12 +402,18 @@
       if (m.collect !== 'none' && v.wfPayWay) { var amt = parseInt(v.wfPaid, 10); m.paid = { way: v.wfPayWay, amount: v.wfPayWay === 'לא שילם' || isNaN(amt) ? '' : amt, at: now, byName: by }; }
       // the order as it was before Eli's first save stays in o.ordered; what changed in a way that matters goes into the change note
       var ordered = (o.ordered && o.ordered.showers) || (o.showers || []).map(function (s) { var x = Object.assign({}, s); delete x.sketch; delete x.photos; return x; });
-      var df = SH.diffShowers(ordered, showers, v.wfThick || o.thick || '8'), chg = v.wfChg === 'yes' || df.material, note = [v.wfChg === 'yes' ? (v.wfChgNote || '') : '', df.material ? 'מול מה שהחנות מכרה: ' + df.lines.join('; ') : ''].filter(Boolean).join(' · ').slice(0, 800);
+      var ois = F.showers.map(function (x) { return x.oi; }), gone = [];
+      ordered.forEach(function (a, k) { if (ois.indexOf(k) < 0 && a) gone.push('מקלחון ' + (k + 1) + (a.room ? ' (' + a.room + ')' : '') + ' ירד'); });
+      var moved = gone.length || ois.some(function (k, i) { return k != null && k !== i; });
+      if (moved) ordered = ois.map(function (k) { return k != null ? ordered[k] || null : null; });
+      var df = SH.diffShowers(ordered, showers, v.wfThick || o.thick || '8');
+      if (gone.length) { df.material = true; df.lines = gone.concat(df.lines); }
+      var chg = v.wfChg === 'yes' || df.material, note = [v.wfChg === 'yes' ? (v.wfChgNote || '') : '', df.material ? 'מול מה שהחנות מכרה: ' + df.lines.join('; ') : ''].filter(Boolean).join(' · ').slice(0, 800);
       var u = { showers: showers, thick: v.wfThick || o.thick || '8', measure: m,
         result: { at: now, byName: by, changes: chg, changesNote: chg ? note : '', notClosed: nc, notClosedNote: nc ? (v.wfNcNote || '').slice(0, 500) : '',
           changesAck: o.result && o.result.changesAck && o.result.changesNote === note ? o.result.changesAck : null },
         form: { at: now, by: me.email, byName: by, draft: mode === 'draft', n: showers.length } };
-      if (!o.ordered) u.ordered = { showers: ordered, at: now };
+      if (!o.ordered || moved) u.ordered = { showers: ordered, at: (o.ordered && o.ordered.at) || now };
       if (mode === 'sign' && !signed && !open && F.sig && !F.sig.empty()) {
         var gref = col.doc(); await gref.set({ type: 'sig', data: F.sig.data(), at: now, by: me.email });
         u.sign = { mode: 'tablet', signer: v.wfSigner || 'customer', name: (v.wfSignName || '').slice(0, 80), at: now, media: gref.id };

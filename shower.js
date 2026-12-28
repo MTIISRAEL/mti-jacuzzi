@@ -534,9 +534,10 @@
 
   // ---------- the list of showers in one order ----------
   function opt(list, cur, empty) { return '<option value="">' + empty + '</option>' + list.map(function (v) { return '<option' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join(''); }
-  function rowHtml(s) {
+  // oi: the shower's place in the saved order, so editing keeps each row with its own measurement whatever is removed
+  function rowHtml(s, oi) {
     s = s || {};
-    return '<div class="shrow">' +
+    return '<div class="shrow"' + (oi != null ? ' data-oi="' + oi + '"' : '') + '>' +
       '<label>חדר<input data-f="room" autocomplete="off" placeholder="למשל: הורים" value="' + esc(s.room) + '"></label>' +
       '<label>צבע פרזול' + (openTxt(s, 'finish') ? ' <b class="chip hold">' + esc(openTxt(s, 'finish').replace('פרזול: ', '')) + '</b>' : '') + '<select data-f="finish">' + keepOpts(FINISH, s.finish, 'בחירה') + '</select></label>' +
       '<label>סוג זכוכית' + (openTxt(s, 'glass') ? ' <b class="chip hold">' + esc(openTxt(s, 'glass').replace('זכוכית: ', '')) + '</b>' : '') + '<select data-f="glass">' + keepOpts(GLASS, s.glass, 'בחירה') + '</select></label>' +
@@ -545,8 +546,8 @@
       '<button class="btn small danger" type="button" data-shdel="1">הסרה</button></div>';
   }
   function rowsHtml(list) {
-    list = list && list.length ? list : [{}];
-    return '<div class="shbox"><h3>המקלחונים בהזמנה</h3><div id="shRows">' + list.map(rowHtml).join('') + '</div>' +
+    var real = !!(list && list.length); list = real ? list : [{}];
+    return '<div class="shbox"><h3>המקלחונים בהזמנה</h3><div id="shRows">' + list.map(function (s, i) { return rowHtml(s, real ? i : null); }).join('') + '</div>' +
       '<div class="row"><button class="btn small" type="button" data-shadd="1">+ עוד מקלחון</button><span class="who">מה שידוע עכשיו: מבנה ומידות במ"מ, כמו ב-Designer. את המידות המדויקות המודד מוסיף במדידה.</span></div>' +
       '</div>';
   }
@@ -556,7 +557,7 @@
       var s = {}; r.querySelectorAll('[data-f]').forEach(function (el) { var v = el.value.trim().slice(0, 80); if (v) s[el.dataset.f] = v; });
       if (s.mir) s.mir = true; if (s.tpl) syncSides(s);
       if (s.glass) s.glassOpen = null; if (s.finish) s.finishOpen = null; // the office closed the customer's choice
-      if (Object.keys(s).length) out.push(s);
+      if (Object.keys(s).length) { if (r.dataset.oi != null) Object.defineProperty(s, '_oi', { value: +r.dataset.oi }); out.push(s); }
     });
     return out.slice(0, 30);
   }
@@ -602,8 +603,17 @@
       showers: readRows(document.getElementById('shRows')) };
     if (o) {
       // the office's rows hold only what the order form shows: keep everything the measurer recorded (panels, red dot, photos…)
-      var old = o.showers || [];
-      d.showers = d.showers.map(function (s, i) { return old[i] ? Object.assign({}, old[i], s) : s; });
+      // each row with its own saved shower (by data-oi), not by position: removing the 2nd of 4 must not move the 3rd's measurement
+      // onto it (Meir, 28/12/2026). A removed shower goes with what the store sold for it and with the measured count.
+      var old0 = o.showers || [], ord0 = (o.ordered && o.ordered.showers) || null, n0 = o.form && o.form.n != null ? o.form.n : old0.length;
+      var kept = d.showers.map(function (s) { return s._oi; }).filter(function (k) { return k != null && old0[k]; });
+      var old = kept.map(function (k) { return old0[k]; });
+      d.showers = d.showers.map(function (s) { return s._oi != null && old0[s._oi] ? Object.assign({}, old0[s._oi], s) : s; });
+      if (kept.length < old0.length) {
+        if (ord0) d.ordered = { showers: kept.map(function (k) { return ord0[k] || null; }), at: (o.ordered && o.ordered.at) || '' };
+        if (o.form) d.form = Object.assign({}, o.form, { n: kept.filter(function (k) { return k < n0; }).length });
+        o = Object.assign({}, o, { ordered: d.ordered || o.ordered, form: d.form || o.form });
+      }
       // a shower added after the measurement: the whole order goes back to be measured (Meir, 21/12/2026); the new shower counts
       // as ordered (not "added in the measurement"), and the customer signs again for it
       var measured = o.form && !o.form.draft && ['wSched', 'wMeasure', 'delivered'].indexOf(o.stage) < 0, n = o.form && o.form.n != null ? o.form.n : old.length;
