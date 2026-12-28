@@ -315,3 +315,5 @@
 - Converting freehand sketches (trial, 28/12/2026): Meir's sketches read well; "two small circles" is always a harmonica
   hinge, also a door hung on a fixed glass with harmonica hinges (opens 180° out, or in when mounted the other way). There is
   no catalog model for that yet; Meir may add one.
+- At a corner, a fixed glass gets glass-to-glass clamps only when the glass across the corner is fixed too; a door closing on
+  it at the corner is not joined to it, so there are no clamps there (from Meir's sketches, 28/12/2026).

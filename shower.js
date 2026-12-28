@@ -141,8 +141,11 @@
         // the panel's outer edges (left / right as seen from outside): a side's ends touch a wall or the glass of the next side
         // (the left side runs back → front, the front left → right, the right side front → back)
         var le = '', re = '';
-        if (j === 0) le = k === 'l' ? 'wall' : k === 'b' ? (sd.l ? 'glass' : 'wall') : 'glass';
-        if (j === list.length - 1) re = k === 'l' ? 'glass' : k === 'b' ? (sd.r ? 'glass' : 'wall') : 'wall';
+        // at a corner a fixed glass is clamped to the other side's glass only when that one is fixed too; a door closing on it at the
+        // corner is not joined to it, so no clamps there (Meir's sketches, 28/12/2026)
+        var fx = function (q) { return q && q.t === 'S' ? 'glass' : ''; };
+        if (j === 0) le = k === 'l' ? 'wall' : k === 'b' ? (sd.l ? fx(sd.l[sd.l.length - 1]) : 'wall') : fx(sd.b[sd.b.length - 1]);
+        if (j === list.length - 1) re = k === 'l' ? fx(sd.b[0]) : k === 'b' ? (sd.r ? fx(sd.r[0]) : 'wall') : 'wall';
         // a fixed panel gets 2 clamps on each outer edge unless the measurer says otherwise (Meir, 13/12/2026)
         var clAuto = le === 'wall' || re === 'wall' ? 'w' : le === 'glass' || re === 'glass' ? 'g' : '';
         var cl = p.t !== 'S' ? '' : v.cl === 'none' ? '' : v.cl || clAuto;
