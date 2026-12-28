@@ -381,17 +381,22 @@
       // −2 narrower (a triangle at the bottom corner) (Meir, 15 and 21/12/2026)
       if (p.sl) { var ta = fs * 0.8, tcx = p.sd === 'R' ? x1 : x0, tdx = p.sd === 'R' ? 1 : -1, ty = p.sl > 0 ? top : bot, tv = p.sl > 0 ? 1 : -1;
         cur.push('<path d="M' + r(tcx) + ' ' + r(ty) + ' L' + r(tcx + tdx * ta) + ' ' + r(ty) + ' L' + r(tcx) + ' ' + r(ty + tv * ta) + 'Z" class="eslope"/>'); }
-      var pts = [[x0, top], [x1, top]], cut = p.cw && p.ch, cl = p.cd !== 'R';
-      if (cut && !p.cy && !cl) pts.push([x1, bot - p.ch], [x1 - p.cw, bot - p.ch], [x1 - p.cw, bot]); else pts.push([x1, bot]);
-      if (cut && !p.cy && cl) pts.push([x0 + p.cw, bot], [x0 + p.cw, bot - p.ch], [x0, bot - p.ch]); else pts.push([x0, bot]);
+      // a cut is a notch in the edge: at the bottom (over a toilet, a step) or higher up (into a soap niche: Meir, 28/12/2026)
+      var pts = [[x0, top], [x1, top]], cut = p.cw && p.ch, cl = p.cd !== 'R', nt = bot - (p.cy || 0) - p.ch, nb = bot - (p.cy || 0);
+      if (cut && !cl) { pts.push([x1, nt], [x1 - p.cw, nt], [x1 - p.cw, nb]); if (p.cy) pts.push([x1, nb], [x1, bot]); } else pts.push([x1, bot]);
+      if (cut && cl) { if (p.cy) pts.push([x0, bot], [x0, nb]); pts.push([x0 + p.cw, nb], [x0 + p.cw, nt], [x0, nt]); } else pts.push([x0, bot]);
       cur.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
-      if (cut && p.cy) rect(cl ? x0 : x1 - p.cw, bot - p.cy - p.ch, p.cw, p.ch, 'ecut');
       // a cut, measured as in the Designer's manufacture report (Meir, 15/12/2026)
       if (cut) {
         var cf = fs * 0.72, cx0 = cl ? x0 : x1 - p.cw, cx1 = cl ? x0 + p.cw : x1, ctop = bot - (p.cy || 0) - p.ch, cbot = bot - (p.cy || 0);
-        txt((cx0 + cx1) / 2, ctop + cf * 1.25, String(p.cw), 'ew', cf);
-        txt(cl ? cx1 - cf * 0.55 : cx0 + cf * 1.05, (ctop + cbot) / 2, String(p.ch), 'ew', cf, -90);
-        if (p.cy) txt((cx0 + cx1) / 2, cbot + cf * 1.1, '↓' + p.cy, 'ew', cf);
+        if (p.cy) { // a notch higher up: its width above it, its height beside its inner edge, its distance from the bottom under it
+          txt((cx0 + cx1) / 2, ctop - cf * 0.35, String(p.cw), 'ew', cf);
+          txt(cl ? cx1 + cf * 1.4 : cx0 - cf * 1.4, (ctop + cbot) / 2 + cf * 0.35, String(p.ch), 'ew', cf);
+        } else {
+          txt((cx0 + cx1) / 2, ctop + cf * 1.25, String(p.cw), 'ew', cf);
+          txt(cl ? cx1 - cf * 0.55 : cx0 + cf * 1.05, (ctop + cbot) / 2, String(p.ch), 'ew', cf, -90);
+        }
+        if (p.cy) txt(cl ? x0 + cf * 1.0 : x1 - cf * 0.45, (cbot + bot) / 2, String(p.cy), 'ew', cf, -90); // from the bottom up to the notch
         txt(cl ? x0 + cf * 1.0 : x1 - cf * 0.45, ctop / 2, String(Math.round(ctop)), 'ew', cf, -90);
       }
       var hgx = p.hr ? x0 : x1, hdx = p.hr ? x1 : x0, dir = p.hr ? 1 : -1;

@@ -307,3 +307,11 @@
 - Each shower keeps its place in the order (form: x.oi; office form: data-oi on the row), so what the store sold and the
   measurement stay with the right shower. A shower removed in measuring is listed in the change note ("מקלחון 2 (חדר) ירד");
   removed in the office edit, it leaves the store-sold list and the measured count (form.n) with it.
+
+## A notch higher up the edge (Meir, 28/12/2026)
+- A cut with a distance from the bottom (e.g. into a soap niche, 200 wide × 80 high, 1200 from the bottom) is drawn in the
+  elevation as a notch in the edge, like the bottom cut: its width above it, its height beside its inner edge, its distance
+  from the bottom along the edge under it. It does not change the glass width (only a bottom cut is added to the floor).
+- Converting freehand sketches (trial, 28/12/2026): Meir's sketches read well; "two small circles" is always a harmonica
+  hinge, also a door hung on a fixed glass with harmonica hinges (opens 180° out, or in when mounted the other way). There is
+  no catalog model for that yet; Meir may add one.
