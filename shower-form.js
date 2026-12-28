@@ -54,6 +54,45 @@
     paint();
   }
 
+  // ---------- autosave (Meir, 28/12/2026) ----------
+  // Nothing the measurer typed may be lost to no signal, a dead battery or a refresh. Every change is kept on the tablet itself
+  // (IndexedDB, with the photos and the sketches) within a second; while the order waits for measuring it is also saved to the
+  // cloud as a draft every half minute when there is a connection. Opening the form again brings back what was kept on the
+  // tablet when it is newer than the cloud; a refresh with the form open reopens it by itself.
+  var LS_OPEN = 'mtiWfOpen', idb = null;
+  function db() { if (idb) return idb; idb = new Promise(function (res, rej) { try { var q = indexedDB.open('mti-wform', 1); q.onupgradeneeded = function () { q.result.createObjectStore('f'); };
+    q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; } catch (e) { rej(e); } }); return idb; }
+  function lget(id) { return db().then(function (d) { return new Promise(function (res) { var r = d.transaction('f').objectStore('f').get(id); r.onsuccess = function () { res(r.result || null); }; r.onerror = function () { res(null); }; }); }).catch(function () { return null; }); }
+  function lput(id, v) { return db().then(function (d) { return new Promise(function (res) { var tx = d.transaction('f', 'readwrite'); tx.objectStore('f').put(v, id); tx.oncomplete = tx.onerror = function () { res(); }; }); }).catch(function () {}); }
+  function ldel(id) { return db().then(function (d) { return new Promise(function (res) { var tx = d.transaction('f', 'readwrite'); tx.objectStore('f').delete(id); tx.oncomplete = tx.onerror = function () { res(); }; }); }).catch(function () {}); }
+  function setOpen(id) { try { if (id) localStorage.setItem(LS_OPEN, id); else localStorage.removeItem(LS_OPEN); } catch (e) {} }
+  var A = { tLocal: null, tCloud: null, busy: false, dirty: false, local: '', cloud: '' };
+  function hm(d) { d = d || new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function autoStat() { var el = $('wfAuto'); if (el) el.textContent = [A.local ? 'נשמר בטאבלט ' + A.local : '', A.cloud].filter(Boolean).join(' · '); }
+  function snapshot() {
+    readFields();
+    return { at: Date.now(), v: F.v, sig: F.sig && !F.sig.empty() ? F.sig.data() : F.sigData || null,
+      showers: F.showers.map(function (x) {
+        var sk = x.pad && !x.pad.empty() && (x.pad.dirty || x.padDirty) ? { id: null, data: x.pad.data() } : x.sketch;
+        return { s: x.s, open: !!x.open, adv: x.adv || {}, padOn: !!x.padOn, sketch: sk, padDirty: !!(sk && !sk.id), photos: x.photos }; }) };
+  }
+  function changed() { if (!F) return; A.dirty = true;
+    clearTimeout(A.tLocal); A.tLocal = setTimeout(saveLocal, 800);
+    if (!A.tCloud) A.tCloud = setTimeout(function () { A.tCloud = null; saveCloud(); }, 30000); }
+  function saveLocal() { if (!F) return; var id = F.o.id, snap = snapshot(); return lput(id, snap).then(function () { A.local = hm(); autoStat(); }); }
+  function saveCloud() {
+    if (!F || !A.dirty || F.o.stage !== 'wMeasure') return; // only while the order waits for measuring: a finished form is not turned back into a draft
+    if (A.busy || (navigator.onLine === false)) { if (!A.tCloud) A.tCloud = setTimeout(function () { A.tCloud = null; saveCloud(); }, 30000); return; }
+    save('auto');
+  }
+  // the moment the tablet goes to sleep, the app is left or the page is closed: keep it on the tablet right away
+  document.addEventListener('visibilitychange', function () { if (document.hidden && F) { clearTimeout(A.tLocal); saveLocal(); } });
+  window.addEventListener('pagehide', function () { if (F) { clearTimeout(A.tLocal); saveLocal(); } });
+  window.addEventListener('online', function () { if (F && A.dirty) saveCloud(); });
+  // after a refresh with the form open: open it again once the orders have loaded
+  (function reopen() { var id; try { id = localStorage.getItem(LS_OPEN); } catch (e) {} if (!id) return; var n = 0;
+    var iv = setInterval(function () { var c = SH.ctx(), o = c && c.st && c.st.loaded && c.find(id); if (o && !F) { clearInterval(iv); open(o); } else if (++n > 80 || F) clearInterval(iv); }, 1500); })();
+
   // ---------- the form ----------
   var F = null; // the open form: { o, showers: [{ s, sketch: {id, data}, pad, photos: [{id, data, isNew}] }], sig: Pad, mediaById }
   function opts(list, cur, empty) { return (empty ? '<option value="">' + empty + '</option>' : '') + list.map(function (x) { var v = Array.isArray(x) ? x[0] : x, n = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join(''); }
@@ -130,9 +169,8 @@
             '<label>מוט תמיכה<select data-pv="' + p.i + ':sb">' + SH.pairOpts(SH.BARS, pv.sb || 'w45') + '</select></label>' +
             '<label>מתלה מגבת<select data-pv="' + p.i + ':tw"><option value="">בלי</option><option value="1"' + (pv.tw === '1' ? ' selected' : '') + '>יש מתלה מגבת</option></select></label></div>' : '') +
         (open ? '<div class="wf-grid wf-adv">' +
-          // the slope: digits only, so the tablet opens its big number pad (Meir, 28/12/2026); + or − is chosen beside it
-          '<label>שיפוע: + או −<select data-slsg="' + p.i + '"><option value="+">+ (למעלה רחב יותר)</option><option value="-"' + (/^-/.test(pv.sl || '') ? ' selected' : '') + '>− (למעלה צר יותר)</option></select></label>' +
-          '<label>שיפוע (מ"מ)<input data-slabs="' + p.i + '" dir="ltr" inputmode="numeric" pattern="[0-9]*" value="' + esc(String(pv.sl || '').replace(/\D/g, '')) + '"></label>' +
+          // the slope in one field, signed (-2): a number field, so the tablet opens its number pad with the minus key (Meir, 28/12/2026)
+          '<label>שיפוע (מ"מ, למשל 2 או -2)<input data-pv="' + p.i + ':sl" type="number" step="1" dir="ltr" value="' + esc(pv.sl || '') + '"></label>' +
           '<label>כיוון השיפוע<select data-pv="' + p.i + ':sd">' + SH.pairOpts(SH.DIRS, pv.sd || 'L') + '</select></label>' +
           '<label>חיתוך: רוחב (מ"מ, מתווסף לזכוכית)<input data-pv="' + p.i + ':cw" dir="ltr" inputmode="numeric" value="' + esc(pv.cw || '') + '"></label>' +
           '<label>חיתוך: גובה (מ"מ)<input data-pv="' + p.i + ':ch" dir="ltr" inputmode="numeric" value="' + esc(pv.ch || '') + '"></label>' +
@@ -174,19 +212,20 @@
   }
 
   function photosHtml(i) { return F.showers[i].photos.map(function (p, k) { return '<div class="wf-ph"><img src="' + p.data + '" alt=""><button type="button" class="btn small danger" data-wfphdel="' + i + '" data-k="' + k + '" aria-label="הסרת התמונה">✕</button></div>'; }).join(''); }
+  function fv(id, d) { return F.v && F.v[id] != null ? F.v[id] : d; }
   function formHtml() {
     var o = F.o, m = o.measure || {}, sg = o.sign || {}, r = o.result || {};
-    var h = '<div class="wrap wf' + (F.check ? ' check' : '') + '"><div class="wf-top"><h1>טופס מדידה</h1><button class="btn" type="button" data-wfclose="1">סגירה</button></div>' +
+    var h = '<div class="wrap wf' + (F.check ? ' check' : '') + '"><div class="wf-top"><h1>טופס מדידה</h1><span id="wfAuto" class="who wf-autosave"></span><button class="btn" type="button" data-wfclose="1">סגירה</button></div>' +
       '<div class="wf-card"><div class="wf-title">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</div><div class="wf-count">' + (F.showers.length === 1 ? 'מקלחון אחד למדידה' : F.showers.length + ' מקלחונים למדידה') + '</div><div class="who">' + esc([o.address, o.city].filter(Boolean).join(', ')) + (o.phone ? ' · ' + esc(o.phone) : '') + (o.num ? ' · הזמנה ' + esc(o.num) : '') + '</div>' +
-      '<div class="wf-grid"><label>עובי זכוכית<select id="wfThick">' + opts(SH.THICK, o.thick || '8') + '</select></label><label>תאריך המדידה<input type="date" id="wfDate" value="' + esc(m.date || today()) + '"></label></div></div>';
+      '<div class="wf-grid"><label>עובי זכוכית<select id="wfThick">' + opts(SH.THICK, fv('wfThick', o.thick || '8')) + '</select></label><label>תאריך המדידה<input type="date" id="wfDate" value="' + esc(fv('wfDate', m.date || today())) + '"></label></div></div>';
     h += F.showers.map(function (x, i) { return showerBlock(i); }).join('') + '<div class="row"><button class="btn" type="button" data-wfadd="1">+ עוד מקלחון</button></div>';
     h += '<section class="wf-card"><h3>שינוי לעומת ההזמנה</h3><div class="wf-grid">' +
-      '<label>יש שינוי לעומת ההזמנה?<select id="wfChg">' + opts([['no', 'לא, הכול כמו בהזמנה'], ['yes', 'כן, יש שינוי']], r.changes ? 'yes' : 'no') + '</select></label>' +
-      '<label class="wf-wide">מה השתנה?<input id="wfChgNote" value="' + esc(r.changesNote || '') + '"></label></div></section>'; // "did the customer close?" was removed (Meir, 15/12/2026)
-    if (m.collect !== 'none') h += '<section class="wf-card"><h3>דמי מדידה' + (m.fee ? ': ' + esc(m.fee) + ' ₪' : '') + '</h3><div class="wf-grid"><label>איך שולם?<select id="wfPayWay">' + opts(['מזומן', 'אשראי', 'העברה / ביט', 'לא שילם'], (m.paid || {}).way || 'מזומן') + '</select></label>' +
-      '<label>סכום שנגבה (₪)<input id="wfPaid" inputmode="numeric" value="' + esc((m.paid && m.paid.amount !== undefined && m.paid.amount !== '') ? m.paid.amount : (m.fee || '')) + '"></label></div></section>';
+      '<label>יש שינוי לעומת ההזמנה?<select id="wfChg">' + opts([['no', 'לא, הכול כמו בהזמנה'], ['yes', 'כן, יש שינוי']], fv('wfChg', r.changes ? 'yes' : 'no')) + '</select></label>' +
+      '<label class="wf-wide">מה השתנה?<input id="wfChgNote" value="' + esc(fv('wfChgNote', r.changesNote || '')) + '"></label></div></section>'; // "did the customer close?" was removed (Meir, 15/12/2026)
+    if (m.collect !== 'none') h += '<section class="wf-card"><h3>דמי מדידה' + (m.fee ? ': ' + esc(m.fee) + ' ₪' : '') + '</h3><div class="wf-grid"><label>איך שולם?<select id="wfPayWay">' + opts(['מזומן', 'אשראי', 'העברה / ביט', 'לא שילם'], fv('wfPayWay', (m.paid || {}).way || 'מזומן')) + '</select></label>' +
+      '<label>סכום שנגבה (₪)<input id="wfPaid" inputmode="numeric" value="' + esc(fv('wfPaid', (m.paid && m.paid.amount !== undefined && m.paid.amount !== '') ? m.paid.amount : (m.fee || ''))) + '"></label></div></section>';
     h += '<section class="wf-card"><h3>תנאים וחתימה</h3><ol class="wf-terms">' + TERMS.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p class="wf-decl">' + esc(DECLARE) + '</p>' +
-      '<div class="wf-grid"><label>מי חותם<select id="wfSigner">' + opts(SIGNERS, sg.signer || 'customer') + '</select></label><label class="wf-wide">שם החותם<input id="wfSignName" value="' + esc(sg.name || o.customer || '') + '"></label></div>' +
+      '<div class="wf-grid"><label>מי חותם<select id="wfSigner">' + opts(SIGNERS, fv('wfSigner', sg.signer || 'customer')) + '</select></label><label class="wf-wide">שם החותם<input id="wfSignName" value="' + esc(fv('wfSignName', sg.name || o.customer || '')) + '"></label></div>' +
       (sg.at ? '<div class="stamp">נחתם ' + (sg.mode === 'link' ? 'בקישור' : 'בטאבלט') + ' · ' + esc(sg.name || '') + '</div>' : '<div class="wf-lbl">חתימה</div><div class="wf-pad sig"><canvas width="900" height="300" id="wfSig"></canvas></div><div class="row"><button class="btn small" type="button" data-wfsigclear="1">ניקוי החתימה</button></div>') +
       '<p class="who">הלקוח לא נמצא? "שליחה ללקוח לחתימה" שומר את הטופס ופותח WhatsApp עם קישור שבו הלקוח קורא ומאשר מהטלפון.</p></section>';
     h += '<div class="wf-actions"><div id="wfMsg" class="who" role="status"></div>' +
@@ -200,6 +239,7 @@
   }
   function box() { var b = $('wForm'); if (!b) { b = document.createElement('div'); b.id = 'wForm'; b.className = 'overlay'; b.hidden = true; document.body.appendChild(b);
     b.addEventListener('click', onFormClick); b.addEventListener('change', onFormChange);
+    b.addEventListener('input', changed); b.addEventListener('change', changed); b.addEventListener('pointerup', function (ev) { if (ev.target.tagName === 'CANVAS') changed(); });
     // the top view follows the typing; choosing wall / glass for a side redraws the form (the panels appear for glass)
     b.addEventListener('input', function (ev) { var sec = ev.target.closest('.wf-sh'); if (!sec || !F) return;
       if (ev.target.dataset.auto && !ev.target.readOnly) { delete ev.target.dataset.auto; ev.target.classList.remove('wf-hauto'); } // he changed this height: now his
@@ -209,15 +249,14 @@
     readFields();
     var b = box(), y = b.scrollTop; b.innerHTML = formHtml(); b.hidden = false; b.scrollTop = y;
     F.showers.forEach(function (x, i) { var c = b.querySelector('[data-pad="' + i + '"]'); if (!c) { x.pad = null; return; } var base = x.pad && !x.pad.empty() && x.pad.dirty ? x.pad.data() : x.sketch && x.sketch.data; x.pad = new Pad(c, base); if (x.padDirty) x.pad.dirty = true; });
-    var sc = $('wfSig'); if (sc) F.sig = new Pad(sc, F.sig && !F.sig.empty() ? F.sig.data() : null); // a redraw keeps the signature
+    var sc = $('wfSig'); if (sc) { F.sig = new Pad(sc, F.sig && !F.sig.empty() ? F.sig.data() : F.sigData || null); F.sigData = null; }
+    autoStat(); // a redraw keeps the signature
   }
   function readFields() {
     var b = $('wForm'); if (!b || b.hidden || !F) return;
     b.querySelectorAll('.wf-sh').forEach(function (sec) { var x = F.showers[+sec.dataset.i]; if (!x) return; sec.querySelectorAll('[data-k]').forEach(function (el) { x.s[el.dataset.k] = el.value.trim().slice(0, 300); });
       sec.querySelectorAll('[data-pv]').forEach(function (el) { var a = el.dataset.pv.split(':'), j = +a[0]; if (!Array.isArray(x.s.pv)) x.s.pv = [];
         while (x.s.pv.length <= j) x.s.pv.push({}); var v = el.tagName === 'SELECT' ? el.value : el.dataset.auto ? '' : el.value.replace(/[^\d-]/g, '').slice(0, 5); x.s.pv[j][a[1]] = v; });
-      sec.querySelectorAll('[data-slabs]').forEach(function (el) { var j = +el.dataset.slabs, sg = sec.querySelector('[data-slsg="' + j + '"]'), n = el.value.replace(/\D/g, '').slice(0, 4);
-        while (x.s.pv.length <= j) x.s.pv.push({}); x.s.pv[j].sl = n && +n ? ((sg && sg.value === '-') ? '-' : '') + n : ''; });
       if (x.pad && x.pad.dirty) x.padDirty = true; });
     ['wfThick', 'wfDate', 'wfDoor', 'wfDoorNote', 'wfChg', 'wfChgNote', 'wfClosed', 'wfNcNote', 'wfPayWay', 'wfPaid', 'wfSigner', 'wfSignName'].forEach(function (id) { var el = $(id); if (el) F.v[id] = el.value.trim(); });
   }
@@ -283,7 +322,14 @@
         if (!s.fl && v.w && +v.cw && +v.ch && !+v.cy) v.w = String(Math.max(0, parseInt(v.w, 10) - parseInt(v.cw, 10))); return v; }); if (si >= nMeas) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
       unpackChoice(s);
       return { s: s, sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
-    F.v = {}; b.innerHTML = ''; draw(); b.scrollTop = 0;
+    F.v = {}; A = { tLocal: null, tCloud: null, busy: false, dirty: false, local: '', cloud: '' };
+    var kept = await lget(o.id), cloudAt = o.form && o.form.at ? new Date(o.form.at).getTime() : 0;
+    if (kept && kept.at > cloudAt && kept.showers && kept.showers.length) {
+      F.showers = kept.showers.map(function (x) { return { s: x.s, open: x.open, adv: x.adv, padOn: x.padOn, sketch: x.sketch, padDirty: x.padDirty, photos: x.photos || [] }; });
+      F.v = kept.v || {}; F.sigData = kept.sig || null; F.restored = hm(new Date(kept.at)); A.dirty = true;
+    } else if (kept) ldel(o.id);
+    setOpen(o.id); b.innerHTML = ''; draw(); b.scrollTop = 0;
+    if (F.restored) msg('הוחזרו השינויים שנשמרו בטאבלט (' + F.restored + ').');
   }
   function onFormChange(ev) {
     if (ev.target.closest('[data-k="glass"],[data-k="finish"]')) { readFields(); draw(); return; } // weighing up: show the choices
@@ -297,7 +343,8 @@
   }
   function onFormClick(ev) {
     var b = ev.target.closest('button'); if (!b || !F) return; var d = b.dataset;
-    if (d.wfclose) { SH.ctx().ask('לסגור את הטופס?', '<p>מה שלא נשמר יימחק. כדי לשמור, לוחצים "שמירת טיוטה".</p>', 'כן, לסגור', true).then(function (ok) { if (ok) close(); }); return; }
+    // closing loses nothing: the tablet keeps it, and while waiting for measuring it goes to the cloud too (Meir, 28/12/2026)
+    if (d.wfclose) { var fo = F.o; clearTimeout(A.tLocal); Promise.resolve(saveLocal()).then(function () { if (fo.stage === 'wMeasure' && A.dirty) return save('auto'); }).then(close, close); return; }
     if (d.wftoggle) { var tx = F.showers[+d.wftoggle], sec2 = b.closest('.wf-sh'); readFields(); tx.open = !tx.open;
       sec2.classList.toggle('open', tx.open); sec2.querySelector('.wf-sh-body').hidden = !tx.open; b.setAttribute('aria-expanded', tx.open); b.innerHTML = headHtml(+d.wftoggle);
       if (tx.open) replan(sec2); return; }
@@ -312,11 +359,12 @@
     if (d.wfphdel) { readFields(); F.showers[+d.wfphdel].photos.splice(+d.k, 1); draw(); return; }
     if (d.wfsave) save(d.wfsave, b);
   }
-  function close() { var b = $('wForm'); if (b) { b.hidden = true; b.innerHTML = ''; } F = null; }
+  function close() { var b = $('wForm'); if (b) { b.hidden = true; b.innerHTML = ''; } clearTimeout(A.tLocal); clearTimeout(A.tCloud); A.tCloud = null; F = null; setOpen(null); }
 
   // mode: 'draft' (keep the order where it is), 'sign' (signed on the tablet: measuring done), 'link' (send the customer a link to sign)
   async function save(mode, btn) {
-    var c = SH.ctx(), o = F.o, me = c.me(), by = me.name || me.email, now = new Date().toISOString(); readFields();
+    var c = SH.ctx(), o = F.o, me = c.me(), by = me.name || me.email, now = new Date().toISOString(), auto = mode === 'auto'; readFields();
+    if (auto) { if (A.busy) return; mode = 'draft'; } else if (A.busy) { msg('רגע, שומר…'); return; }
     var v = F.v, signed = !!(o.sign && o.sign.at), nc = v.wfClosed === 'no';
     // nothing is taken as given: every size of every shower must be typed before the measurement is finished (Meir, 14/12/2026)
     var miss = mode === 'draft' || nc ? [] : missing();
@@ -326,21 +374,28 @@
     if (mode === 'sign' && !signed && !nc && !open && (!F.sig || F.sig.empty())) { msg('חסרה חתימה. מחתימים את הלקוח, או שולחים לו קישור לחתימה.'); return; }
     if (mode === 'sign' && !signed && !nc && !open && !v.wfSignName) { msg('חסר שם החותם.'); return; }
     if (mode === 'link' && !o.phone) { msg('אין טלפון ללקוח בהזמנה. אפשר להוסיף אותו במשרד, או להחתים בטאבלט.'); }
-    box().querySelectorAll('[data-wfsave]').forEach(function (x) { x.disabled = true; });
+    if (!auto) box().querySelectorAll('[data-wfsave]').forEach(function (x) { x.disabled = true; });
+    A.busy = true; A.dirty = false; var keepF = F;
     try {
-      msg('שומר תמונות…');
+      if (!auto) msg('שומר תמונות…');
       var col = media(o), showers = [], sketches = [];
+      function put(ref, data) { var w = ref.set(data); if (!auto) return w.then(function () { return true; });
+        if (navigator.onLine === false) return Promise.resolve(false);
+        return Promise.race([w.then(function () { return true; }), new Promise(function (r) { setTimeout(function () { r(false); }, 15000); })]); }
       for (var i = 0; i < F.showers.length; i++) {
         var x = F.showers[i], s = Object.assign({}, withAuto(x.s)); delete s.sketch; delete s.photos; packChoice(s); s.fl = 1; // widths are the floor; bottom cuts are added
         s.mir = !!s.mir; if (s.tpl) { s.bw = s.dx || ''; s.d = s.dy || ''; SH.syncSides(s); } else delete s.mir; // the red dot is the width and the depth
-        if (x.pad && x.pad.dirty && !x.pad.empty()) { var sd = x.pad.data(), sref = col.doc(); await sref.set({ type: 'sketch', data: sd, at: now, by: me.email }); x.sketch = { id: sref.id, data: sd }; x.pad.dirty = false; x.padDirty = false; }
+        // a picture counts as saved only once the cloud confirms it; the autosave waits at most 15 seconds for it, and without a
+        // connection leaves it on the tablet for the next round
+        if (x.pad && x.pad.dirty && !x.pad.empty()) { var sd = x.pad.data(), sref = col.doc();
+          if (await put(sref, { type: 'sketch', data: sd, at: now, by: me.email })) { x.sketch = { id: sref.id, data: sd }; x.pad.dirty = false; x.padDirty = false; } }
         else if (x.pad && x.pad.empty()) x.sketch = null;
         if (x.sketch) { s.sketch = x.sketch.id; sketches.push({ i: i, data: x.sketch.data }); }
         s.photos = [];
-        for (var k = 0; k < x.photos.length; k++) { var p = x.photos[k]; if (p.isNew) { var pref = col.doc(); await pref.set({ type: 'photo', data: p.data, at: now, by: me.email }); p.id = pref.id; p.isNew = false; } s.photos.push(p.id); }
+        for (var k = 0; k < x.photos.length; k++) { var p = x.photos[k]; if (p.isNew) { var pref = col.doc(); if (!(await put(pref, { type: 'photo', data: p.data, at: now, by: me.email }))) continue; p.id = pref.id; p.isNew = false; } s.photos.push(p.id); }
         showers.push(s);
       }
-      msg('שומר את הטופס…');
+      if (!auto) msg('שומר את הטופס…');
       var m = Object.assign({}, o.measure || {}, { date: v.wfDate || (o.measure || {}).date || today() });
       if (m.collect !== 'none' && v.wfPayWay) { var amt = parseInt(v.wfPaid, 10); m.paid = { way: v.wfPayWay, amount: v.wfPayWay === 'לא שילם' || isNaN(amt) ? '' : amt, at: now, byName: by }; }
       // the order as it was before Eli's first save stays in o.ordered; what changed in a way that matters goes into the change note
@@ -370,12 +425,19 @@
         else if (mode === 'sign' || signed) { to = 'wGlass'; note = 'נמדד ונחתם בטאבלט' + (u.sign ? ' · ' + u.sign.name : ''); }
         else { to = 'wApprove'; note = 'נמדד, נשלח ללקוח לחתימה'; }
       }
-      if (to) await c.move(o, to, note, u); else await c.col.doc(o.id).update(u);
+      // no connection: the write waits in the browser and goes out by itself when the line is back; the tablet copy is kept meanwhile
+      var w = to ? c.move(o, to, note, u) : c.col.doc(o.id).update(u);
+      if (auto) { await Promise.race([w, new Promise(function (r, j) { setTimeout(function () { j(new Error('slow')); }, 20000); })]);
+        A.busy = false; if (F === keepF) { F.o = Object.assign({}, F.o, u); A.cloud = 'נשמר בענן ' + hm(); autoStat(); } return; }
+      await w; A.busy = false;
+      if (mode !== 'draft') ldel(o.id); // finished: the tablet copy is no longer needed
       msg('נשמר.');
       if (mode === 'link') { var ph = intl(o.phone), text = 'שלום' + (o.customer ? ' ' + o.customer : '') + ', כאן MTI. מצורף טופס המדידה של המקלחון. נא לעבור על הפרטים ולחתום בקישור:\n' + custLink(token);
         if (ph) window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(text), '_blank'); else prompt('העתיקו ושלחו ללקוח:', custLink(token)); }
       close();
-    } catch (e) { msg('השמירה לא הצליחה. בדקו שיש אינטרנט ונסו שוב. אם אין קליטה, השאירו את הטופס פתוח ונסו שוב כשיש.'); box().querySelectorAll('[data-wfsave]').forEach(function (x) { x.disabled = false; }); }
+    } catch (e) { A.busy = false; A.dirty = true;
+      if (auto) { if (F === keepF) { A.cloud = 'אין חיבור: נשמר בטאבלט בלבד'; autoStat(); if (!A.tCloud) A.tCloud = setTimeout(function () { A.tCloud = null; saveCloud(); }, 30000); } return; }
+      msg('השמירה לא הצליחה. בדקו שיש אינטרנט ונסו שוב. אם אין קליטה, השאירו את הטופס פתוח ונסו שוב כשיש.'); box().querySelectorAll('[data-wfsave]').forEach(function (x) { x.disabled = false; }); }
   }
   function intl(p) { var d = String(p || '').replace(/\D/g, ''); if (d.indexOf('972') === 0) return d; if (d.charAt(0) === '0') return '972' + d.slice(1); return d; }
   function custLink(token) { return location.origin + location.pathname.replace(/[^\/]*$/, '') + '?w=' + token; }

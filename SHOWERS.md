@@ -287,4 +287,15 @@
 - Toilet / sink drawn in the top view: to be decided later.
 
 ## Slope on the tablet (Meir, 28/12/2026)
-- The slope number is typed in a digits-only field (the tablet opens its large number pad); + or − is chosen in a list beside it.
+- One field, typed with its sign (2 or -2). It is a number field, so the tablet opens its number pad with the minus key.
+
+## Autosave of the measuring form (Meir, 28/12/2026)
+- Nothing typed may be lost to no signal, a dead battery or a refresh.
+- Every change is kept on the tablet itself (IndexedDB, photos and sketches included) within a second, and at once when the
+  tablet sleeps or the page is left. The top bar shows "נשמר בטאבלט HH:MM · נשמר בענן HH:MM".
+- While the order waits for measuring (wMeasure), it is also saved to the cloud as a draft 30 seconds after a change, when
+  there is a connection; without one it says "אין חיבור: נשמר בטאבלט בלבד" and tries again. A finished form is never turned
+  back into a draft.
+- Opening the form brings back the tablet copy when it is newer than the cloud ("הוחזרו השינויים שנשמרו בטאבלט").
+- A refresh with the form open reopens it by itself. Closing the form loses nothing (no "discard" question any more).
+- Finishing the measurement (signed / sent / open choices) deletes the tablet copy.
