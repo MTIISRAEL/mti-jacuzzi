@@ -391,7 +391,6 @@
         var cf = fs * 0.72, cx0 = cl ? x0 : x1 - p.cw, cx1 = cl ? x0 + p.cw : x1, ctop = bot - (p.cy || 0) - p.ch, cbot = bot - (p.cy || 0);
         txt((cx0 + cx1) / 2, ctop + cf * 1.25, String(p.cw), 'ew', cf);
         txt(cl ? cx1 - cf * 0.55 : cx0 + cf * 1.05, (ctop + cbot) / 2, String(p.ch), 'ew', cf, -90);
-        if (!p.cy && w - p.cw > 0) txt(cl ? (cx1 + x1) / 2 : (x0 + cx0) / 2, bot - cf * 0.35, String(w - p.cw), 'ew', cf);
         if (p.cy) txt((cx0 + cx1) / 2, cbot + cf * 1.1, '↓' + p.cy, 'ew', cf);
         txt(cl ? x0 + cf * 1.0 : x1 - cf * 0.45, ctop / 2, String(Math.round(ctop)), 'ew', cf, -90);
       }
@@ -405,8 +404,13 @@
       txt((x0 + x1) / 2, -fs * 1.5, p.letter, 'plet', fs * 1.3);
       // the width under the glass (Meir, 21/12/2026); with a slope the top width (width + slope) above it as well
       var bw0 = strict && !p.manual ? 0 : p.w;
-      txt((x0 + x1) / 2, bot + fs * 0.95, String(bw0 || '?'), 'ew', fs * 0.85);
-      if (p.sl && bw0) txt((x0 + x1) / 2, -fs * 0.35, String(bw0 + p.sl), 'ew', fs * 0.85);
+      if (cut && !p.cy) { // a cut at the bottom: the whole glass on top, the floor under the glass where it stands (Meir, 28/12/2026)
+        txt((x0 + x1) / 2, -fs * 0.35, bw0 ? String(bw0 + (p.sl || 0)) : '?', 'ew', fs * 0.85);
+        txt(cl ? (x0 + p.cw + x1) / 2 : (x0 + x1 - p.cw) / 2, bot + fs * 0.95, bw0 ? String(bw0 - p.cw) : '?', 'ew', fs * 0.85);
+      } else {
+        txt((x0 + x1) / 2, bot + fs * 0.95, String(bw0 || '?'), 'ew', fs * 0.85);
+        if (p.sl && bw0) txt((x0 + x1) / 2, -fs * 0.35, String(bw0 + p.sl), 'ew', fs * 0.85);
+      }
       var hx2 = (x0 + x1) / 2 + fs * 0.3; // the height in the middle, clear of the fittings on the edges
       txt(hx2, ph / 2, 'H ' + (strict && !p.hManual ? '?' : ph), 'ew', fs * 0.75, -90);
       geo[j] = { x0: x0, x1: x1, ph: ph, hgx: hgx, hdx: hdx, cut: cut, cl: cl, cTop: cut ? bot - (p.cy || 0) - p.ch : 0, cBot: cut ? bot - (p.cy || 0) : 0 };
