@@ -153,7 +153,10 @@
         // the program, so a floor of 600 with a 200 cut is a glass of 800. Only showers saved by the new form (fl) mean that;
         // in older ones the typed width was already the whole glass.
         var fw = w || each, add = s.fl && fw && nums(v.cw)[0] && nums(v.ch)[0] && !nums(v.cy)[0] ? nums(v.cw)[0] : 0;
-        out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: !!p.hr, hm: !!p.hm, w: fw ? fw + add : 0, fw: fw, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
+        // a door hung on the other side of the same model (Meir, 28/12/2026: e.g. MTI-743 with the door on the side glass at the
+        // corner): the measurer turns its hinges over, and the handle goes to the other edge
+        var hr = (p.t === 'D' || p.t === 'L') && v.hf === '1' ? !p.hr : !!p.hr;
+        out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: hr, hf: v.hf === '1', hm: !!p.hm, w: fw ? fw + add : 0, fw: fw, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
           sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L',
           hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', tw: p.t === 'S' && v.tw === '1', ft: nums(v.ft)[0] || 0, fb: nums(v.fb)[0] || 0, hh: p.t === 'D' || p.t === 'L' ? nums(v.hh)[0] || 0 : 0, cl: cl, ct: /^180[tb]?$/.test(v.cl || '') ? v.cl : '', le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
         i++;
@@ -161,6 +164,8 @@
     });
     return out;
   }
+  // which end of a panel is at the corner with the other side: 'a' (its left as seen from outside) or 'b'
+  function cornerEnd(p) { return p.side === 'l' ? 'b' : p.side === 'r' ? 'a' : p.le === 'wall' ? 'b' : 'a'; }
   // how much the glass of a side reaches past the floor the measurer measured: the bottom cuts on it
   function cutAdd(s, k, ps) { return (ps || panels(s)).reduce(function (a, p) { return a + (p.side === k ? (p.w || 0) - (p.fw || 0) : 0); }, 0); }
   // the hardware Shira adds by hand in the Designer (Meir, 13/12/2026), so the measurer records it: the handle of a door,
@@ -171,9 +176,10 @@
   // clamps to the wall: 90° (a half circle on the edge) unless the measurer changes one or both to 180° (a whole ellipse across the edge)
   // (Meir, 21/12/2026); a fixed glass meeting the other side's glass at a corner keeps its glass-to-glass clamps
   var CLAMPS = [['', '2 זוויות 90°'], ['180', '2 זוויות 180°'], ['180t', 'עליונה 180°, תחתונה 90°'], ['180b', 'עליונה 90°, תחתונה 180°'], ['none', 'בלי זוויות']];
-  var BARS = [['w45', 'מוט תמיכה אלכסוני (45°)'], ['none', 'בלי מוט תמיכה'], ['w90', 'מוט תמיכה ישר (90°)'], ['g', 'מוט תמיכה לזכוכית'], ['gu', 'מוט תמיכה לזכוכית, U מסתובב']];
+  // c90: from the glass's corner straight across to the opposite wall, over the door of the other side (Meir, 28/12/2026)
+  var BARS = [['w45', 'מוט תמיכה אלכסוני (45°)'], ['none', 'בלי מוט תמיכה'], ['w90', 'מוט תמיכה ישר (90°)'], ['c90', 'מוט תמיכה מאונך מהפינה לקיר הנגדי'], ['g', 'מוט תמיכה לזכוכית'], ['gu', 'מוט תמיכה לזכוכית, U מסתובב']];
   function pick(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return ''; }
-  function hwText(p) { return [p.t === 'D' || p.t === 'L' ? pick(HANDLES, p.hd) : '', p.cl ? pick(CLAMPS, p.ct || '') + (p.le && p.re ? ' (בשני הצדדים)' : '') : '', p.sb ? pick(BARS, p.sb) : '', p.ft ? (p.t === 'S' ? 'זווית עליונה ' : 'ציר עליון ') + p.ft + ' מלמעלה' : '', p.hh ? 'ידית ' + p.hh + ' מלמטה' : '', p.fb ? (p.t === 'S' ? 'זווית תחתונה ' : 'ציר תחתון ') + p.fb + ' מלמטה' : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
+  function hwText(p) { return [p.t === 'D' || p.t === 'L' ? pick(HANDLES, p.hd) : '', p.hf ? (p.t === 'D' ? 'צירים בצד השני מהדגם' : 'נגררת הפוך מהדגם') : '', p.cl ? pick(CLAMPS, p.ct || '') + (p.le && p.re ? ' (בשני הצדדים)' : '') : '', p.sb ? pick(BARS, p.sb) : '', p.ft ? (p.t === 'S' ? 'זווית עליונה ' : 'ציר עליון ') + p.ft + ' מלמעלה' : '', p.hh ? 'ידית ' + p.hh + ' מלמטה' : '', p.fb ? (p.t === 'S' ? 'זווית תחתונה ' : 'ציר תחתון ') + p.fb + ' מלמטה' : '', p.tw ? 'מתלה מגבת' : ''].filter(Boolean).join(' · '); }
   function sideName(k) { return k === 'l' ? 'צד שמאל' : k === 'r' ? 'צד ימין' : 'חזית'; }
   function handleText(p) { return p.t === 'D' ? (p.hm ? 'הרמוניקה, ' : '') + 'ידית ' + (p.hr ? 'ימין' : 'שמאל') : p.t === 'L' ? 'נגררת ' + (p.hr ? 'ימינה' : 'שמאלה') : ''; }
   // one panel in a line: "B · דלת 296 × 1885 · ידית ימין · שיפוע 5 שמאל · חיתוך 326×461 מלמטה 0 שמאל"
@@ -294,7 +300,7 @@
         var f0 = at / tot, f1 = Math.min(1, (at + (p.w || len / mine.length)) / tot); at += p.w || len / mine.length;
         var ax = x1 + (x2 - x1) * f0 + nx * o, ay = y1 + (y2 - y1) * f0 + ny * o, bx = x1 + (x2 - x1) * f1 + nx * o, by = y1 + (y2 - y1) * f1 + ny * o, sl = Math.hypot(bx - ax, by - ay) || 1;
         var gap = Math.min(sl * 0.04, S * 0.01), gx = ux * gap, gy = uy * gap;
-        mids[p.i] = { x: (ax + bx) / 2, y: (ay + by) / 2, nx: nx, ny: ny, k: k };
+        mids[p.i] = { x: (ax + bx) / 2, y: (ay + by) / 2, nx: nx, ny: ny, k: k, a: [ax, ay], b: [bx, by] };
         var lx = (ax + bx) / 2 + nx * (gl + fs * 0.9), ly = (ay + by) / 2 + ny * (gl + fs * 0.9) + (k === 'b' ? fs * 0.35 : fs * 0.35);
         if (p.t === 'S' && p.w > p.fw) { // the floor part solid, the part over the cut dashed, with its width (Meir, 28/12/2026)
           var cf = (p.w - p.fw) / p.w, cl0 = p.cd !== 'R', mx0 = cl0 ? ax + (bx - ax) * cf : bx - (bx - ax) * cf, my0 = cl0 ? ay + (by - ay) * cf : by - (by - ay) * cf;
@@ -336,6 +342,12 @@
     ps.forEach(function (p) {
       var m = mids[p.i]; if (!p.sb || !m) return;
       var dx = -m.nx, dy = -m.ny;
+      if (p.sb === 'c90') { // from the corner end of the glass, straight across to the opposite wall
+        var ce0 = cornerEnd(p) === 'a' ? m.a : m.b, oe = ce0 === m.a ? m.b : m.a, ol = Math.hypot(oe[0] - ce0[0], oe[1] - ce0[1]) || 1, off = S * 0.035, tt = 1e9;
+        // drawn just inside the glass line of the other side, so it is seen apart from that glass
+        var ce = [ce0[0] + (oe[0] - ce0[0]) / ol * off, ce0[1] + (oe[1] - ce0[1]) / ol * off];
+        if (dx > 0) tt = (W - ce[0]) / dx; if (dx < 0) tt = -ce[0] / dx; if (dy < 0) tt = Math.min(tt, -ce[1] / dy); if (dy > 0) tt = Math.min(tt, (D - ce[1]) / dy);
+        line(ce[0], ce[1], ce[0] + dx * tt, ce[1] + dy * tt, 'psb', S * 0.008, S * 0.02 + ',' + S * 0.01); return; }
       if (p.sb === 'w45') { if (m.k === 'b') { dx = m.x < W / 2 ? -1 : 1; dy = -1; } else { dy = -1; } var nn = Math.hypot(dx, dy); dx /= nn; dy /= nn; }
       var t = 1e9; if (dx > 0) t = Math.min(t, (W - m.x) / dx); if (dx < 0) t = Math.min(t, -m.x / dx); if (dy < 0) t = Math.min(t, -m.y / dy); if (dy > 0) t = Math.min(t, (D - m.y) / dy);
       if (p.sb === 'g' || p.sb === 'gu') t = Math.min(t, S * 0.3);
@@ -480,7 +492,10 @@
             else cmark(ex, y, e[2]); }); });
         }
         if (p.tw) bar((g.x0 + g.x1) / 2, hy, Math.min(255, (g.x1 - g.x0) / 2 - 60));
-        if (p.sb) { // the support bar, shown on the elevation too, leaning towards the wall it goes to, never into the air (Meir, 21/12/2026)
+        if (p.sb === 'c90') { // over the side across the corner, along its top, from the corner to the wall, with its fixings at both ends
+          var tk = p.side !== 'b' ? 'b' : cornerEnd(p) === 'a' ? 'l' : 'r', g2 = groups.filter(function (q) { return q.k === tk; })[0];
+          if (g2) { cur = parts[g2.js[0]]; cur.push('<line x1="' + r(g2.x0) + '" y1="-90" x2="' + r(g2.x1) + '" y2="-90" class="esb2"/>'); circ(g2.x0, -90, 22, 'emk'); circ(g2.x1, -90, 22, 'emk'); cur = parts[j]; }
+        } else if (p.sb) { // the support bar, shown on the elevation too, leaning towards the wall it goes to, never into the air (Meir, 21/12/2026)
           var wr = p.re === 'wall' && p.le !== 'wall', bx = wr ? g.x1 - (g.x1 - g.x0) * 0.25 : g.x0 + (g.x1 - g.x0) * 0.25, bl = 150;
           cur.push('<line x1="' + r(bx) + '" y1="0" x2="' + r(p.sb === 'w90' ? bx : bx + (wr ? bl : -bl)) + '" y2="' + r(-bl) + '" class="esb2"/>'); }
       }
@@ -1011,7 +1026,7 @@
   function alertMsg(s) { var b = document.getElementById('banner'); if (b) { b.hidden = false; b.textContent = s; } }
 
   var SHX = window.MTI_SHOWER = { stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
-    sizeFields: sizeFields, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, elevSvg: elevSvg, unitWarn: unitWarn, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
+    sizeFields: sizeFields, cornerEnd: cornerEnd, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, elevSvg: elevSvg, unitWarn: unitWarn, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
     HANDLES: HANDLES, CLAMPS: CLAMPS, BARS: BARS, hwText: hwText, SLIDE_OVERLAP: SLIDE_OVERLAP, TPL: TPL, tplOf: tplOf, tplName: tplName, sideName: sideName, handleText: handleText, panels: panels, panelText: panelText, dotOf: dotOf, dotText: dotText, syncSides: syncSides, DIRS: DIRS, SLIDE: SLIDE, waitWord: 'נמדדו ולא נסגרו',
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,
     stepFields: stepFields, stepSave: stepSave, serviceFields: serviceFields,

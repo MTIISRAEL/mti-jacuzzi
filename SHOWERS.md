@@ -317,3 +317,10 @@
   no catalog model for that yet; Meir may add one.
 - At a corner, a fixed glass gets glass-to-glass clamps only when the glass across the corner is fixed too; a door closing on
   it at the corner is not joined to it, so there are no clamps there (from Meir's sketches, 28/12/2026).
+
+## Door hinges on the other edge, and the corner support bar (Meir, 28/12/2026)
+- A door can be hung on the other edge than its model shows ("צד הצירים: הפוך", pv.hf = '1'; for a sliding door "כיוון הגרירה").
+  Example: MTI-743 with the front door hung at the corner on the side glass A (no new model; Meir may add one).
+- New support bar "מוט תמיכה מאונך מהפינה לקיר הנגדי" (sb = 'c90'): from the glass's corner straight across to the opposite wall,
+  along the other side's glass line, over its door. Top view: a dashed bar just inside that glass line. Elevation: a bar along
+  the top of the other side, from the corner to the wall, with a fixing circle at each end — as Meir draws it.

@@ -164,7 +164,9 @@
           : '<label>גובה (מ"מ)<input data-pv="' + p.i + ':h" dir="ltr" inputmode="numeric" required value="' + esc(pv.h || '') + '"></label>') +
         '<button class="btn small" type="button" data-pvadv="' + p.i + '">' + (open ? 'הסתרה' : 'שיפוע / חיתוך / מיקום ' + (p.t === 'S' ? 'זוויות' : p.t === 'D' ? 'צירים וידית' : 'ידית')) + '</button></div>' +
         // the hardware Shira adds by hand in the Designer
-        (p.t === 'D' || p.t === 'L' ? '<div class="wf-prow wf-hw"><label>ידית<select data-pv="' + p.i + ':hd">' + SH.pairOpts(SH.HANDLES, pv.hd || 'b') + '</select></label></div>'
+        (p.t === 'D' || p.t === 'L' ? '<div class="wf-prow wf-hw"><label>ידית<select data-pv="' + p.i + ':hd">' + SH.pairOpts(SH.HANDLES, pv.hd || 'b') + '</select></label>' +
+            // the hinges on the other edge of the same model (Meir, 28/12/2026), e.g. the door of MTI-743 hung on the side glass at the corner
+            '<label>' + (p.t === 'D' ? 'צד הצירים' : 'כיוון הגרירה') + '<select data-pv="' + p.i + ':hf"><option value="">כמו בדגם</option><option value="1"' + (pv.hf === '1' ? ' selected' : '') + '>' + (p.t === 'D' ? 'הפוך (צירים בצד השני)' : 'הפוך') + '</option></select></label></div>'
           : p.t === 'S' ? '<div class="wf-prow wf-hw"><label>זוויות<select data-pv="' + p.i + ':cl">' + SH.pairOpts(SH.CLAMPS, pv.cl || '') + '</select></label>' +
             '<label>מוט תמיכה<select data-pv="' + p.i + ':sb">' + SH.pairOpts(SH.BARS, pv.sb || 'w45') + '</select></label>' +
             '<label>מתלה מגבת<select data-pv="' + p.i + ':tw"><option value="">בלי</option><option value="1"' + (pv.tw === '1' ? ' selected' : '') + '>יש מתלה מגבת</option></select></label></div>' : '') +
@@ -334,7 +336,7 @@
     if (F.restored) msg('הוחזרו השינויים שנשמרו בטאבלט (' + F.restored + ').');
   }
   function onFormChange(ev) {
-    if (ev.target.closest('[data-k="glass"],[data-k="finish"]')) { readFields(); draw(); return; } // weighing up: show the choices
+    if (ev.target.closest('[data-k="glass"],[data-k="finish"],[data-pv$=":hf"]')) { readFields(); draw(); return; } // weighing up: show the choices
     var st = ev.target.closest('[data-k="tpl"],[data-k="mir"]');
     if (st) { var sx = F.showers[+st.closest('.wf-sh').dataset.i]; readFields(); if (sx) sx.s.pv = []; draw(); return; }
     var inp = ev.target.closest('[data-wfphoto]'); if (!inp) return;
