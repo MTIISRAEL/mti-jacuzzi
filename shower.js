@@ -830,6 +830,8 @@
         (isOff ? '<div class="row"><button class="btn small primary" type="button" data-wcrdone="' + esc(o.id) + '" data-i="' + i + '">טופל</button></div>' : '') + '</div>'; });
     return h;
   }
+  // a hand sketch the measurer sent to be converted (Meir, 28/12/2026), until the shower is measured in full
+  function convWait(o) { return o.stage !== 'delivered' && (o.showers || []).some(function (s) { return s.conv && s.conv.status === 'pending'; }); }
   function openReqs(o) { return (o.chgReqs || []).filter(function (r) { return !r.done; }).length; }
   // one shower's line on the card: the measurement only
   function shLine(s) {
@@ -864,6 +866,7 @@
     if (r.changes && !r.changesAck && s !== 'delivered') h += '<span class="chip hold">יש שינוי מההזמנה</span>';
     if (openList(o).length && s !== 'delivered') h += '<span class="chip hold">חסרה בחירה של הלקוח</span>';
     if (o.measChg && !o.measChg.seen && s !== 'delivered') h += '<span class="chip hold">שונה אחרי המדידה</span>';
+    if (convWait(o)) h += '<span class="chip">שרטוט ממתין להמרה</span>';
     if (openReqs(o) && s !== 'delivered') h += '<span class="chip late">הלקוח מבקש שינוי</span>';
     if (g.eta && (s === 'wHw' || s === 'wGlassIn')) h += '<span class="chip' + (late(g.eta) ? ' late' : '') + '">זכוכית צפויה: ' + dmy(g.eta) + '</span>';
     if (ins.date && (s === 'wInstSched' || s === 'wInstall')) h += '<span class="chip">הרכבה: ' + dmy(ins.date) + (ins.who ? ' · ' + esc(ins.who) : '') + '</span>';
@@ -1090,6 +1093,9 @@
     var h = SHX.calBar ? SHX.calBar() : '', chg = ctx.st.orders.filter(function (o) { return o.result && o.result.changes && !o.result.changesAck && o.stage !== 'delivered'; });
     var opn = ctx.st.orders.filter(function (o) { return o.stage !== 'delivered' && !o.cancelled && openList(o).length; });
     var rq = ctx.st.orders.filter(function (o) { return o.stage !== 'delivered' && openReqs(o); }), mch = ctx.st.orders.filter(function (o) { return o.stage !== 'delivered' && o.measChg && !o.measChg.seen; });
+    var cw = ctx.st.orders.filter(convWait);
+    if (cw.length) h += '<div class="alert"><strong>שרטוטים ידניים שממתינים להמרה (' + cw.length + ')</strong><ul>' + cw.map(function (o) {
+      return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</button> <span class="who">' + esc((o.showers || []).filter(function (s) { return s.conv && s.conv.status === 'pending'; }).map(function (s, i) { return s.room || 'מקלחון ' + (i + 1); }).join(' · ')) + '</span></li>'; }).join('') + '</ul></div>';
     if (rq.length) h += '<div class="alert bad"><strong>לקוחות שמבקשים שינוי אחרי הזמנת הזכוכית (' + rq.length + ')</strong><ul>' + rq.map(function (o) {
       return '<li><button type="button" class="alink" data-open="' + esc(o.id) + '">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</button> <span class="who">' + esc(o.chgReqs.filter(function (r) { return !r.done; }).map(function (r) { return r.note; }).join(' · ')) + '</span></li>'; }).join('') + '</ul></div>';
     if (mch.length) h += '<div class="alert"><strong>מדידות ששונו אחרי המדידה (' + mch.length + ')</strong><ul>' + mch.map(function (o) {

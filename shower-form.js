@@ -32,25 +32,46 @@
       img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('img')); }; img.src = url;
     });
   }
-  // a drawing pad: draw with a finger or a pen; undo and clear; the saved picture is a JPEG on white
-  function Pad(canvas, base) {
-    var g = canvas.getContext('2d'), strokes = [], cur = null, bg = null, self = this;
-    this.dirty = false;
-    function paint() {
-      g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
-      if (bg) g.drawImage(bg, 0, 0, canvas.width, canvas.height);
-      g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111'; g.lineWidth = canvas.width / 220;
-      strokes.forEach(function (st) { g.beginPath(); st.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); if (st.length === 1) g.lineTo(st[0][0] + 0.1, st[0][1]); g.stroke(); });
+  // a drawing pad: draw with a finger or a pen; undo and clear; the saved picture is a JPEG on white.
+  // opts.grid: squared paper under the drawing (the measuring sketch, Meir 28/12/2026); the squares are not saved in the picture.
+  // An eraser rubs out what it passes over (pad.mode = 'erase'); undo takes back the last line or rub.
+  function Pad(canvas, base, opts) {
+    opts = opts || {};
+    var g = canvas.getContext('2d'), ink = document.createElement('canvas'), ig, strokes = [], cur = null, bg = null, pend = base || null, self = this; // pend: the earlier picture, until it has loaded
+    ink.width = canvas.width; ink.height = canvas.height; ig = ink.getContext('2d');
+    this.dirty = false; this.mode = 'pen';
+    var pw = canvas.width / (opts.grid ? 330 : 220), ew = pw * 9;
+    function grid(c) { var st = canvas.width / 40; c.strokeStyle = '#dbe5ef'; c.lineWidth = 1;
+      for (var x = st; x < canvas.width; x += st) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, canvas.height); c.stroke(); }
+      for (var y = st; y < canvas.height; y += st) { c.beginPath(); c.moveTo(0, y); c.lineTo(canvas.width, y); c.stroke(); }
+      c.strokeStyle = '#c3d1df'; c.lineWidth = 1.5;
+      for (x = st * 5; x < canvas.width; x += st * 5) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, canvas.height); c.stroke(); }
+      for (y = st * 5; y < canvas.height; y += st * 5) { c.beginPath(); c.moveTo(0, y); c.lineTo(canvas.width, y); c.stroke(); } }
+    function drawInk() {
+      ig.clearRect(0, 0, ink.width, ink.height);
+      if (bg) ig.drawImage(bg, 0, 0, ink.width, ink.height);
+      ig.lineCap = 'round'; ig.lineJoin = 'round';
+      strokes.forEach(function (st) {
+        ig.globalCompositeOperation = st.erase ? 'destination-out' : 'source-over'; ig.strokeStyle = '#111'; ig.lineWidth = st.erase ? ew : pw;
+        ig.beginPath(); st.pts.forEach(function (p, i) { if (i) ig.lineTo(p[0], p[1]); else ig.moveTo(p[0], p[1]); }); if (st.pts.length === 1) ig.lineTo(st.pts[0][0] + 0.1, st.pts[0][1]); ig.stroke(); });
+      ig.globalCompositeOperation = 'source-over';
     }
+    function paint() { drawInk(); g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); if (opts.grid) grid(g); g.drawImage(ink, 0, 0); }
     function pt(e) { var r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height]; }
-    canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); canvas.setPointerCapture(e.pointerId); cur = [pt(e)]; strokes.push(cur); self.dirty = true; paint(); });
-    canvas.addEventListener('pointermove', function (e) { if (!cur) return; e.preventDefault(); cur.push(pt(e)); paint(); });
+    canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); canvas.setPointerCapture(e.pointerId); cur = { pts: [pt(e)], erase: self.mode === 'erase' }; strokes.push(cur); self.dirty = true; paint(); });
+    canvas.addEventListener('pointermove', function (e) { if (!cur) return; e.preventDefault(); cur.pts.push(pt(e)); paint(); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { canvas.addEventListener(n, function () { cur = null; }); });
     this.undo = function () { strokes.pop(); self.dirty = true; paint(); };
     this.clear = function () { strokes = []; bg = null; self.dirty = true; paint(); };
-    this.empty = function () { return !strokes.length && !bg; };
-    this.data = function () { return canvas.toDataURL('image/jpeg', 0.8); };
-    if (base) { var im = new Image(); im.onload = function () { bg = im; paint(); }; im.src = base; }
+    this.empty = function () { return !bg && !pend && !strokes.some(function (s) { return !s.erase; }); };
+    // the saved picture: the drawing on white, without the squares
+    this.data = function () { if (pend && !strokes.length) return pend; drawInk(); var c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; var x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(ink, 0, 0); return c.toDataURL('image/jpeg', 0.8); };
+    // an earlier picture comes back as ink: its white becomes see-through, so the squares show and the eraser can rub it out
+    if (base) { var im = new Image(); im.onload = function () {
+      var c = document.createElement('canvas'); c.width = ink.width; c.height = ink.height; var x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height);
+      try { var d = x.getImageData(0, 0, c.width, c.height), a = d.data; for (var i = 0; i < a.length; i += 4) if (a[i] > 225 && a[i + 1] > 225 && a[i + 2] > 225) a[i + 3] = 0; x.putImageData(d, 0, 0); } catch (e) {}
+      bg = c; pend = null; paint(); }; im.src = base; }
     paint();
   }
 
@@ -106,19 +127,28 @@
       SH.sizeFields(s, 'data-k') +
       choiceHtml(s, 'finish', 'צבע פרזול', SH.FINISH) + choiceHtml(s, 'glass', 'סוג זכוכית', SH.GLASS) +
       '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>' +
+      sketchHtml(i) +
       '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
       // the top view and the elevation side by side: the tablet is used in landscape (Meir, 14/12/2026)
       '<div class="wf-views"><div><div class="wf-lbl">מבט על</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(withAuto(s), true) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div></div>' +
       '<div><div class="wf-lbl">היטל</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(withAuto(s), true) + '</div></div></div>' +
       // the order on the tablet (Meir, 14/12/2026): the drawings, then the red dot, then the panels A B C
       dotHtml(i) + partsHtml(i) +
-      (x.sketch || x.padOn ? '<div class="wf-lbl">שרטוט ידני</div><div class="wf-pad"><canvas width="1100" height="700" data-pad="' + i + '"></canvas></div>' +
-        '<div class="row"><button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>'
-        : '<div class="row"><button class="btn small" type="button" data-wfpadon="' + i + '">+ שרטוט ידני (רק למקרה מיוחד)</button></div>') +
       '<div class="wf-lbl">תמונות מהשטח (עד ' + MAX_PHOTOS + ')</div><div class="wf-photos" data-photos="' + i + '">' + photosHtml(i) + '</div>' +
       '<label class="wf-file btn">📷 צילום / הוספת תמונה<input type="file" accept="image/*" capture="environment" multiple data-wfphoto="' + i + '" hidden></label>' +
-      orderedHtml(i) +
-      '<label class="wf-wide">הערות למקלחון<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label></div></section>';
+      orderedHtml(i) + '</div></section>';
+  }
+  // the hand sketch on squared paper, big for the tablet (Galaxy Tab S9), with a pen and an eraser; the notes under it, and
+  // "המרה" when it is done (Meir, 28/12/2026). Until the conversion runs in the field, it marks the sketch as waiting to be converted.
+  function sketchHtml(i) {
+    var x = F.showers[i], s = x.s, tool = x.tool || 'pen', cv = s.conv || null;
+    return '<div class="wf-sketch"><div class="wf-lbl">שרטוט ידני</div><div class="wf-pad big"><canvas width="1600" height="1000" data-pad="' + i + '"></canvas></div>' +
+      '<div class="row wf-padtools"><button class="btn small' + (tool === 'pen' ? ' primary' : '') + '" type="button" data-wftool="pen" data-i="' + i + '">✏️ עט</button>' +
+      '<button class="btn small' + (tool === 'erase' ? ' primary' : '') + '" type="button" data-wftool="erase" data-i="' + i + '">מחק</button>' +
+      '<button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>' +
+      '<label class="wf-wide">הערות למקלחון<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label>' +
+      '<div class="row"><button class="btn primary" type="button" data-wfconv="' + i + '">המרה</button>' +
+      (cv && cv.status === 'pending' ? '<span class="chip">נשלח להמרה · ממתין</span>' : '') + '</div></div>';
   }
   // the folded line: "מקלחון 1 · בנות · MTI-724 שני קבועים ודלת" and what is left to measure
   function headHtml(i) {
@@ -255,7 +285,7 @@
   function draw(fresh) {
     if (!fresh) readFields();
     var b = box(), y = b.scrollTop; b.innerHTML = formHtml(); b.hidden = false; b.scrollTop = y;
-    F.showers.forEach(function (x, i) { var c = b.querySelector('[data-pad="' + i + '"]'); if (!c) { x.pad = null; return; } var base = x.pad && !x.pad.empty() && x.pad.dirty ? x.pad.data() : x.sketch && x.sketch.data; x.pad = new Pad(c, base); if (x.padDirty) x.pad.dirty = true; });
+    F.showers.forEach(function (x, i) { var c = b.querySelector('[data-pad="' + i + '"]'); if (!c) { x.pad = null; return; } var base = x.pad && !x.pad.empty() && x.pad.dirty ? x.pad.data() : x.sketch && x.sketch.data; x.pad = new Pad(c, base, { grid: true }); x.pad.mode = x.tool || 'pen'; if (x.padDirty) x.pad.dirty = true; });
     var sc = $('wfSig'); if (sc) { F.sig = new Pad(sc, F.sig && !F.sig.empty() ? F.sig.data() : F.sigData || null); F.sigData = null; }
     autoStat(); // a redraw keeps the signature
   }
@@ -362,6 +392,12 @@
     if (d.pvadv) { readFields(); var xs = F.showers[+b.closest('.wf-sh').dataset.i]; xs.adv = xs.adv || {}; var pv0 = (xs.s.pv || [])[+d.pvadv] || {};
       xs.adv[+d.pvadv] = !(xs.adv[+d.pvadv] || pv0.sl || pv0.cw || pv0.ch || pv0.ft || pv0.fb || pv0.hh); if (!xs.adv[+d.pvadv] && pv0) { delete pv0.sl; delete pv0.cw; delete pv0.ch; delete pv0.cy; delete pv0.ft; delete pv0.fb; delete pv0.hh; } draw(); return; }
     if (d.wfpadon) { readFields(); F.showers[+d.wfpadon].padOn = true; draw(); return; }
+    if (d.wftool) { var xt = F.showers[+d.i]; xt.tool = d.wftool; if (xt.pad) xt.pad.mode = d.wftool;
+      b.parentNode.querySelectorAll('[data-wftool]').forEach(function (q) { q.classList.toggle('primary', q.dataset.wftool === d.wftool); }); return; }
+    if (d.wfconv) { var xc = F.showers[+d.wfconv]; readFields();
+      if (!xc.pad || xc.pad.empty()) { msg('קודם משרטטים, ואז לוחצים המרה.'); return; }
+      xc.s.conv = { status: 'pending', at: new Date().toISOString() }; draw(); changed(); A.dirty = true;
+      if (F.o.stage === 'wMeasure') save('auto'); msg('השרטוט נשלח להמרה.'); return; }
     if (d.wfundo) { F.showers[+d.wfundo].pad.undo(); return; }
     if (d.wfclear) { F.showers[+d.wfclear].pad.clear(); return; }
     if (d.wfsigclear) { F.sig && F.sig.clear(); return; }
@@ -392,7 +428,7 @@
         if (navigator.onLine === false) return Promise.resolve(false);
         return Promise.race([w.then(function () { return true; }), new Promise(function (r) { setTimeout(function () { r(false); }, 15000); })]); }
       for (var i = 0; i < F.showers.length; i++) {
-        var x = F.showers[i], s = Object.assign({}, withAuto(x.s)); delete s.sketch; delete s.photos; packChoice(s); s.fl = 1; // widths are the floor; bottom cuts are added
+        var x = F.showers[i], s = Object.assign({}, withAuto(x.s)); delete s.sketch; delete s.photos; packChoice(s); s.fl = 1; if (mode !== 'draft') s.conv = null; // measured in full: nothing left to convert // widths are the floor; bottom cuts are added
         s.mir = !!s.mir; if (s.tpl) { s.bw = s.dx || ''; s.d = s.dy || ''; SH.syncSides(s); } else delete s.mir; // the red dot is the width and the depth
         // a picture counts as saved only once the cloud confirms it; the autosave waits at most 15 seconds for it, and without a
         // connection leaves it on the tablet for the next round

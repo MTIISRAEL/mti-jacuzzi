@@ -354,3 +354,12 @@
   rounded tub, a rain head as a round head with nozzles inside the shower. Each with its depth and whether its distance was
   measured. A door whose swing reaches one is flagged in red under the drawing (with "estimated place" when the distance is not
   measured). Not yet in the measurer's form.
+
+## The hand sketch in the measuring form (28/12/2026)
+- Right under the shower's details (room, model, finish, glass, nano), before the drawings and the sizes.
+- Big, on squared paper (canvas 1600×1000, the form as wide as the Galaxy Tab S9 in landscape); the squares are not saved in the
+  picture. Tools: pen, eraser (rubs out what it passes over, also an earlier saved sketch), undo, clear.
+- "הערות למקלחון" right under the sketch, then "המרה": for now it marks the shower's sketch as waiting to be converted
+  (s.conv = { status: 'pending', at }) and saves; the office sees "שרטוט ממתין להמרה" on the card and a list on top of the board.
+  The mark goes when the measurement is finished in full. The conversion itself is plugged in later (server + key).
+- Fixed: a sketch reopened in the form could be dropped by a save made before its picture had loaded.

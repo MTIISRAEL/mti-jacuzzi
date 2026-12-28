@@ -37,7 +37,7 @@ body.wmine .board2 { display: block; }
 
 /* Eli's measuring form (shower-form.js), full screen on the tablet */
 #wForm { z-index: 30; }
-.wf { max-width: 980px; }
+.wf { max-width: 1240px; } /* the whole tablet width (Galaxy Tab S9, landscape), for a big hand sketch */
 .wf-top { display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: var(--bg); padding: 8px 0; z-index: 2; }
 .wf-card, .wf-sh { background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .wf-sh { border-right: 6px solid var(--ashdod); }
@@ -221,3 +221,11 @@ body.wmine .board2 { display: block; }
 .shplan .pfx { fill: #f4f6f8; stroke: #5b6672; stroke-width: 8; }
 .shplan .pfxd { fill: none; stroke: #5b6672; stroke-width: 6; }
 .shplan .pdim { stroke: #5b6672; }
+
+/* the hand sketch: big, on squared paper, with a pen and an eraser (Galaxy Tab S9, 28/12/2026) */
+.wf-sketch { margin: 10px 0 14px; }
+.wf-pad.big { border: 2px solid #9fb3c8; border-radius: 8px; }
+.wf-pad.big canvas { cursor: crosshair; }
+.wf-padtools { margin-top: 8px; }
+.wf-padtools .btn { min-height: 44px; min-width: 88px; font-size: 16px; }
+.wf-sketch [data-wfconv] { min-height: 48px; min-width: 140px; font-size: 17px; }
