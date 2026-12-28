@@ -373,3 +373,7 @@
   (tool fill_shower). "המרה" sends the sketch (JPEG) and what is already known; the answer fills the shower's fields (model, X/Y/H,
   each glass, fixtures), and "מה זוהה" + yellow "לבדוק ולהשלים" show under the button. The measurer checks, answers, finishes.
 - Until the URL is set (var URL in shower-ai.js), "המרה" only marks the sketch as waiting for the office.
+
+## Harmonica split, and lettering of a converted sketch (Meir, 28/12/2026)
+- A harmonica door (two leaves: hinges to the wall or glass, harmonica hinges between them) is always split half and half. Its leaves are never typed; they share what is left of the side once every other glass on that side is typed (an odd millimetre goes to the second leaf).
+- Conversion: the glasses are lettered left to right as drawn in the elevation, also in a mirrored model, and each answer names its kind (S/D/L). If the answer was lettered as the catalog list (the kinds come out reversed), it is read backwards. On 28/12 a mirrored 744 put the side glass's cut on the harmonica door because of this.

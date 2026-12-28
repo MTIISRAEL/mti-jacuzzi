@@ -15,6 +15,7 @@
     '- המספרים בסקיצה בס"מ (190, 152.5, 0.8). הפלט במ"מ: כפול 10 (1900, 1525, 8).',
     '- אל תנחש. ספרה לא ברורה (8/00, 1/7, 5/6), סימן לא מוכר או מידה חסרה: כתוב שאלה קצרה בעברית ב-questions, והשאר את השדה ריק.',
     '- בכל צד שיש בו יותר מזכוכית אחת חייבים רוחב לכל הזכוכיות חוץ מאחת. אם חסר, שאל.',
+    '- דלת הרמוניקה (שתי כנפיים, צירים לקיר/לזכוכית וצירי הרמוניקה ביניהן): הכנפיים מתחלקות אוטומטית חצי-חצי. לא ממלאים להן רוחב ולא שואלים עליו.',
     '',
     'היטל:',
     '- פינתי מצויר מקופל כמו ספר פתוח (הפינה קרובה, כל צד הולך אחורה). חזיתי מצויר שטוח.',
@@ -35,7 +36,8 @@
     '- מרחק מהזכוכית רק אם כתוב במפורש ככזה; אחרת dist ריק.',
     '- גם אמבטיה וראש גשם (ראש עגול בתוך המקלחון).',
     '',
-    'הדגמים (חלקים לפי הסדר: צד שמאל מהקיר האחורי קדימה, החזית משמאל לימין, צד ימין מקדימה אחורה, כפי שרואים מבחוץ; אותיות A, B, C… לפי הסדר הזה):',
+    'אותיות הזכוכיות: לפי הסדר משמאל לימין כפי שהן מצוירות בהיטל, A השמאלית ביותר. גם בדגם הפוך (mir): הסדר הוא כמו בציור, לא כמו ברשימה. לכל זכוכית כתוב גם t: S קבוע, D דלת, L נגררת.',
+    'הדגמים (חלקים לפי הסדר: צד שמאל מהקיר האחורי קדימה, החזית משמאל לימין, צד ימין מקדימה אחורה, כפי שרואים מבחוץ; בדגם הפוך הסדר מתהפך):',
     'mir=true הופך את הדגם (ימין↔שמאל, וכל ידית לצד השני). בחר את הדגם הקרוב ביותר שמתאים בדיוק למבנה; אם אף דגם לא מתאים, שאל.'
   ].join('\n');
 
@@ -54,7 +56,7 @@
     mir: { type: 'boolean' },
     dx: INT, dy: INT, h: INT,
     panels: { type: 'array', description: 'לפי סדר האותיות של הדגם', items: { type: 'object', properties: {
-      letter: { type: 'string' }, w: INT, h: INT,
+      letter: { type: 'string' }, t: { type: 'string', enum: ['S', 'D', 'L'] }, w: INT, h: INT,
       hd: { type: 'string', enum: ['b', 's', 'h'] }, hf: { type: 'boolean' },
       sl: INT, sd: { type: 'string', enum: ['L', 'R'] },
       cw: INT, ch: INT, cy: INT, cd: { type: 'string', enum: ['L', 'R'] },
@@ -91,9 +93,15 @@
     else if (a.tpl) qs.unshift('הדגם MTI-' + a.tpl + ' לא ברשימה: לבחור דגם.');
     ['dx', 'dy', 'h'].forEach(function (k) { if (a[k]) s[k] = String(a[k]); });
     if (s.tpl) {
-      var ps = SH.panels({ tpl: s.tpl, mir: s.mir }), pv = [];
+      var ps = SH.panels({ tpl: s.tpl, mir: s.mir }), pv = [], pick = [];
+      // which answer goes to which glass: by the kind of glass, left to right. Lettered as the catalog list instead of as the drawing
+      // (a mirrored model, 28/12/2026), the kinds come out reversed: then the answer is read backwards.
+      var ai = (a.panels || []).slice().sort(function (x, y) { return String(x.letter || '').localeCompare(String(y.letter || '')); }),
+        kinds = ps.map(function (p) { return p.t; }).join(''), got = ai.map(function (x) { return x.t || '?'; }).join('');
+      if (ai.length === ps.length && got === kinds) pick = ai;
+      else if (ai.length === ps.length && got.split('').reverse().join('') === kinds && got !== kinds) pick = ai.slice().reverse();
       ps.forEach(function (p, i) {
-        var q = (a.panels || []).filter(function (x) { return String(x.letter || '').toUpperCase() === p.letter; })[0] || {}, v = {};
+        var q = (pick[i] || (a.panels || []).filter(function (x) { return String(x.letter || '').toUpperCase() === p.letter; })[0]) || {}, v = {};
         ['w', 'h', 'sl', 'cw', 'ch', 'cy', 'ft', 'fb', 'hh'].forEach(function (k) { if (q[k] != null && q[k] !== 0) v[k] = String(q[k]); });
         if (q.cw && !q.cy) v.cy = '';
         ['hd', 'sd', 'cd', 'cl', 'sb'].forEach(function (k) { if (q[k] != null) v[k] = q[k]; });

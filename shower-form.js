@@ -310,10 +310,20 @@
   function sideLen(s, k, list) { var len = parseInt(String((k === 'b' ? s.dx : s.dy) || '').replace(/\D/g, ''), 10) || 0; return len ? len + list.filter(function (p) { return p.t === 'L'; }).length * SH.SLIDE_OVERLAP : 0; }
   function typedW(s, p) { return parseInt(String(((s.pv || [])[p.i] || {}).w || '').replace(/\D/g, ''), 10) || 0; }
   function sidesOfPanels(s) { var by = {}; SH.panels(s).forEach(function (p) { (by[p.side] = by[p.side] || []).push(p); }); return by; }
+  // A harmonica pair (hinges on the wall, harmonica hinges between the two leaves) is always split half and half (Meir, 28/12/2026):
+  // its leaves are never typed; they share what is left of the side once every other glass on it is typed.
   function autoWidths(s) {
     var out = {}; if (!s) return out; var by = sidesOfPanels(s);
     Object.keys(by).forEach(function (k) {
-      var list = by[k], open = list.filter(function (p) { return !typedW(s, p); }); if (open.length !== 1) return;
+      var list = by[k], pair = list.filter(function (p) { return p.hm; });
+      if (pair.length === 2) {
+        var rest = list.filter(function (p) { return !p.hm; }), len2 = sideLen(s, k, list);
+        if (!len2 || rest.some(function (p) { return !typedW(s, p); })) { pair.forEach(function (p) { out[p.i] = 0; }); return; }
+        var rem2 = len2 - rest.reduce(function (a, p) { return a + typedW(s, p); }, 0), half = Math.floor(rem2 / 2);
+        if (rem2 <= 1) { pair.forEach(function (p) { out[p.i] = -1; }); return; }
+        out[pair[0].i] = half; out[pair[1].i] = rem2 - half; return;
+      }
+      var open = list.filter(function (p) { return !typedW(s, p); }); if (open.length !== 1) return;
       var len = sideLen(s, k, list); if (!len) { out[open[0].i] = 0; return; }
       var rem = len - list.reduce(function (a, p) { return a + typedW(s, p); }, 0);
       out[open[0].i] = rem > 0 ? rem : -1;
@@ -324,7 +334,7 @@
   function sideBad(s) {
     var out = [], by = sidesOfPanels(s);
     Object.keys(by).forEach(function (k) { var list = by[k], len = sideLen(s, k, list);
-      if (len && list.every(function (p) { return typedW(s, p); }) && list.reduce(function (a, p) { return a + typedW(s, p); }, 0) !== len) out.push(k); });
+      if (len && !list.some(function (p) { return p.hm; }) && list.every(function (p) { return typedW(s, p); }) && list.reduce(function (a, p) { return a + typedW(s, p); }, 0) !== len) out.push(k); });
     return out;
   }
   // a panel's height from the general H until the measurer changes it: a fixed glass H, a door H − 15 (as the Designer)
@@ -342,7 +352,8 @@
     [['h', 'גובה'], ['dx', 'X של הנקודה'], ['dy', 'Y של הנקודה']].forEach(function (f) { if (!/\d/.test(s[f[0]] || '')) m.push(f[1]); });
     var aw = autoWidths(s);
     var by = sidesOfPanels(s);
-    Object.keys(by).forEach(function (k) { var open = by[k].filter(function (p) { return !typedW(s, p); });
+    Object.keys(by).forEach(function (k) { var hp = by[k].filter(function (p) { return p.hm; }).length === 2, open = by[k].filter(function (p) { return !typedW(s, p) && !(hp && p.hm); });
+      if (hp) { if (open.length) m.push('רוחב ' + open.map(function (p) { return p.letter; }).join(', ')); return; } // the harmonica leaves split the rest
       if (open.length > 1) m.push('רוחב ' + open.slice(0, -1).map(function (p) { return p.letter; }).join(', ') + ' (חסרות ' + (open.length - 1) + ' מתוך ' + open.map(function (p) { return p.letter; }).join('/') + ')'); });
     sideBad(s).forEach(function (k) { m.push('הרוחבים ב' + SH.sideName(k) + ' לא מסתכמים למידה הכללית'); });
     SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (aw[p.i] < 0) m.push('הרוחבים ב' + SH.sideName(p.side) + ' גדולים מהמידה הכללית'); if (!/\d/.test(v.h || '') && !hAuto(s, p)) m.push('גובה ' + p.letter); });
