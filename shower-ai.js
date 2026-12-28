@@ -75,8 +75,10 @@
       messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.replace(/^data:image\/\w+;base64,/, '') } },
         { type: 'text', text: 'המר את הסקיצה. התשובה רק דרך הכלי fill_shower.' + (hint ? '\n' + hint : '') }] }] };
     // text/plain: no preflight, as Apps Script needs
-    var r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
-    var j = await r.json(); if (j.error) throw new Error(j.error);
+    var r; try { r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('אין חיבור לשרת ההמרה (' + (e && e.message || e) + ')'); }
+    var t = await r.text(), j; try { j = JSON.parse(t); } catch (e) { throw new Error('השרת החזיר תשובה לא צפויה (' + r.status + '): ' + t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)); }
+    if (j.error) throw new Error(j.error);
     var use = (j.content || []).filter(function (c) { return c.type === 'tool_use'; })[0];
     if (!use) throw new Error(j.stop_reason === 'max_tokens' ? 'התשובה נקטעה. לנסות שוב' : 'לא התקבלה תשובה מסודרת');
     return use.input;

@@ -234,3 +234,5 @@ body.wmine .board2 { display: block; }
 .wf-conv { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: #f4f8fb; border: 1px solid #cfdbe6; display: flex; flex-direction: column; gap: 6px; }
 .wf-convq { background: #fff7d6; border: 1px solid #f0d36b; border-radius: 6px; padding: 6px 10px; }
 .wf-convq ul { margin: 4px 0 0; padding-inline-start: 18px; }
+
+.wf-converr{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fde8e8;color:#a61b1b;font-weight:600}
