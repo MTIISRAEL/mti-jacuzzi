@@ -1,6 +1,6 @@
 // MTI jacuzzi tracking board. Sign-in with Google, a role per email, one card per order moving through the stations.
 (function () {
-  var APP_VERSION = '20261228-084803';
+  var APP_VERSION = '20261228-085202';
   var auth = firebase.auth(), db = firebase.firestore();
 
   // Stage targets are working days (Sun–Thu). Loading and arrival are recorded by scanning the QR stickers,
@@ -563,7 +563,7 @@
         fSel('nPhase', 'חיבור חשמל', SPA.phases, v('phase'), 'בחירה') +
         
         fSel('nDelivery', 'מסירה', SPA.delivery, v('delivery'), 'בחירה') + fSel('nController', 'בקר', SPA.controllers, v('controller'), 'בחירה') +
-        fSel('nJetSer', 'ג\'טים (גוון וסדרה)', jetSerOpts(), o ? jetSer(o) : '', 'בחירה') + fSel('nLights', 'תאורה בצדדים', [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return [String(n), String(n)]; }), v('lightSides') ? String(v('lightSides')) : '', 'ללא') +
+        fSel('nJetSer', 'ג\'טים (גוון וסדרה)', jetSerOpts(), o ? jetSer(o) : '', 'בחירה') + fSel('nLights', 'תאורה בצדדים', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return [String(n), String(n)]; }), v('lightSides') ? String(v('lightSides')) : '', 'ללא') +
         '<div class="wide chkrow">' + fChk('nTouch4', 'Spa Touch 4 (WiFi)', v('touch4')) + '<span id="ozWrap">' + ozoneChk(v('equipName'), v('ozone')) + '</span>' + fChk('nUv', 'UV', v('uv')) + '</div>' +
         '<div class="wide chkrow"><span class="lbl">שדרוגים</span>' + fChk('nWifi', 'מודול WIFI', v('wifi')) + fChk('nWaterfall', 'מפל נוסף', v('waterfall')) + fChk('nBlower', 'בלאוור', v('blower')) + '</div>' +
         '<div class="wide chkrow"><span class="lbl">אביזרים</span>' + SPA.accessories.map(function (a, k) { return fChk('nAcc' + k, a[1], (v('acc') || []).indexOf(a[0]) > -1); }).join('') + '</div>';
