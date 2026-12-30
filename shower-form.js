@@ -150,7 +150,7 @@
       '<div class="row wf-padtools"><button class="btn small' + (tool === 'pen' ? ' primary' : '') + '" type="button" data-wftool="pen" data-i="' + i + '">✏️ עט</button>' +
       '<button class="btn small' + (tool === 'erase' ? ' primary' : '') + '" type="button" data-wftool="erase" data-i="' + i + '">מחק</button>' +
       '<button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>' +
-      '<label class="wf-wide">הערות למקלחון<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label>' +
+      '<label class="wf-wide">הערות למתקין<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label>' +
       '<div class="row"><button class="btn primary" type="button" data-wfconv="' + i + '"' + (x.converting ? ' disabled' : '') + '>' + (x.converting ? 'ממיר…' : cv && cv.status === 'done' ? 'המרה מחדש' : 'המרה') + '</button>' +
       (x.converting ? '<span class="who">ממיר את השרטוט… עד חצי דקה</span>' : x.convErr ? '' : cv && cv.status === 'pending' ? '<span class="chip">נשלח להמרה · ממתין</span>' : '') + '</div>' +
       // why the last try failed, by the button (the line at the bottom of the form is out of sight here)
@@ -582,7 +582,7 @@
     $('custSub').textContent = [d.customer, d.address, d.date ? 'נמדד ב-' + dmy(d.date) : ''].filter(Boolean).join(' · ');
     var sk = {}; (d.sketches || []).forEach(function (x) { sk[x.i] = x.data; });
     $('custSketch').innerHTML = '<div class="wrap">' + (d.showers || []).map(function (s, i) {
-      return '<div class="wf-card"><h3>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</h3><dl class="spec">' + [['מבנה', s.struct], ['מידות', SH.dimsText(s)], ['זכוכית', s.glass ? SH.canon(s.glass) + (d.thick ? ' · ' + d.thick + ' מ"מ' : '') : ''], ['פרזול', SH.canon(s.finish)], ['ציפוי ננו', SH.nanoName(s)], ['הערות', s.notes]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
+      return '<div class="wf-card"><h3>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</h3><dl class="spec">' + [['מבנה', s.struct], ['מידות', SH.dimsText(s)], ['זכוכית', s.glass ? SH.canon(s.glass) + (d.thick ? ' · ' + d.thick + ' מ"מ' : '') : ''], ['פרזול', SH.canon(s.finish)], ['ציפוי ננו', SH.nanoName(s)], ['הערות למתקין', s.notes]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
         (SH.planSvg(s) ? '<div class="wf-plan">' + SH.planSvg(s) + '</div>' + SH.PLAN_LEGEND + '<div class="wf-plan">' + SH.elevSvg(s) + '</div>' : '') + (sk[i] ? '<img class="wf-skimg" src="' + sk[i] + '" alt="שרטוט">' : '') + '</div>';
     }).join('') + '<div class="wf-card"><h3>תנאים</h3><ol class="wf-terms">' + (d.terms || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p class="wf-decl">' + esc(d.declare || '') + '</p></div></div>';
     var bx = $('custApprove'); bx.hidden = false;
@@ -638,7 +638,7 @@
         : row('מידות', SH.dimsText(s));
       return '<div class="p-sh"><h2 class="p-sec">' + esc(s.room || 'מקלחון ' + (i + 1)) + ((dfp.rows[i] || {}).added ? ' · נוסף במדידה' : '') + '</h2><table class="p-kit"><tbody>' +
         row('דגם', s.struct || '') + row('צבע פרזול', SH.openTxt(s, 'finish') || SH.canon(s.finish)) + row('סוג זכוכית', SH.openTxt(s, 'glass') || SH.canon(s.glass)) +
-        row('ציפוי ננו', SH.nanoName(s) || 'ללא') + sizes + row('מערכת הזזה', s.sys || '') + row('הערות', s.notes || '') + '</tbody></table>' +
+        row('ציפוי ננו', SH.nanoName(s) || 'ללא') + sizes + row('מערכת הזזה', s.sys || '') + row('הערות למתקין', s.notes || '') + '</tbody></table>' +
         // the parts table: no side names (Meir, 21/12/2026), the hardware one item to a line in a wide column
         (SH.panels(s).length ? '<table class="p-kit p-parts"><colgroup><col style="width:6%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:33%"></colgroup>' +
           '<thead><tr><th>חלק</th><th>סוג</th><th>רוחב</th><th>גובה</th><th>ידית / כיוון</th><th>שיפוע</th><th>חיתוך</th><th>פרזול</th></tr></thead><tbody>' + SH.panels(s).map(function (p) {

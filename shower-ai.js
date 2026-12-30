@@ -76,7 +76,8 @@
     if (!URL) throw new Error('nourl');
     var u = firebase.auth().currentUser; if (!u) throw new Error('נדרשת התחברות');
     var token = await u.getIdToken();
-    var hint = [s.tpl ? 'המודד כבר בחר דגם MTI-' + s.tpl + (s.mir ? ' הפוך' : '') + ' (אפשר לתקן אם הסקיצה מראה אחרת).' : '', s.notes ? 'הערות המודד: ' + s.notes : '', s.room ? 'חדר: ' + s.room : ''].filter(Boolean).join('\n');
+    // the measurer's notes are for the installer only and never change the measurement (Meir, 30/12/2026): they are not sent
+    var hint = [s.tpl ? 'המודד כבר בחר דגם MTI-' + s.tpl + (s.mir ? ' הפוך' : '') + ' (אפשר לתקן אם הסקיצה מראה אחרת).' : '', s.room ? 'חדר: ' + s.room : ''].filter(Boolean).join('\n');
     var body = { idToken: token, max_tokens: 4000, system: LEGEND + '\n' + catalog(), tools: [TOOL], tool_choice: { type: 'auto' },
       messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.replace(/^data:image\/\w+;base64,/, '') } },
         { type: 'text', text: 'המר את הסקיצה. התשובה רק דרך הכלי fill_shower.' + (hint ? '\n' + hint : '') }] }] };

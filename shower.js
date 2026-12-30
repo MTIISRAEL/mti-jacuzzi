@@ -824,7 +824,7 @@
         var rm = A.filter(function (s) { return B.indexOf(s) < 0; }), ad = B.filter(function (s) { return A.indexOf(s) < 0; });
         if (rm.length || ad.length) f.push(q.letter + ': ' + (rm.join(', ') || '—') + ' ← ' + (ad.join(', ') || '—')); });
       if ((x.sketch || '') !== (y.sketch || '')) f.push('השרטוט הידני עודכן');
-      if ((x.notes || '') !== (y.notes || '')) f.push('הערות: ' + (y.notes || '—'));
+      if ((x.notes || '') !== (y.notes || '')) f.push('הערות למתקין: ' + (y.notes || '—'));
       if (f.length) out.push(name + ': ' + f.join(' · '));
     }
     return out;

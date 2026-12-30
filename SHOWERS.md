@@ -392,3 +392,6 @@
 ## Photos on the tablet (Meir, 30/12/2026)
 - Two buttons: "צילום" (the camera) and "הוספה מהגלריה" (several at once). With capture on the input the tablet opened only the camera.
 - A photo taken from the form is also kept on the tablet as the camera took it: it is downloaded (a page cannot write to the gallery), so it lands in Downloads, which the gallery shows as an album. Named "MTI <customer> <room> <date-time>.jpg". Chrome may ask once to allow several downloads from the site.
+
+## Installer notes (Meir, 30/12/2026)
+- The shower's notes field is "הערות למתקין": a note for the installer only. It never changes the measurement, the sketch conversion, the top view or the elevation; it is no longer sent with a sketch to be converted. Printed and shown as "הערות למתקין".
