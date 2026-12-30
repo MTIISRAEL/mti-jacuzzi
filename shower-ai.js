@@ -36,9 +36,11 @@
     '',
     'מבט על:',
     '- הקיר האחורי למעלה, הקו המנוקד הוא קו הזכוכית. המספר בין הקיר האחורי לקו המנוקד = Y.',
-    '- אסלה = עיגול (קערה) עם מיכל צמוד לקיר. כיור = מלבן עם אגן. מספר לידם = העומק שלהם (כמה הם בולטים מהקיר), לא המרחק מהזכוכית.',
-    '- מרחק מהזכוכית רק אם כתוב במפורש ככזה; אחרת dist ריק.',
-    '- גם אמבטיה וראש גשם (ראש עגול בתוך המקלחון).',
+    '- מתחת לקו הזכוכית מצויר שאר חדר הרחצה, הקירות מסומנים בקווים קטנים. כל פריט: t, wall (l קיר שמאל, r קיר ימין, f הקיר שמול המקלחון), pos = איפה לאורך הקיר כפי שצויר (0 עד 1).',
+    '- אסלה (toilet) = חצי אליפסה / עיגול עם מיכל צמוד לקיר. ארון אמבטיה עם כיור (sink, פריט אחד) = מלבן עם אליפסה בתוכו. אמבטיה (bath) = מלבן ארוך עם אליפסה ונקודה (הניקוז).',
+    '- דלת כניסה לחדר (door) = פתח בקיר עם רבע עיגול. hinge = הצד של הציר (בקיר צד: near הקצה שליד המקלחון, far הקצה הרחוק; בקיר שמול המקלחון: l או r), swing = in נפתחת לתוך החדר, out החוצה.',
+    '- ראש גשם (rain) = עיגול עם קרניים (כמו שמש) בתוך המקלחון. px, py = איפה בתוך המקלחון (0 עד 1: px משמאל לימין, py מהקיר האחורי לקו הזכוכית).',
+    '- מספר ליד אסלה או ארון = העומק שלהם (כמה הם בולטים מהקיר) = depth, לא המרחק מהזכוכית. מרחק מהזכוכית (dist) רק אם כתוב במפורש ככזה. מה שלא כתוב לו מספר: בלי מספר.',
     '',
     'אותיות הזכוכיות: לפי הסדר משמאל לימין כפי שהן מצוירות בהיטל, A השמאלית ביותר. גם בדגם הפוך (mir): הסדר הוא כמו בציור, לא כמו ברשימה. לכל זכוכית כתוב גם t: S קבוע, D דלת, L נגררת.',
     'הדגמים (חלקים לפי הסדר: צד שמאל מהקיר האחורי קדימה, החזית משמאל לימין, צד ימין מקדימה אחורה, כפי שרואים מבחוץ; בדגם הפוך הסדר מתהפך):',
@@ -68,7 +70,10 @@
       sb: { type: 'string', enum: ['w45', 'w90', 'c90', 'g', 'gu', 'none'] },
       tw: { type: 'boolean' }, ft: INT, fb: INT, hh: INT }, required: ['letter'] } },
     fixtures: { type: 'array', items: { type: 'object', properties: {
-      t: { type: 'string', enum: ['toilet', 'sink', 'bath', 'rain'] }, wall: { type: 'string', enum: ['l', 'r', 'b'] }, depth: INT, dist: INT, w: INT }, required: ['t'] } },
+      t: { type: 'string', enum: ['toilet', 'sink', 'bath', 'door', 'rain'] }, wall: { type: 'string', enum: ['l', 'r', 'f', 'b'] }, depth: INT, dist: INT, w: INT,
+      pos: { type: 'number', description: 'איפה לאורך הקיר כפי שצויר, 0 עד 1: בקיר צד מהמקלחון והלאה, בקיר שמול המקלחון משמאל לימין' },
+      hinge: { type: 'string', enum: ['near', 'far', 'l', 'r'] }, swing: { type: 'string', enum: ['in', 'out'] },
+      px: { type: 'number' }, py: { type: 'number' } }, required: ['t'] } },
     questions: { type: 'array', items: { type: 'string' }, description: 'שאלות למודד על מה שלא ברור או חסר' }
   }, required: ['read', 'questions'] } };
 
@@ -115,7 +120,10 @@
       });
       s.pv = pv;
     }
-    if (Array.isArray(a.fixtures)) s.fx = a.fixtures.map(function (f) { return { t: f.t, wall: f.wall || 'l', depth: f.depth ? String(f.depth) : '', dist: f.dist ? String(f.dist) : '', w: f.w ? String(f.w) : '' }; });
+    if (Array.isArray(a.fixtures)) s.fx = a.fixtures.map(function (f) { var x = { t: f.t, wall: f.wall || 'l', depth: f.depth ? String(f.depth) : '', dist: f.dist ? String(f.dist) : '', w: f.w ? String(f.w) : '' };
+      if (f.pos != null) x.pos = Math.max(0, Math.min(1, +f.pos || 0)); if (f.t === 'door') { x.hinge = f.hinge || 'far'; x.swing = f.swing || 'in'; }
+      if (f.t === 'rain') { x.px = f.px != null ? Math.max(0, Math.min(1, +f.px)) : 0.5; x.py = f.py != null ? Math.max(0, Math.min(1, +f.py)) : 0.5; }
+      return x; });
     s.conv = { status: 'done', at: new Date().toISOString(), read: String(a.read || '').slice(0, 600), questions: qs.slice(0, 12) };
     return s;
   }

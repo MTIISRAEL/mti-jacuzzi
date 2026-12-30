@@ -223,6 +223,8 @@ body.wmine .board2 { display: block; }
 .shplan .pfx { fill: #f4f6f8; stroke: #5b6672; stroke-width: 8; }
 .shplan .pfxd { fill: none; stroke: #5b6672; stroke-width: 6; }
 .shplan .pdim { stroke: #5b6672; }
+.shplan .pdg { fill: #fff; stroke: none; } /* the room's doorway, cut out of the wall */
+.shplan .pdl { stroke: #5b6672; stroke-linecap: round; }
 
 /* the hand sketch: big, on squared paper, with a pen and an eraser (Galaxy Tab S9, 28/12/2026) */
 .wf-sketch { margin: 10px 0 14px; }

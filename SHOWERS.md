@@ -404,3 +404,8 @@
 ## Glass thickness per shower (Meir, 30/12/2026)
 - The thickness is a field of each shower (s.thick), next to the glass type, in the measuring form and in the office's order rows; the order-wide field is gone. An order from before gives its one thickness (o.thick) to each shower when opened. o.thick is kept as the first shower's, for older screens.
 - The printed form shows it per shower; the customer's page, the card line and the change notes too; the catalog price comparison uses each shower's own thickness.
+
+## The bathroom in the top view (Meir, 30/12/2026)
+- The measurer may draw the rest of the bathroom under the glass line: toilet (a half oval with its cistern on the wall), bathroom cabinet with its basin (one item: a rectangle with an oval), bath (a long rectangle with an oval and the drain dot), the room's entrance door (an opening with a quarter circle: which side its hinge is, in or out), and the rain head inside the shower (a circle with rays, as on Meir's legend).
+- The conversion reads each one with its wall (left / right / the wall facing the shower) and where along it, as drawn.
+- The top view draws them as small plain symbols, no words, smaller than life unless measured, the walls going on past the glass and closing the room, so the shower stays the drawing. A measured depth is drawn to scale with its number only (it decides whether the shower door opens past it); a door that would reach one is warned about.
