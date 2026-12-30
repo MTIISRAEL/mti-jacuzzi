@@ -300,19 +300,23 @@
       out.push('<rect x="' + r(x0) + '" y="0" width="' + r(w) + '" height="' + r(dp) + '" rx="' + r(S * 0.03) + '" class="pfx"/>'); });
     var room = list.filter(function (f) { return f.t !== 'rain' && !(f.t === 'bath' && f.wall === 'b'); }); if (!room.length) return warn;
     // the room: beside a glass side there is room as well; the walls go on past the glass, and the wall facing the shower closes it
-    var RS = S * 0.55, xl = sd.l ? -RS : 0, xr = sd.r ? W + RS : W;
     var sizeOf = function (f) { var d0 = FX[f.t] || [500, 400]; return { L: num(f.w) || d0[0] * q, P: f.t === 'door' ? 0 : num(f.depth) || d0[1] * q }; };
-    var byWall = { l: [], r: [], f: [] };
-    room.forEach(function (f) { var k = byWall[f.wall] ? f.wall : 'l'; byWall[k].push(f); });
-    ['l', 'r', 'f'].forEach(function (k) { byWall[k].sort(function (a, b) { return (num(a.dist) || (+a.pos || 0) * 1e4) - (num(b.dist) || (+b.pos || 0) * 1e4); }); });
+    // bl / br: on the back wall, past the glass side of a corner shower (Meir, 30/12/2026); without that glass side it is the side wall
+    var byWall = { l: [], r: [], f: [], bl: [], br: [] };
+    room.forEach(function (f) { var k = f.wall === 'bl' && !sd.l ? 'l' : f.wall === 'br' && !sd.r ? 'r' : byWall[f.wall] ? f.wall : 'l'; byWall[k].push(f); });
+    ['l', 'r', 'f', 'bl', 'br'].forEach(function (k) { byWall[k].sort(function (a, b) { return (num(a.dist) || (+a.pos || 0) * 1e4) - (num(b.dist) || (+b.pos || 0) * 1e4); }); });
     // along the side walls, one after another from the shower (or from the back wall beside a glass side); measured distances kept
-    var place = [], sideEnd = D + S * 0.5;
+    var place = [], sideEnd = D + S * 0.5, need = { bl: 0, br: 0 }, backDepth = 0;
+    ['bl', 'br'].forEach(function (k) { var cur = gap;
+      byWall[k].forEach(function (f) { var z = sizeOf(f), a0 = num(f.dist) || Math.max(cur, (+f.pos || 0) * S * 0.3);
+        place.push({ f: f, k: k, a0: a0, L: z.L, P: z.P }); cur = a0 + z.L + gap; need[k] = Math.max(need[k], a0 + z.L + gap); backDepth = Math.max(backDepth, z.P); }); });
+    var xl = sd.l ? -Math.max(S * 0.55, need.bl) : 0, xr = sd.r ? W + Math.max(S * 0.55, need.br) : W;
     ['l', 'r'].forEach(function (k) {
       var cur = sd[k] ? gap : D + fs * 1.6, items = byWall[k], tot = items.reduce(function (a, f) { return a + sizeOf(f).L + gap; }, 0), sh = tot > S * 1.6 ? S * 1.6 / tot : 1;
       items.forEach(function (f) { var z = sizeOf(f), L = num(f.w) ? z.L : z.L * sh, a0 = num(f.dist) ? D + num(f.dist) : Math.max(cur, (sd[k] ? 0 : D) + (+f.pos || 0) * S * 0.3);
         place.push({ f: f, k: k, a0: a0, L: L, P: z.P }); cur = a0 + L + gap; sideEnd = Math.max(sideEnd, a0 + L); });
     });
-    var fDepth = byWall.f.reduce(function (a, f) { return Math.max(a, sizeOf(f).P); }, 0), Yb = Math.max(sideEnd, D + S * 0.35 + fDepth);
+    var fDepth = byWall.f.reduce(function (a, f) { return Math.max(a, sizeOf(f).P); }, 0), Yb = Math.max(sideEnd, D + S * 0.35 + fDepth, backDepth + S * 0.5);
     (function () { var cur = xl + gap, items = byWall.f, span = xr - xl;
       items.forEach(function (f) { var z = sizeOf(f), a0 = Math.max(cur, xl + (+f.pos || 0) * span * 0.8); if (a0 + z.L > xr - gap) a0 = Math.max(xl + gap, xr - gap - z.L);
         place.push({ f: f, k: 'f', a0: a0, L: z.L, P: z.P }); cur = a0 + z.L + gap; }); })();
@@ -322,10 +326,11 @@
     wall(xr + wb, Yb, xl - wb, Yb, 0, 1);
     // each item in its wall's own frame: a along the wall, b out from it into the room
     place.forEach(function (it) {
-      var f = it.f, k = it.k, P = function (a, b) { return k === 'l' ? [xl + b, a] : k === 'r' ? [xr - b, a] : [a, Yb - b]; };
+      var f = it.f, k = it.k, P = function (a, b) { return k === 'l' ? [xl + b, a] : k === 'r' ? [xr - b, a] : k === 'bl' ? [-a, b] : k === 'br' ? [W + a, b] : [a, Yb - b]; };
+      var g0 = k === 'l' || k === 'r' ? D : 0; // where the glass is, along this wall: the distance is measured from it
       var rectL = function (a0, a1, b0, b1, cls, rx) { var p = P(a0, b0), o = P(a1, b1), x = Math.min(p[0], o[0]), y = Math.min(p[1], o[1]), w = Math.abs(o[0] - p[0]), h = Math.abs(o[1] - p[1]);
         out.push('<rect x="' + r(x) + '" y="' + r(y) + '" width="' + r(w) + '" height="' + r(h) + '"' + (rx ? ' rx="' + r(rx) + '"' : '') + ' class="' + cls + '"/>'); grow(x, y); grow(x + w, y + h); return [x, y, w, h]; };
-      var ellL = function (ac, bc, ra, rb, cls) { var c = P(ac, bc), side = k === 'f'; out.push('<ellipse cx="' + r(c[0]) + '" cy="' + r(c[1]) + '" rx="' + r(side ? ra : rb) + '" ry="' + r(side ? rb : ra) + '" class="' + cls + '"/>'); };
+      var ellL = function (ac, bc, ra, rb, cls) { var c = P(ac, bc), side = k === 'f' || k === 'bl' || k === 'br'; out.push('<ellipse cx="' + r(c[0]) + '" cy="' + r(c[1]) + '" rx="' + r(side ? ra : rb) + '" ry="' + r(side ? rb : ra) + '" class="' + cls + '"/>'); };
       var a0 = it.a0, a1 = it.a0 + it.L, am = (a0 + a1) / 2, bb = it.P;
       if (f.t === 'toilet') { var tk = Math.min(bb * 0.3, 180); rectL(a0 + it.L * 0.05, a1 - it.L * 0.05, 0, tk, 'pfx'); ellL(am, tk + (bb - tk) / 2, it.L * 0.42, (bb - tk) / 2, 'pfx'); } // the cistern on the wall, the bowl out from it
       if (f.t === 'sink') { rectL(a0, a1, 0, bb, 'pfx', S * 0.008); ellL(am, bb * 0.52, it.L * 0.32, bb * 0.3, 'pfxd'); }
@@ -339,7 +344,8 @@
       // a measured depth: its number by a short line out from the wall; a measured distance from the glass: its number by the wall
       if (num(f.depth) && f.t !== 'door') { var d0 = P(a1 + S * 0.03, 0), d1 = P(a1 + S * 0.03, bb), tp2 = P(a1 + S * 0.07, bb / 2);
         line(d0[0], d0[1], d1[0], d1[1], 'pdim', S * 0.003); text(tp2[0], tp2[1] + fs * 0.2, String(num(f.depth)), 'sm', fs * 0.55); }
-      if (num(f.dist) && k !== 'f') { var s0 = P(D, S * 0.02), s1 = P(a0, S * 0.02); line(s0[0], s0[1], s1[0], s1[1], 'pdim', S * 0.003, S * 0.01 + ',' + S * 0.008); var tm = P((D + a0) / 2, S * 0.06); text(tm[0], tm[1], String(num(f.dist)), 'sm', fs * 0.5); }
+      // the distance in the gap between the glass and the item, the depth past its far end, as the measurer writes them (Meir, 30/12/2026)
+      if (num(f.dist) && k !== 'f') { var s0 = P(g0, S * 0.02), s1 = P(a0, S * 0.02); line(s0[0], s0[1], s1[0], s1[1], 'pdim', S * 0.003, S * 0.01 + ',' + S * 0.008); var tm = P((g0 + a0) / 2, S * 0.06); text(tm[0], tm[1], String(num(f.dist)), 'sm', fs * 0.5); }
       // a door whose swing reaches it
       if (f.t !== 'door') { var q0 = P(a0, 0), q1 = P(a1, bb), rect = [Math.min(q0[0], q1[0]), Math.min(q0[1], q1[1]), Math.abs(q1[0] - q0[0]), Math.abs(q1[1] - q0[1])];
         swings.forEach(function (sw2) {

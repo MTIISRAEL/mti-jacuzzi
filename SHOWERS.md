@@ -414,3 +414,7 @@
 - A hinged door is drawn closed on its glass line, with the measurer's mark of how it opens: an arc across the line with its arrow out (o90), in (i90) or both (b90, the default: Meir 30/12/2026), or a half circle outside (o180) or inside (i180) coming back to the line. No open leaf, no swing arc. A door that opens outwards still warns when it would reach a toilet, cabinet or bath.
 - The form has "כיוון פתיחה" for every hinged door (not harmonica); the printed form and change notes say it in words; the conversion reads the mark.
 - The rain head is a sun with its arm, a line straight to the wall it comes out of (fx arm: l / r / b; not said: the nearest wall).
+
+## Two numbers by every toilet and cabinet (Meir, 30/12/2026)
+- The measurer always writes them so: the number in the gap between the glass and the item, by the wall, is its distance from the shower (dist); the number past its far end is its depth (how far it stands out from the wall). The conversion reads them by their place; the top view puts them back in the same places.
+- In a corner shower an item may stand on the back wall past the glass side: fx wall 'bl' (past a left glass side) or 'br' (past a right one), its distance measured from that glass along the back wall; the room is drawn wide enough to hold it.
