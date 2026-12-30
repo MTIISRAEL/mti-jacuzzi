@@ -45,8 +45,8 @@
     Lr = { t: 'L', hr: true }, Ll = { t: 'L', hr: false };
   var TPL = [
     { k: '718', g: 'מקלחון חזיתי', n: 'דלת', b: [Dr] },
-    { k: '719', g: 'מקלחון חזיתי', n: 'קבוע WALK-IN', b: [S_] },
-    { k: '720', g: 'מקלחון חזיתי', n: 'קבוע', b: [S_] },
+    { k: '719', g: 'מקלחון חזיתי', n: 'קבוע WALK-IN', b: [S_], fr: 'r' },
+    { k: '720', g: 'מקלחון חזיתי', n: 'קבוע', b: [S_], fr: 'r' },
     { k: '721', g: 'מקלחון חזיתי', n: 'קבוע ודלת', b: [S_, Dl] },
     { k: '722', g: 'מקלחון חזיתי', n: 'שתי דלתות', b: [Dr, Dl] },
     { k: '723', g: 'מקלחון חזיתי', n: 'הרמוניקה שתי דלתות', b: [Hl, Hl] },
@@ -69,7 +69,7 @@
     { k: '749', g: 'מקלחון פינתי', n: 'קבוע ושתי דלתות בחזית', l: [S_], b: [Dr, Dl] },
     { k: '750', g: 'מקלחון פינתי', n: 'קבוע וקבוע ושתי דלתות בחזית', l: [S_], b: [Dr, Dl, S_] },
     { k: '760', g: 'אמבטיון סגירה חלקית', n: 'דלת', b: [Dr] },
-    { k: '761', g: 'אמבטיון סגירה חלקית', n: 'קבוע', b: [S_] },
+    { k: '761', g: 'אמבטיון סגירה חלקית', n: 'קבוע', b: [S_], fr: 'r' },
     { k: '762', g: 'אמבטיון סגירה חלקית', n: 'קבוע ודלת', b: [Dl, S_] },
     { k: '764', g: 'אמבטיון סגירה חלקית', n: 'הרמוניקה שתי דלתות', b: [Hr, Hr] },
     { k: '763', g: 'אמבטיון סגירה מלאה חזיתי', n: 'שתי דלתות', b: [Dr, Dl] },
@@ -120,7 +120,9 @@
     var t = tplOf(s); if (!t) return null;
     var L = t.l ? t.l : null, B = t.b, R = t.r ? t.r : null;
     if (s.mir) { var nl = flip(R), nr = flip(L); L = nl; R = nr; B = flip(B); }
-    return { l: L, b: B, r: R };
+    // fr: a single glass held on one wall only, its other end free (MTI-719, 720, 761: Meir, 30/12/2026); the mirror swaps the wall
+    var fr = t.fr ? (s.mir ? (t.fr === 'r' ? 'l' : 'r') : t.fr) : '';
+    return { l: L, b: B, r: R, fr: fr };
   }
   function panels(s) {
     var sd = sidesOf(s); if (!sd) return [];
@@ -144,8 +146,8 @@
         // at a corner a fixed glass is clamped to the other side's glass only when that one is fixed too; a door closing on it at the
         // corner is not joined to it, so no clamps there (Meir's sketches, 28/12/2026)
         var fx = function (q) { return q && q.t === 'S' ? 'glass' : ''; };
-        if (j === 0) le = k === 'l' ? 'wall' : k === 'b' ? (sd.l ? fx(sd.l[sd.l.length - 1]) : 'wall') : fx(sd.b[sd.b.length - 1]);
-        if (j === list.length - 1) re = k === 'l' ? fx(sd.b[0]) : k === 'b' ? (sd.r ? fx(sd.r[0]) : 'wall') : 'wall';
+        if (j === 0) le = k === 'l' ? 'wall' : k === 'b' ? (sd.l ? fx(sd.l[sd.l.length - 1]) : sd.fr === 'l' ? '' : 'wall') : fx(sd.b[sd.b.length - 1]);
+        if (j === list.length - 1) re = k === 'l' ? fx(sd.b[0]) : k === 'b' ? (sd.r ? fx(sd.r[0]) : sd.fr === 'r' ? '' : 'wall') : 'wall';
         // a fixed panel gets 2 clamps on each outer edge unless the measurer says otherwise (Meir, 13/12/2026)
         var clAuto = le === 'wall' || re === 'wall' ? 'w' : le === 'glass' || re === 'glass' ? 'g' : '';
         var cl = p.t !== 'S' ? '' : v.cl === 'none' ? '' : v.cl || clAuto;
@@ -212,6 +214,7 @@
         // front only: the corner on the door's side (a door on the left half → the left corner, measured from the right wall)
         dir = k >= 0 && (k < mid || (k === mid && !b[k].hr)) ? 'L' : 'R'; }
     }
+    if (sd && sd.fr) dir = sd.fr === 'r' ? 'R' : 'L'; // the free end, measured from the wall it is held on
     var x = nums(s.dx)[0], y = nums(s.dy)[0];
     return { dir: s.dd || dir, x: x != null ? x : bw, y: y != null ? y : d, auto: x == null && y == null && !s.dd };
   }
@@ -387,11 +390,11 @@
     }
     // the sides: start = the outside viewer's left end, end = his right end, (nx, ny) out of the shower
     var SD = { l: [0, 0, 0, D, -1, 0], b: [0, D, W, D, 0, 1], r: [W, D, W, 0, 1, 0] }, mids = {}, swings = [];
-    wall(-(sd.l ? 0 : wb), 0, W + (sd.r ? 0 : wb), 0, 0, -1);
+    wall(sd.fr === 'l' ? -S * 0.3 : -(sd.l ? 0 : wb), 0, sd.fr === 'r' ? W + S * 0.3 : W + (sd.r ? 0 : wb), 0, 0, -1);
     var under = out.length; // what stands around the shower is drawn under the glass and its letters
     ['l', 'b', 'r'].forEach(function (k) {
       var g = SD[k], x1 = g[0], y1 = g[1], x2 = g[2], y2 = g[3], nx = g[4], ny = g[5], len = k === 'b' ? W : D;
-      if (!sd[k]) { wall(x1, y1, x2, y2, nx, ny); return; }
+      if (!sd[k]) { if (sd.fr !== k) wall(x1, y1, x2, y2, nx, ny); return; } // the free end of a single glass: open
       var mine = ps.filter(function (p) { return p.side === k; }), at = 0, tot = mine.reduce(function (a, p) { return a + (p.w || 0); }, 0) || len;
       var ux = (x2 - x1) / len, uy = (y2 - y1) / len, o = gl * 0.5;
       mine.forEach(function (p, j) {
@@ -459,7 +462,7 @@
         var ce = [ce0[0] + (oe[0] - ce0[0]) / ol * off, ce0[1] + (oe[1] - ce0[1]) / ol * off];
         if (dx > 0) tt = (W - ce[0]) / dx; if (dx < 0) tt = -ce[0] / dx; if (dy < 0) tt = Math.min(tt, -ce[1] / dy); if (dy > 0) tt = Math.min(tt, (D - ce[1]) / dy);
         line(ce[0], ce[1], ce[0] + dx * tt, ce[1] + dy * tt, 'psb', S * 0.008, S * 0.02 + ',' + S * 0.01); return; }
-      if (p.sb === 'w45') { if (m.k === 'b') { dx = m.x < W / 2 ? -1 : 1; dy = -1; } else { dy = -1; } var nn = Math.hypot(dx, dy); dx /= nn; dy /= nn; }
+      if (p.sb === 'w45') { if (m.k === 'b') { dx = p.le === 'wall' && p.re !== 'wall' ? -1 : p.re === 'wall' && p.le !== 'wall' ? 1 : m.x < W / 2 ? -1 : 1; dy = -1; } else { dy = -1; } var nn = Math.hypot(dx, dy); dx /= nn; dy /= nn; }
       var t = 1e9; if (dx > 0) t = Math.min(t, (W - m.x) / dx); if (dx < 0) t = Math.min(t, -m.x / dx); if (dy < 0) t = Math.min(t, -m.y / dy); if (dy > 0) t = Math.min(t, (D - m.y) / dy);
       if (p.sb === 'g' || p.sb === 'gu') t = Math.min(t, S * 0.3);
       line(m.x, m.y, m.x + dx * t, m.y + dy * t, 'psb', S * 0.008, S * 0.02 + ',' + S * 0.01);

@@ -418,3 +418,6 @@
 ## Two numbers by every toilet and cabinet (Meir, 30/12/2026)
 - The measurer always writes them so: the number in the gap between the glass and the item, by the wall, is its distance from the shower (dist); the number past its far end is its depth (how far it stands out from the wall). The conversion reads them by their place; the top view puts them back in the same places.
 - In a corner shower an item may stand on the back wall past the glass side: fx wall 'bl' (past a left glass side) or 'br' (past a right one), its distance measured from that glass along the back wall; the room is drawn wide enough to hold it.
+
+## A single glass held on one wall (Meir, 30/12/2026)
+- MTI-720 (and 719 WALK-IN, 761 bath screen) is one fixed glass held on ONE wall, its other end free: clamps on the wall edge only, the support bar leaning to that wall, the red dot at the free end. As written it is held on the left wall; "הפוך" holds it on the right. The top view leaves the free side open (no wall there).
