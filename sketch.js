@@ -44,14 +44,16 @@ window.Sketch = (function () {
   // Item numbers (מק"ט) in the Integral ERP, read from its item index.
   // Heating element: H15-R2 in most jacuzzis.
   var HEATERS = { 'H15-R2': { sku: '40500', label: 'H15-R2 (L)' }, 'H15-R1': { sku: '40505', label: 'H15-R1 (I)' }, 'H15-R3': { sku: '40498', label: 'H15-R3 (T)' } };
-  // Parts that go into every jacuzzi kit, by jet finish (BALBOA parts; item numbers from the ERP).
+  // Parts that go into every jacuzzi kit, by jet finish (BALBOA SLIMLINE parts; item numbers and names as in Integral,
+  // renamed by Meir on 30/12/2026): grey = אפור מטאלי jets with the chrome (כרום) button, suction and regulator; white = all white.
   var PARTS = {
     jet:     { grey: { 2: '90510', 3: '90560' }, white: { 2: '90520', 3: '90570' } },
+    jetName: { grey: 'אפור מטאלי', white: 'לבן' },
     // the other jet series: PRIME (CMP) adjustable, one item number per size
     prime:   { 2: '90001', 3: '90003' },
-    button:  { grey: ['כפתור הפעלה שטוח BALBOA ניקל', '48170'], white: ['כפתור הפעלה שטוח BALBOA לבן', '48180'] },
-    suction: { grey: ['יניקה 1.5" BALBOA ניקל', '48270'], white: ['יניקה 1.5" BALBOA לבן', '48280'] },
-    air:     ['וסת אוויר BALBOA ניקל', '48070'],
+    button:  { grey: ['כפתור הפעלה אוויר On/Off BALBOA SLIMLINE כרום', '48170'], white: ['כפתור הפעלה אוויר On/Off BALBOA SLIMLINE לבן', '48180'] },
+    suction: { grey: ['יניקה 1.5" BALBOA SLIMLINE כרום', '48270'], white: ['יניקה 1.5" BALBOA SLIMLINE לבן', '48280'] },
+    air:     { grey: ['וסת אוויר BALBOA כרום', '48070'], white: ['וסת אוויר BALBOA לבן', '48071'] },
     light:   ['פנס תאורה קומפלט לג\'קוזי 7 צבעים LED', '48660'],
     // the bigger 5" light (the spa one), a choice instead of the regular light
     light5:  ['פנס 5" לספא - 7 צבעים', '48670']
@@ -346,7 +348,7 @@ window.Sketch = (function () {
         return '<button class="btn' + (S.side === f[0] ? ' primary' : '') + '" type="button" data-side="' + f[0] + '"' + (readOnly ? ' disabled' : '') + '>' + f[1] + '</button>'; }).join('') + (S.side ? '' : '<span class="who">צריך לבחור</span>');
       // white jets come only in the BALBOA series; PRIME (CMP) is nickel only
       var prime = S.series === 'prime';
-      $('skFinish').innerHTML = '<span>' + "גימור ג'טים:" + '</span>' + (prime ? [['grey', 'ניקל · CMP']] : [['grey', 'גרפיט · סטנדרט'], ['white', 'לבן · שדרוג']]).map(function (f) {
+      $('skFinish').innerHTML = '<span>' + "גימור ג'טים:" + '</span>' + (prime ? [['grey', 'ניקל · CMP']] : [['grey', 'אפור מטאלי · סטנדרט'], ['white', 'לבן · שדרוג']]).map(function (f) {
         return '<button class="btn' + (S.finish === f[0] || prime ? ' primary' : '') + '" type="button" data-finish="' + f[0] + '"' + (readOnly ? ' disabled' : '') + '>' + f[1] + '</button>'; }).join('') +
         '<span>' + "סדרת ג'טים:" + '</span>' + [['balboa', 'BALBOA · סטנדרט'], ['prime', 'PRIME (CMP)']].map(function (f) {
         return '<button class="btn' + ((S.series === 'prime' ? 'prime' : 'balboa') === f[0] ? ' primary' : '') + '" type="button" data-series="' + f[0] + '"' + (readOnly ? ' disabled' : '') + '>' + f[1] + '</button>'; }).join('');
@@ -550,7 +552,7 @@ window.Sketch = (function () {
   // The kit items that follow from a saved drawing: [{ n: name, q: quantity }]
   function kitOf(data) {
     if (!data) return [];
-    var c = {}, f = data.finish === 'white' ? 'white' : 'grey', fin = f === 'white' ? 'לבן' : 'גרפיט', out = [];
+    var c = {}, f = data.finish === 'white' ? 'white' : 'grey', out = [];
     (data.items || []).forEach(function (i) { var k = i.type === 'jet' ? 'jet' + (i.size === 2 ? 2 : 3) : i.type; c[k] = (c[k] || 0) + 1; });
     if (data.motor && data.motor === data.motor2) out.push({ n: 'מנוע ' + data.motor, q: 2, sku: MOTOR_SKU[data.motor] || '' });
     else {
@@ -559,7 +561,7 @@ window.Sketch = (function () {
     }
     var h = HEATERS[data.heater] || HEATERS['H15-R2'];
     out.push({ n: 'גוף חימום נירוסטה ' + h.label + ' 1.5KW', q: 1, sku: h.sku });
-    out.push({ n: PARTS.air[0], q: 2, sku: PARTS.air[1] });
+    out.push({ n: PARTS.air[f][0], q: 2, sku: PARTS.air[f][1] });
     // with a light there are two control buttons (pump + light), without it one
     out.push({ n: PARTS.button[f][0], q: data.light === true ? 2 : 1, sku: PARTS.button[f][1] });
     var big = (data.items || []).some(function (i) { return i.type === 'light' && i.size === 5; }), lp = big ? PARTS.light5 : PARTS.light;
@@ -567,7 +569,7 @@ window.Sketch = (function () {
     if (c.mled) out.push({ n: 'מערכת מיני לד (12 נורות) 7 צבעים כולל בקר+מאריכים · ' + c.mled + ' נקודות בשרטוט', q: Math.ceil(c.mled / 12), sku: '48666' });
     [2, 3].forEach(function (z) { if (!c['jet' + z]) return;
       if (data.series === 'prime') out.push({ n: "ג'ט " + z + '" PRIME (CMP) מתכוונן', q: c['jet' + z], sku: PARTS.prime[z] });
-      else out.push({ n: "ג'ט " + z + '" BALBOA ' + fin + ' (מסגרת ניקל)', q: c['jet' + z], sku: PARTS.jet[f][z] }); });
+      else out.push({ n: "ג'ט " + z + '" BALBOA SLIMLINE ' + PARTS.jetName[f], q: c['jet' + z], sku: PARTS.jet[f][z] }); });
     out.push({ n: PARTS.suction[f][0], q: 1, sku: PARTS.suction[f][1] });
     ['faucet', 'shower'].forEach(function (t) { if (c[t]) out.push({ n: TYPES[t].name, q: c[t], sku: '' }); });
     return out;
