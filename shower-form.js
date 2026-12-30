@@ -147,12 +147,15 @@
   function sketchHtml(i) {
     var x = F.showers[i], s = x.s, tool = x.tool || 'pen', cv = s.conv || null;
     // the squared pad opens only when the measurer asks for it (Meir, 30/12/2026); a shower with a sketch already shows it
-    if (!x.padOn && !x.sketch && !cv && !(x.pad && !x.pad.empty())) return '<div class="wf-sketch"><div class="row"><button class="btn" type="button" data-wfpadon="' + i + '">✏️ שרטוט ידני</button></div>' +
+    // and closes again with its own button, keeping what was drawn (Meir, 30/12/2026)
+    var on = x.padOn != null ? x.padOn : !!(x.sketch || cv || (x.pad && !x.pad.empty()));
+    if (!on) return '<div class="wf-sketch"><div class="row"><button class="btn" type="button" data-wfpadon="' + i + '">✏️ שרטוט ידני' + (x.sketch ? ' (יש שרטוט)' : '') + '</button></div>' +
       '<label class="wf-wide">הערות למתקין<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label></div>';
     return '<div class="wf-sketch"><div class="wf-lbl">שרטוט ידני</div><div class="wf-pad big"><canvas width="1600" height="1280" data-pad="' + i + '"></canvas></div>' +
       '<div class="row wf-padtools"><button class="btn small' + (tool === 'pen' ? ' primary' : '') + '" type="button" data-wftool="pen" data-i="' + i + '">✏️ עט</button>' +
       '<button class="btn small' + (tool === 'erase' ? ' primary' : '') + '" type="button" data-wftool="erase" data-i="' + i + '">מחק</button>' +
-      '<button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>' +
+      '<button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button>' +
+      '<button class="btn small" type="button" data-wfpadoff="' + i + '">סגירת השרטוט</button></div>' +
       '<label class="wf-wide">הערות למתקין<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label>' +
       '<div class="row"><button class="btn primary" type="button" data-wfconv="' + i + '"' + (x.converting ? ' disabled' : '') + '>' + (x.converting ? 'ממיר…' : cv && cv.status === 'done' ? 'המרה מחדש' : 'המרה') + '</button>' +
       (x.converting ? '<span class="who">ממיר את השרטוט… עד חצי דקה</span>' : x.convErr ? '' : cv && cv.status === 'pending' ? '<span class="chip">נשלח להמרה · ממתין</span>' : '') + '</div>' +
@@ -453,6 +456,10 @@
       var pp0 = SH.panels(xs.s)[+d.pvadv] || {}, wl0 = pp0.le === 'wall' || pp0.re === 'wall'; // the wall's slope is out in the row: kept
       xs.adv[+d.pvadv] = !(xs.adv[+d.pvadv] || (!wl0 && pv0.sl) || pv0.cw || pv0.ch || pv0.cs || pv0.cn || pv0.ft || pv0.fb || pv0.hh); if (!xs.adv[+d.pvadv] && pv0) { if (!wl0) delete pv0.sl; delete pv0.cw; delete pv0.ch; delete pv0.cy; delete pv0.cs; delete pv0.cn; delete pv0.ft; delete pv0.fb; delete pv0.hh; } draw(); return; }
     if (d.wfpadon) { readFields(); F.showers[+d.wfpadon].padOn = true; draw(); return; }
+    if (d.wfpadoff) { readFields(); var xo = F.showers[+d.wfpadoff];
+      if (xo.pad && !xo.pad.empty() && (xo.pad.dirty || xo.padDirty)) { xo.sketch = { id: null, data: xo.pad.data() }; xo.padDirty = true; } // kept, saved with the form
+      else if (xo.pad && xo.pad.empty()) { xo.sketch = null; xo.padDirty = false; }
+      xo.padOn = false; draw(); changed(); return; }
     if (d.wftool) { var xt = F.showers[+d.i]; xt.tool = d.wftool; if (xt.pad) xt.pad.mode = d.wftool;
       b.parentNode.querySelectorAll('[data-wftool]').forEach(function (q) { q.classList.toggle('primary', q.dataset.wftool === d.wftool); }); return; }
     if (d.wfconv) { var xc = F.showers[+d.wfconv]; readFields();
@@ -503,8 +510,10 @@
         // connection leaves it on the tablet for the next round
         if (x.pad && x.pad.dirty && !x.pad.empty()) { var sd = x.pad.data(), sref = col.doc();
           if (await put(sref, { type: 'sketch', data: sd, at: now, by: me.email })) { x.sketch = { id: sref.id, data: sd }; x.pad.dirty = false; x.padDirty = false; } }
+        else if (!x.pad && x.sketch && !x.sketch.id && x.sketch.data) { var cref = col.doc(); // drawn, then the pad was closed
+          if (await put(cref, { type: 'sketch', data: x.sketch.data, at: now, by: me.email })) { x.sketch = { id: cref.id, data: x.sketch.data }; x.padDirty = false; } else x.sketch = Object.assign({}, x.sketch); }
         else if (x.pad && x.pad.empty()) x.sketch = null;
-        if (x.sketch) { s.sketch = x.sketch.id; sketches.push({ i: i, data: x.sketch.data }); }
+        if (x.sketch) { s.sketch = x.sketch.id || (x.oi != null && (o.showers || [])[x.oi] ? o.showers[x.oi].sketch || null : null); sketches.push({ i: i, data: x.sketch.data }); } // not uploaded yet: the cloud keeps the last one
         s.photos = [];
         for (var k = 0; k < x.photos.length; k++) { var p = x.photos[k]; if (p.isNew) { var pref = col.doc(); if (!(await put(pref, { type: 'photo', data: p.data, at: now, by: me.email }))) continue; p.id = pref.id; p.isNew = false; } s.photos.push(p.id); }
         showers.push(s);
