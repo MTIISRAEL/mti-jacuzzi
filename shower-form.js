@@ -406,7 +406,8 @@
       if (open.length > 1) m.push('רוחב ' + open.slice(0, -1).map(function (p) { return p.letter; }).join(', ') + ' (חסרות ' + (open.length - 1) + ' מתוך ' + open.map(function (p) { return p.letter; }).join('/') + ')'); });
     sideBad(s).forEach(function (k) { m.push('הרוחבים ב' + SH.sideName(k) + ' לא מסתכמים למידה הכללית'); });
     SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (aw[p.i] < 0) m.push('הרוחבים ב' + SH.sideName(p.side) + ' גדולים מהמידה הכללית'); if (!/\d/.test(v.h || '') && !hAuto(s, p)) m.push('גובה ' + p.letter);
-      if ((p.le === 'wall' || p.re === 'wall') && !/\d/.test(v.sl || '')) m.push('שיפוע הקיר ' + p.letter + ' (0 אם פלס)'); });
+      if ((p.le === 'wall' || p.re === 'wall') && !/\d/.test(v.sl || '')) m.push('שיפוע הקיר ' + p.letter + ' (0 אם פלס)');
+      if (/\d/.test(v.cw || '') !== /\d/.test(v.ch || '')) m.push('חיתוך ' + p.letter + ': ' + (/\d/.test(v.cw || '') ? 'גובה' : 'רוחב')); }); // half a cut
     return m;
   }
   function missing() {
@@ -680,7 +681,7 @@
         // the parts table: no side names (Meir, 21/12/2026), the hardware one item to a line in a wide column
         (SH.panels(s).length ? '<table class="p-kit p-parts"><colgroup><col style="width:6%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:33%"></colgroup>' +
           '<thead><tr><th>חלק</th><th>סוג</th><th>רוחב</th><th>גובה</th><th>ידית / כיוון</th><th>שיפוע</th><th>חיתוך</th><th>פרזול</th></tr></thead><tbody>' + SH.panels(s).map(function (p) {
-          return '<tr><th>' + p.letter + '</th><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? (p.sl > 0 ? '+' : '') + p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') + esc(SH.cutSlopes(p)) : '') + '</td><td class="p-hw">' + SH.hwText(p).split(' · ').filter(Boolean).map(esc).join('<br>') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+          return '<tr><th>' + p.letter + '</th><td>' + SH.PART[p.t] + '</td><td>' + (p.w || '') + '</td><td>' + (p.h || '') + '</td><td>' + esc(SH.handleText(p)) + '</td><td>' + (p.sl ? (p.sl > 0 ? '+' : '') + p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '') + '</td><td>' + (p.cw || p.ch ? (p.cw || '?') + '×' + (p.ch || '?') + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') + esc(SH.cutSlopes(p)) : '') + '</td><td class="p-hw">' + SH.hwText(p).split(' · ').filter(Boolean).map(esc).join('<br>') + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
         (SH.planSvg(s) ? '<div class="p-views"><div class="p-plan">' + SH.planSvg(s) + '</div><div class="p-plan">' + SH.elevSvg(s) + '</div></div>' : '') + (s.sketch && by[s.sketch] ? '<img class="p-skimg" src="' + by[s.sketch] + '" alt="">' : '') +
         ((s.photos || []).length ? '<div class="p-photos">' + s.photos.filter(function (id) { return by[id]; }).map(function (id) { return '<img src="' + by[id] + '" alt="">'; }).join('') + '</div>' : '') + '</div>';
     }).join('');

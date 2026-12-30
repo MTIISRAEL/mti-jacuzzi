@@ -159,7 +159,7 @@
         // in older ones the typed width was already the whole glass.
         // a cut over a step (a concealed cistern's stage) can have three slopes (Meir, 28/12/2026): its front face (cs: + the glass beside
         // the stage is wider at the stage's top than on the floor), its top (cn: + the stage is higher at the wall) and the wall above it (sl)
-        var bc = s.fl && nums(v.cw)[0] && nums(v.ch)[0] && !nums(v.cy)[0];
+        var bc = s.fl && nums(v.cw)[0] && !nums(v.cy)[0]; // its width is known: the glass reaches over it, its height may still be missing
         var fw = w || each, add = bc && fw ? nums(v.cw)[0] + (nums(v.cs)[0] || 0) : 0;
         // a door hung on the other side of the same model (Meir, 28/12/2026: e.g. MTI-743 with the door on the side glass at the
         // corner): the measurer turns its hinges over, and the handle goes to the other edge
@@ -199,7 +199,7 @@
   function panelText(p) {
     return [p.letter + ' · ' + PART[p.t] + (p.w ? ' ' + p.w + (p.manual ? '' : ' (אוטו׳)') : '') + (p.h ? ' × ' + p.h : ''), handleText(p),
       p.sl ? 'שיפוע ' + p.sl + ' ' + (p.sd === 'R' ? 'ימין' : 'שמאל') : '',
-      p.cw || p.ch ? 'חיתוך ' + p.cw + '×' + p.ch + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') + cutSlopes(p) : '', hwText(p)].filter(Boolean).join(' · ');
+      p.cw || p.ch ? 'חיתוך ' + (p.cw || '?') + '×' + (p.ch || '?') + (p.cy ? ' מלמטה ' + p.cy : '') + ' ' + (p.cd === 'R' ? 'ימין' : 'שמאל') + cutSlopes(p) : '', hwText(p)].filter(Boolean).join(' · ');
   }
   // the red dot: what Eli wrote, or where it usually is: the inner front corner by the entrance (Meir, 10/12/2026)
   function dotOf(s) {
@@ -518,26 +518,27 @@
       if (p.sl) { var ta = fs * 0.8, tcx = p.sd === 'R' ? x1 : x0, tdx = p.sd === 'R' ? 1 : -1, ty = p.sl > 0 ? top : bot, tv = p.sl > 0 ? 1 : -1;
         cur.push('<path d="M' + r(tcx) + ' ' + r(ty) + ' L' + r(tcx + tdx * ta) + ' ' + r(ty) + ' L' + r(tcx) + ' ' + r(ty + tv * ta) + 'Z" class="eslope"/>'); }
       // a cut is a notch in the edge: at the bottom (over a toilet, a step) or higher up (into a soap niche: Meir, 28/12/2026)
-      var pts = [[x0, top], [x1, top]], cut = p.cw && p.ch, cl = p.cd !== 'R', nt = bot - (p.cy || 0) - p.ch, nb = bot - (p.cy || 0);
+      var qw = p.cw || (p.ch ? Math.min(w * 0.25, 250) : 0), qh = p.ch || (p.cw ? ph * 0.35 : 0); // a size not given: drawn at a guess, labelled "?"
+      var pts = [[x0, top], [x1, top]], cut = qw && qh, cl = p.cd !== 'R', nt = bot - (p.cy || 0) - qh, nb = bot - (p.cy || 0);
       // the stage's slopes are a few mm: drawn larger so they show, the number beside them (as Meir writes them on the sketch)
       var ex = function (n) { return n ? (n > 0 ? 1 : -1) * fs * 0.7 : 0; }, en = ex(p.cn), es = ex(p.cs);
-      if (cut && !cl) { pts.push([x1, nt - en], [x1 - p.cw, nt], [x1 - p.cw - es, nb]); if (p.cy) pts.push([x1, nb], [x1, bot]); } else pts.push([x1, bot]);
-      if (cut && cl) { if (p.cy) pts.push([x0, bot], [x0, nb]); pts.push([x0 + p.cw + es, nb], [x0 + p.cw, nt], [x0, nt - en]); } else pts.push([x0, bot]);
+      if (cut && !cl) { pts.push([x1, nt - en], [x1 - qw, nt], [x1 - qw - es, nb]); if (p.cy) pts.push([x1, nb], [x1, bot]); } else pts.push([x1, bot]);
+      if (cut && cl) { if (p.cy) pts.push([x0, bot], [x0, nb]); pts.push([x0 + qw + es, nb], [x0 + qw, nt], [x0, nt - en]); } else pts.push([x0, bot]);
       cur.push('<polygon points="' + pts.map(function (q) { return r(q[0]) + ',' + r(q[1]); }).join(' ') + '" class="' + (p.t === 'S' ? 'eg' : 'ed') + '"/>');
       // a cut, measured as in the Designer's manufacture report (Meir, 15/12/2026)
       if (cut) {
-        var cf = fs * 0.72, cx0 = cl ? x0 : x1 - p.cw, cx1 = cl ? x0 + p.cw : x1, ctop = bot - (p.cy || 0) - p.ch, cbot = bot - (p.cy || 0);
+        var cf = fs * 0.72, cx0 = cl ? x0 : x1 - qw, cx1 = cl ? x0 + qw : x1, ctop = bot - (p.cy || 0) - qh, cbot = bot - (p.cy || 0);
         if (p.cy) { // a notch higher up: its width above it, its height beside its inner edge, its distance from the bottom under it
-          txt((cx0 + cx1) / 2, ctop - cf * 0.35, String(p.cw), 'ew', cf);
-          txt(cl ? cx1 + cf * 1.4 : cx0 - cf * 1.4, (ctop + cbot) / 2 + cf * 0.35, String(p.ch), 'ew', cf);
+          txt((cx0 + cx1) / 2, ctop - cf * 0.35, String(p.cw || '?'), 'ew', cf);
+          txt(cl ? cx1 + cf * 1.4 : cx0 - cf * 1.4, (ctop + cbot) / 2 + cf * 0.35, String(p.ch || '?'), 'ew', cf);
         } else {
-          txt((cx0 + cx1) / 2, ctop + cf * 1.25, String(p.cw), 'ew', cf);
-          txt(cl ? cx1 - cf * 0.55 : cx0 + cf * 1.05, (ctop + cbot) / 2, String(p.ch), 'ew', cf, -90);
+          txt((cx0 + cx1) / 2, ctop + cf * 1.25, String(p.cw || '?'), 'ew', cf);
+          txt(cl ? cx1 - cf * 0.55 : cx0 + cf * 1.05, (ctop + cbot) / 2, String(p.ch || '?'), 'ew', cf, -90);
         }
         if (p.cy) txt(cl ? x0 + cf * 1.0 : x1 - cf * 0.45, (cbot + bot) / 2, String(p.cy), 'ew', cf, -90); // from the bottom up to the notch
         if (p.cs) txt(cl ? cx1 + cf * 1.1 : cx0 - cf * 1.1, ctop + cf * 2.8, sgn(p.cs), 'ew', cf, 0); // the stage's front face
         if (p.cn) txt((cx0 + cx1) / 2, ctop - cf * 0.5 - Math.abs(en) / 2, sgn(p.cn), 'ew', cf); // the stage's top
-        txt(cl ? x0 + cf * 1.0 : x1 - cf * 0.45, ctop / 2, String(Math.round(ctop)), 'ew', cf, -90);
+        txt(cl ? x0 + cf * 1.0 : x1 - cf * 0.45, ctop / 2, p.ch ? String(Math.round(ctop)) : '?', 'ew', cf, -90);
       }
       var hgx = p.hr ? x0 : x1, hdx = p.hr ? x1 : x0, dir = p.hr ? 1 : -1;
       if (p.t === 'L') hdx = p.hr ? x0 : x1;
@@ -551,14 +552,14 @@
       var bw0 = strict && !p.manual ? 0 : p.w;
       if (cut && !p.cy) { // a cut at the bottom: the whole glass on top, the floor under the glass where it stands (Meir, 28/12/2026)
         txt((x0 + x1) / 2, -fs * 0.35, bw0 ? String(bw0 + (p.sl || 0)) : '?', 'ew', fs * 0.85);
-        txt(cl ? (x0 + p.cw + x1) / 2 : (x0 + x1 - p.cw) / 2, bot + fs * 0.95, bw0 ? String(bw0 - p.cw - (p.cs || 0)) : '?', 'ew', fs * 0.85);
+        txt(cl ? (x0 + qw + x1) / 2 : (x0 + x1 - qw) / 2, bot + fs * 0.95, bw0 ? String(bw0 - p.cw - (p.cs || 0)) : '?', 'ew', fs * 0.85);
       } else {
         txt((x0 + x1) / 2, bot + fs * 0.95, String(bw0 || '?'), 'ew', fs * 0.85);
         if (p.sl && bw0) txt((x0 + x1) / 2, -fs * 0.35, String(bw0 + p.sl), 'ew', fs * 0.85);
       }
       var hx2 = (x0 + x1) / 2 + fs * 0.3; // the height in the middle, clear of the fittings on the edges
       txt(hx2, ph / 2, 'H ' + (strict && !p.hManual ? '?' : ph), 'ew', fs * 0.75, -90);
-      geo[j] = { x0: x0, x1: x1, ph: ph, hgx: hgx, hdx: hdx, cut: cut, cl: cl, cTop: cut ? bot - (p.cy || 0) - p.ch : 0, cBot: cut ? bot - (p.cy || 0) : 0 };
+      geo[j] = { x0: x0, x1: x1, ph: ph, hgx: hgx, hdx: hdx, cut: cut, cw: qw, cl: cl, cTop: cut ? bot - (p.cy || 0) - qh : 0, cBot: cut ? bot - (p.cy || 0) : 0 };
       groups[groups.length - 1].x1 = x1;
       x = x1 + (j < ps.length - 1 && ps[j + 1].side === p.side ? gapP : 0); // at a corner the two sides meet: no gap
     });
@@ -577,7 +578,7 @@
     // a clamp that falls in a cut on its side: with the cut at the bottom it stays at its height, on the cut's inner edge, as in the
     // Designer (Meir, 21/12/2026: 215 from the bottom, not from the cut); a cut higher up moves it just above the cut
     function onCutAt(g, y, ex) { return g.cut && (ex === g.x0) === g.cl && y + 60 > g.cTop && y < g.cBot; }
-    function clampX(g, y, ex, p) { return onCutAt(g, y, ex) && !p.cy ? (g.cl ? g.x0 + p.cw : g.x1 - p.cw) : ex; }
+    function clampX(g, y, ex, p) { return onCutAt(g, y, ex) && !p.cy ? (g.cl ? g.x0 + g.cw : g.x1 - g.cw) : ex; }
     function clear(g, y, ex, p) { return onCutAt(g, y, ex) && p.cy ? Math.max(0, g.cTop - 160) : y; }
     ps.forEach(function (p, j) {
       // the standard places (hinges 200 / 200, clamps 200 / 215), or where the measurer moved them (Meir, 21/12/2026)

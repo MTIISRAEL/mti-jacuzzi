@@ -425,3 +425,7 @@
 ## Special model: the hand sketch only (Meir, 30/12/2026)
 - The model list ends with "דגם מיוחד, לפי שרטוט ידני" (tpl 'special'). Chosen, there is no other data: no glass / finish / thickness / nano fields, no mirror, no X/Y/H, no panels, no top view or elevation, no conversion. The sketch pad opens by itself; everything is written on it.
 - Instead, a checklist of what the form would have asked (height, widths, wall slopes, hinges / clamps / bars, door opening and handles, cuts, glass type / thickness / nano, finish, toilet / cabinet distances and depths). The measurement cannot be finished until the sketch is drawn and every line is ticked (s.chk). The printed form says everything is on the sketch and prints the sketch.
+
+## A cut with one size missing (Meir, 30/12/2026)
+- A cut with only its width or only its height is still drawn (the missing size at a guess, labelled "?"), so it is seen as a cut that needs its size; the glass width already reaches over a bottom cut whose width is known. Finishing the measurement asks for the missing size.
+- Conversion: a number along a notch's upright edge is its height, even written turned along the line; only the unsure digit is asked about.
