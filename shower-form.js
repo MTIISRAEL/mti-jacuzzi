@@ -149,13 +149,15 @@
     // the squared pad opens only when the measurer asks for it (Meir, 30/12/2026); a shower with a sketch already shows it
     // and closes again with its own button, keeping what was drawn (Meir, 30/12/2026)
     var on = x.padOn != null ? x.padOn : !!(x.sketch || cv || (x.pad && !x.pad.empty()));
-    if (!on) return '<div class="wf-sketch"><div class="row"><button class="btn" type="button" data-wfpadon="' + i + '">✏️ שרטוט ידני' + (x.sketch ? ' (יש שרטוט)' : '') + '</button></div>' +
+    // one button opens and closes it (Meir, 30/12/2026)
+    var tog = '<div class="row"><button class="btn' + (on ? ' primary' : '') + '" type="button" ' + (on ? 'data-wfpadoff' : 'data-wfpadon') + '="' + i + '" aria-expanded="' + on + '">✏️ שרטוט ידני' +
+      (!on && x.sketch ? ' (יש שרטוט)' : '') + (on ? ' ▴' : ' ▾') + '</button></div>';
+    if (!on) return '<div class="wf-sketch">' + tog +
       '<label class="wf-wide">הערות למתקין<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label></div>';
-    return '<div class="wf-sketch"><div class="wf-lbl">שרטוט ידני</div><div class="wf-pad big"><canvas width="1600" height="1280" data-pad="' + i + '"></canvas></div>' +
+    return '<div class="wf-sketch">' + tog + '<div class="wf-pad big"><canvas width="1600" height="1280" data-pad="' + i + '"></canvas></div>' +
       '<div class="row wf-padtools"><button class="btn small' + (tool === 'pen' ? ' primary' : '') + '" type="button" data-wftool="pen" data-i="' + i + '">✏️ עט</button>' +
       '<button class="btn small' + (tool === 'erase' ? ' primary' : '') + '" type="button" data-wftool="erase" data-i="' + i + '">מחק</button>' +
-      '<button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button>' +
-      '<button class="btn small" type="button" data-wfpadoff="' + i + '">סגירת השרטוט</button></div>' +
+      '<button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>' +
       '<label class="wf-wide">הערות למתקין<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label>' +
       '<div class="row"><button class="btn primary" type="button" data-wfconv="' + i + '"' + (x.converting ? ' disabled' : '') + '>' + (x.converting ? 'ממיר…' : cv && cv.status === 'done' ? 'המרה מחדש' : 'המרה') + '</button>' +
       (x.converting ? '<span class="who">ממיר את השרטוט… עד חצי דקה</span>' : x.convErr ? '' : cv && cv.status === 'pending' ? '<span class="chip">נשלח להמרה · ממתין</span>' : '') + '</div>' +
