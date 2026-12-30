@@ -161,7 +161,7 @@
         var hr = (p.t === 'D' || p.t === 'L') && v.hf === '1' ? !p.hr : !!p.hr;
         out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: hr, hf: v.hf === '1', hm: !!p.hm, w: fw ? fw + add : 0, fw: fw, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
           sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L', cs: nums(v.cy)[0] ? 0 : nums(v.cs)[0] || 0, cn: nums(v.cy)[0] ? 0 : nums(v.cn)[0] || 0,
-          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', op: p.t === 'D' && !p.hm ? (OPENS[v.op] ? v.op : 'o90') : '', tw: p.t === 'S' && v.tw === '1', ft: nums(v.ft)[0] || 0, fb: nums(v.fb)[0] || 0, hh: p.t === 'D' || p.t === 'L' ? nums(v.hh)[0] || 0 : 0, cl: cl, ct: /^180[tb]?$/.test(v.cl || '') ? v.cl : '', le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
+          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', op: p.t === 'D' && !p.hm ? (OPENS[v.op] ? v.op : 'b90') : '', // not chosen: out and in, 90° (Meir, 30/12/2026) tw: p.t === 'S' && v.tw === '1', ft: nums(v.ft)[0] || 0, fb: nums(v.fb)[0] || 0, hh: p.t === 'D' || p.t === 'L' ? nums(v.hh)[0] || 0 : 0, cl: cl, ct: /^180[tb]?$/.test(v.cl || '') ? v.cl : '', le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
         i++;
       });
     });
@@ -176,7 +176,7 @@
   // The Designer's names: buttonHandle / straightHandle / hanger, G_W_90_clamp / G_G_90_clamp, supportBar with support1–4.
   // how a hinged door opens (Meir, 30/12/2026), as drawn on the sketch and in the top view
   var OPENS = { o90: 'נפתחת החוצה 90°', i90: 'נפתחת פנימה 90°', b90: 'נפתחת החוצה ופנימה 90°', o180: 'נפתחת החוצה 180°', i180: 'נפתחת פנימה 180°' };
-  var OPEN_LIST = [['o90', 'רק החוצה 90°'], ['i90', 'רק פנימה 90°'], ['b90', 'החוצה ופנימה 90°'], ['o180', 'החוצה 180°'], ['i180', 'פנימה 180°']];
+  var OPEN_LIST = [['b90', 'החוצה ופנימה 90°'], ['o90', 'רק החוצה 90°'], ['i90', 'רק פנימה 90°'], ['o180', 'החוצה 180°'], ['i180', 'פנימה 180°']];
   var HANDLES = [['b', 'ידית כפתור'], ['s', 'ידית ישרה'], ['h', 'מתלה מגבת (ידית)']];
   // '' = by the panel (2 clamps on each edge that touches a wall or glass); 'none' = no clamps
   // clamps to the wall: 90° (a half circle on the edge) unless the measurer changes one or both to 180° (a whole ellipse across the edge)
@@ -425,7 +425,7 @@
         }
         // closed on its glass line, with a small mark of how it opens, as the measurer draws it (Meir, 30/12/2026): an arc across the
         // line with its arrow out, in, or both (90°), or a half circle out or in that comes back to the line (180°)
-        var op = OPENS[p.op] ? p.op : 'o90', ux2 = (ex - hx) / (rr || 1), uy2 = (ey - hy) / (rr || 1), am = S * 0.06;
+        var op = OPENS[p.op] ? p.op : 'b90', ux2 = (ex - hx) / (rr || 1), uy2 = (ey - hy) / (rr || 1), am = S * 0.06;
         var mc = [hx + (ex - hx) * 0.62, hy + (ey - hy) * 0.62];
         function head(tip, dx, dy) { var dl = Math.hypot(dx, dy) || 1, ex2 = dx / dl, ey2 = dy / dl, hh = am * 0.45;
           out.push('<path d="M' + r(tip[0]) + ' ' + r(tip[1]) + ' L' + r(tip[0] - ex2 * hh - ey2 * hh * 0.6) + ' ' + r(tip[1] - ey2 * hh + ex2 * hh * 0.6) + ' L' + r(tip[0] - ex2 * hh + ey2 * hh * 0.6) + ' ' + r(tip[1] - ey2 * hh - ex2 * hh * 0.6) + 'Z" class="pd"/>'); }

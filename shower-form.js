@@ -219,7 +219,7 @@
         // the hardware Shira adds by hand in the Designer
         (p.t === 'D' || p.t === 'L' ? '<div class="wf-prow wf-hw"><label>ידית<select data-pv="' + p.i + ':hd">' + SH.pairOpts(SH.HANDLES, pv.hd || 'b') + '</select></label>' +
             // the hinges on the other edge of the same model (Meir, 28/12/2026), e.g. the door of MTI-743 hung on the side glass at the corner
-            (p.t === 'D' && !p.hm ? '<label>כיוון פתיחה<select data-pv="' + p.i + ':op">' + SH.pairOpts(SH.OPEN_LIST, pv.op || 'o90') + '</select></label>' : '') +
+            (p.t === 'D' && !p.hm ? '<label>כיוון פתיחה<select data-pv="' + p.i + ':op">' + SH.pairOpts(SH.OPEN_LIST, pv.op || 'b90') + '</select></label>' : '') +
             '<label>' + (p.t === 'D' ? 'צד הצירים' : 'כיוון הגרירה') + '<select data-pv="' + p.i + ':hf"><option value="">כמו בדגם</option><option value="1"' + (pv.hf === '1' ? ' selected' : '') + '>' + (p.t === 'D' ? 'הפוך (צירים בצד השני)' : 'הפוך') + '</option></select></label></div>'
           : p.t === 'S' ? '<div class="wf-prow wf-hw"><label>זוויות<select data-pv="' + p.i + ':cl">' + SH.pairOpts(SH.CLAMPS, pv.cl || '') + '</select></label>' +
             '<label>מוט תמיכה<select data-pv="' + p.i + ':sb">' + SH.pairOpts(SH.BARS, pv.sb || 'w45') + '</select></label>' +
