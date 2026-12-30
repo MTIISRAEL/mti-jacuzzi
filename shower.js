@@ -94,7 +94,9 @@
     { k: '832', g: 'מקלחון הזזה CNC פינתי', n: 'פינתי 2 קבועים ו-2 דלתות', l: [S_, Ll], b: [Lr, S_], sys: 'CNC' },
     { k: '880', g: 'מקלחון הזזה מסילה מוסתרת חזיתי', n: 'חזית קבוע ודלת', b: [S_, Ll], sys: 'מסילה מוסתרת' },
     { k: '881', g: 'מקלחון הזזה מסילה מוסתרת פינתי', n: 'פינתי 2 קבועים ודלת', l: [S_], b: [Lr, S_], sys: 'מסילה מוסתרת' },
-    { k: '882', g: 'מקלחון הזזה מסילה מוסתרת פינתי', n: 'פינתי 2 קבועים ו-2 דלתות', l: [S_, Ll], b: [Lr, S_], sys: 'מסילה מוסתרת' }
+    { k: '882', g: 'מקלחון הזזה מסילה מוסתרת פינתי', n: 'פינתי 2 קבועים ו-2 דלתות', l: [S_, Ll], b: [Lr, S_], sys: 'מסילה מוסתרת' },
+    // a shower no model fits: only the hand sketch with every size on it, and the measurer's checklist (Meir, 30/12/2026)
+    { k: 'special', g: 'דגם מיוחד', n: 'לפי שרטוט ידני', b: [], special: true }
   ];
   // the first list (10–13/12/2026), kept so orders saved with it still open and draw; not offered any more
   var OLD_TPL = [
@@ -110,7 +112,8 @@
   var DIRS = [['R', 'ימין'], ['L', 'שמאל']];
   function tplOf(s) { var k = s && s.tpl; if (!k) return null; for (var i = 0; i < TPL.length; i++) if (TPL[i].k === k) return TPL[i]; for (i = 0; i < OLD_TPL.length; i++) if (OLD_TPL[i].k === k) return OLD_TPL[i]; return null; }
   // "MTI-721 · קבוע ודלת (מקלחון חזיתי)"; an order from the first list keeps its old name
-  function tplName(s) { var t = tplOf(s); if (!t) return ''; return (/^\d+$/.test(t.k) ? 'MTI-' + t.k + ' · ' + t.n + ' (' + t.g + ')' : t.g + ': ' + t.n) + (s.mir ? ' (הפוך)' : ''); }
+  function isSpecial(s) { var t = tplOf(s); return !!(t && t.special); }
+  function tplName(s) { var t = tplOf(s); if (!t) return ''; if (t.special) return 'דגם מיוחד, לפי שרטוט ידני'; return (/^\d+$/.test(t.k) ? 'MTI-' + t.k + ' · ' + t.n + ' (' + t.g + ')' : t.g + ': ' + t.n) + (s.mir ? ' (הפוך)' : ''); }
   // the other way round: each side's panels reversed (left ↔ right), each handle / sliding direction the other way
   function flip(list) { return list ? list.slice().reverse().map(function (p) { var q = Object.assign({}, p); if (p.t !== 'S') q.hr = !p.hr; return q; }) : null; }
   // the panels of this shower, lettered as in the Designer, with their widths worked out:
@@ -242,7 +245,7 @@
     var t = tplOf(s), inp = function (k, label, ph) { return '<label>' + label + '<input ' + attr + '="' + k + '" dir="ltr" inputmode="numeric" autocomplete="off"' + (attr === 'data-k' ? ' required' : '') + ' placeholder="' + (ph || 'מ&quot;מ') + '" value="' + esc(s[k]) + '"></label>'; };
     return '<label class="sh-struct">דגם<select ' + attr + '="tpl">' + tplOpts(s.tpl) + '</select></label>' +
       // the direction is the measurer's (his form, data-k); the office's order form does not ask it (Meir, 13/12/2026), it only keeps what Eli set
-      (attr === 'data-k' ? '<label>כיוון<select ' + attr + '="mir"><option value="">כמו בשם</option><option value="1"' + (s.mir ? ' selected' : '') + '>הפוך (מראה)</option></select></label>' : s.mir ? '<input type="hidden" ' + attr + '="mir" value="1">' : '') +
+      (attr === 'data-k' && !(t && t.special) ? '<label>כיוון<select ' + attr + '="mir"><option value="">כמו בשם</option><option value="1"' + (s.mir ? ' selected' : '') + '>הפוך (מראה)</option></select></label>' : s.mir ? '<input type="hidden" ' + attr + '="mir" value="1">' : '') +
       (t && !t.sys && /הזזה/.test(t.g + t.n) ? '<label>מערכת הזזה<select ' + attr + '="sys">' + keepOpts(SLIDE, s.sys, 'בחירה') + '</select></label>' : '') +
       (attr === 'data-k' ? '' : inp('bw', 'רוחב חזית (מ"מ)') + inp('d', 'עומק (מ"מ)') + inp('h', 'גובה (מ"מ)')) + // the measurer's H is in his general sizes box
       (!t && s.struct ? '<input type="hidden" ' + attr + '="struct" value="' + esc(s.struct) + '"><div class="who shold">מבנה מההזמנה: ' + esc(s.struct) + '</div>' : '') +
@@ -1228,7 +1231,7 @@
   }
   function alertMsg(s) { var b = document.getElementById('banner'); if (b) { b.hidden = false; b.textContent = s; } }
 
-  var SHX = window.MTI_SHOWER = { cutSlopes: cutSlopes, OPENS: OPENS, OPEN_LIST: OPEN_LIST, stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
+  var SHX = window.MTI_SHOWER = { cutSlopes: cutSlopes, isSpecial: isSpecial, OPENS: OPENS, OPEN_LIST: OPEN_LIST, stages: STAGES, locs: LOCS, locc: LOCC, holds: HOLDS, GLASS: GLASS, FINISH: FINISH, THICK: THICK, NANO: NANO, canon: canon, nanoOf: nanoOf, nanoName: nanoName, keepOpts: keepOpts, pairOpts: pairOpts,
     sizeFields: sizeFields, cornerEnd: cornerEnd, measDiff: measDiff, measured: measured, editable: editable, hasSides: hasSides, dimsText: dimsText, shText: shText, planSvg: planSvg, elevSvg: elevSvg, unitWarn: unitWarn, PART: PART, SIDES: SIDES, PLAN_LEGEND: PLAN_LEGEND,
     HANDLES: HANDLES, CLAMPS: CLAMPS, BARS: BARS, hwText: hwText, SLIDE_OVERLAP: SLIDE_OVERLAP, TPL: TPL, tplOf: tplOf, tplName: tplName, sideName: sideName, handleText: handleText, panels: panels, panelText: panelText, dotOf: dotOf, dotText: dotText, syncSides: syncSides, DIRS: DIRS, SLIDE: SLIDE, waitWord: 'נמדדו ולא נסגרו',
     formHtml: formHtml, formValues: formValues, rowsClick: rowsClick, metaOf: metaOf, chips: chips, specHtml: specHtml, etaText: etaText, skips: skips,

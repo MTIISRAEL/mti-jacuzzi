@@ -243,3 +243,10 @@ body.wmine .board2 { display: block; }
 .wf-convq ul { margin: 4px 0 0; padding-inline-start: 18px; }
 
 .wf-converr{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fde8e8;color:#a61b1b;font-weight:600}
+
+/* the special model's checklist (Meir, 30/12/2026): big rows to tick on the tablet */
+.wf-check { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fffbea; color: #2b2300; }
+.wf-check .wf-lbl { color: #2b2300; }
+.wf-chk { display: flex; align-items: center; gap: 12px; padding: 8px 2px; font-size: 16px; border-bottom: 1px dashed #e6d9a6; cursor: pointer; }
+.wf-chk:last-child { border-bottom: 0; }
+.wf-chk input { width: 26px; height: 26px; flex: none; accent-color: #0b7a3e; }

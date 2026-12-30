@@ -120,23 +120,23 @@
   var F = null; // the open form: { o, showers: [{ s, sketch: {id, data}, pad, photos: [{id, data, isNew}] }], sig: Pad, mediaById }
   function opts(list, cur, empty) { return (empty ? '<option value="">' + empty + '</option>' : '') + list.map(function (x) { var v = Array.isArray(x) ? x[0] : x, n = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join(''); }
   function showerBlock(i) {
-    var x = F.showers[i], s = x.s;
+    var x = F.showers[i], s = x.s, sp = SH.isSpecial(s);
     // folded by default (Meir, 14/12/2026): the measurer first sees the customer and how many showers there are, and opens one to measure it
     return '<section class="wf-sh' + (x.open ? ' open' : '') + '" data-i="' + i + '"><div class="wf-sh-head"><button class="wf-tog" type="button" data-wftoggle="' + i + '" aria-expanded="' + !!x.open + '">' + headHtml(i) + '</button>' +
       '<button class="btn small danger" type="button" data-wfdel="' + i + '">הסרת המקלחון</button></div><div class="wf-sh-body"' + (x.open ? '' : ' hidden') + '>' +
       '<div class="wf-grid">' +
       '<label>חדר<input data-k="room" value="' + esc(s.room) + '" placeholder="למשל: הורים"></label>' +
       SH.sizeFields(s, 'data-k') +
-      choiceHtml(s, 'finish', 'צבע פרזול', SH.FINISH) + choiceHtml(s, 'glass', 'סוג זכוכית', SH.GLASS) +
+      (sp ? '</div>' : choiceHtml(s, 'finish', 'צבע פרזול', SH.FINISH) + choiceHtml(s, 'glass', 'סוג זכוכית', SH.GLASS) +
       '<label>עובי זכוכית<select data-k="thick">' + opts(SH.THICK, s.thick || F.o.thick || '8') + '</select></label>' +
-      '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>' +
-      sketchHtml(i) +
-      '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
+      '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>') +
+      sketchHtml(i) + (sp ? checkHtml(i) : '') +
+      (sp ? '' : '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
       // the top view and the elevation side by side: the tablet is used in landscape (Meir, 14/12/2026)
       '<div class="wf-views"><div><div class="wf-lbl">מבט על</div><div class="wf-plan" data-plan="' + i + '">' + (SH.planSvg(withAuto(s), true) || '<p class="who">בוחרים דגם מהרשימה, והמבט ייבנה כאן.</p>') + '</div></div>' +
       '<div><div class="wf-lbl">היטל</div><div class="wf-plan" data-elev="' + i + '">' + SH.elevSvg(withAuto(s), true) + '</div></div></div>' +
       // the order on the tablet (Meir, 14/12/2026): the drawings, then the red dot, then the panels A B C
-      dotHtml(i) + partsHtml(i) +
+      dotHtml(i) + partsHtml(i)) +
       '<div class="wf-lbl">תמונות מהשטח (עד ' + MAX_PHOTOS + ')</div><div class="wf-photos" data-photos="' + i + '">' + photosHtml(i) + '</div>' +
       // two buttons: on the tablet "capture" opens the camera only, so the gallery needs its own (Meir, 30/12/2026)
       '<div class="row"><label class="wf-file btn">📷 צילום<input type="file" accept="image/*" capture="environment" data-wfphoto="' + i + '" hidden></label>' +
@@ -149,7 +149,7 @@
     var x = F.showers[i], s = x.s, tool = x.tool || 'pen', cv = s.conv || null;
     // the squared pad opens only when the measurer asks for it (Meir, 30/12/2026); a shower with a sketch already shows it
     // and closes again with its own button, keeping what was drawn (Meir, 30/12/2026)
-    var on = x.padOn != null ? x.padOn : !!(x.sketch || cv || (x.pad && !x.pad.empty()));
+    var on = x.padOn != null ? x.padOn : !!(x.sketch || cv || (x.pad && !x.pad.empty()) || SH.isSpecial(s));
     // one button opens and closes it (Meir, 30/12/2026)
     var tog = '<div class="row"><button class="btn' + (on ? ' primary' : '') + '" type="button" ' + (on ? 'data-wfpadoff' : 'data-wfpadon') + '="' + i + '" aria-expanded="' + on + '">✏️ שרטוט ידני' +
       (!on && x.sketch ? ' (יש שרטוט)' : '') + (on ? ' ▴' : ' ▾') + '</button></div>';
@@ -160,20 +160,30 @@
       '<button class="btn small' + (tool === 'erase' ? ' primary' : '') + '" type="button" data-wftool="erase" data-i="' + i + '">מחק</button>' +
       '<button class="btn small" type="button" data-wfundo="' + i + '">ביטול קו אחרון</button><button class="btn small" type="button" data-wfclear="' + i + '">ניקוי השרטוט</button></div>' +
       '<label class="wf-wide">הערות למתקין<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label>' +
-      '<div class="row"><button class="btn primary" type="button" data-wfconv="' + i + '"' + (x.converting ? ' disabled' : '') + '>' + (x.converting ? 'ממיר…' : cv && cv.status === 'done' ? 'המרה מחדש' : 'המרה') + '</button>' +
-      (x.converting ? '<span class="who">ממיר את השרטוט… עד חצי דקה</span>' : x.convErr ? '' : cv && cv.status === 'pending' ? '<span class="chip">נשלח להמרה · ממתין</span>' : '') + '</div>' +
+      (SH.isSpecial(s) ? '' : '<div class="row"><button class="btn primary" type="button" data-wfconv="' + i + '"' + (x.converting ? ' disabled' : '') + '>' + (x.converting ? 'ממיר…' : cv && cv.status === 'done' ? 'המרה מחדש' : 'המרה') + '</button>' +
+      (x.converting ? '<span class="who">ממיר את השרטוט… עד חצי דקה</span>' : x.convErr ? '' : cv && cv.status === 'pending' ? '<span class="chip">נשלח להמרה · ממתין</span>' : '') + '</div>') +
       // why the last try failed, by the button (the line at the bottom of the form is out of sight here)
       (x.convErr && !x.converting ? '<div class="wf-converr">ההמרה לא הצליחה: ' + esc(x.convErr) + '</div>' : '') +
       // what was read, and what the measurer has to answer before finishing (yellow)
       (cv && cv.status === 'done' ? '<div class="wf-conv">' + (cv.read ? '<div><b>מה זוהה:</b> ' + esc(cv.read) + '</div>' : '') +
         (cv.questions && cv.questions.length ? '<div class="wf-convq"><b>לבדוק ולהשלים:</b><ul>' + cv.questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ul></div>' : '<div>✓ אין שאלות. בודקים את המבט על וההיטל ואת המידות למטה.</div>') + '</div>' : '') + '</div>';
   }
+  // a special model: everything is on the sketch, so the measurer goes over what the form would have asked, and ticks each
+  // (Meir, 30/12/2026): the measurement cannot be finished until all are ticked
+  var CHECK = [['h', 'גובה הזכוכיות (H) כתוב בשרטוט'], ['w', 'רוחב כל זכוכית, ומידה כללית לכל צד'], ['sl', 'שיפוע לכל זכוכית שצמודה לקיר (0 אם פלס)'],
+    ['hw', 'צירים, זוויות ומוט תמיכה מסומנים'], ['door', 'כיוון פתיחה לכל דלת, וידיות'], ['cut', 'חיתוכים: רוחב, גובה ומרחק מהרצפה (אם יש)'],
+    ['glass', 'סוג זכוכית, עובי וציפוי ננו כתובים'], ['fin', 'צבע פרזול כתוב'], ['fx', 'אסלה / ארון / אמבטיה: מרחק מהזכוכית ועומק (אם יש)']];
+  function checkHtml(i) {
+    var c = F.showers[i].s.chk || {};
+    return '<div class="wf-check"><div class="wf-lbl">רשימת בדיקה: לסמן כל שורה אחרי שבדקת שהיא בשרטוט</div>' + CHECK.map(function (k) {
+      return '<label class="wf-chk"><input type="checkbox" data-chk="' + k[0] + '"' + (c[k[0]] ? ' checked' : '') + '><span>' + esc(k[1]) + '</span></label>'; }).join('') + '</div>';
+  }
   // the folded line: "מקלחון 1 · בנות · MTI-724 שני קבועים ודלת" and what is left to measure
   function headHtml(i) {
     var x = F.showers[i], s = x.s, t = SH.tplOf(s), m = missingOne(x);
     return '<span class="wf-chev" aria-hidden="true">' + (x.open ? '▾' : '◂') + '</span><span class="wf-hname"><b>מקלחון ' + (i + 1) + '</b>' + (s.room ? ' · ' + esc(s.room) : '') +
-      (t ? ' · ' + esc(/^\d+$/.test(t.k) ? 'MTI-' + t.k + ' ' + t.n : t.n) : '') + '</span>' +
-      '<span class="wf-hstat' + (m.length ? '' : ' ok') + '">' + (m.length ? (t ? 'חסרות ' + m.length + ' מידות' : 'עוד לא נבחר דגם') : '✓ כל המידות מולאו') + '</span>';
+      (t ? ' · ' + esc(t.special ? 'דגם מיוחד' : /^\d+$/.test(t.k) ? 'MTI-' + t.k + ' ' + t.n : t.n) : '') + '</span>' +
+      '<span class="wf-hstat' + (m.length ? '' : ' ok') + '">' + (m.length ? (t ? (t.special ? 'חסרים ' + m.length + ' סימונים' : 'חסרות ' + m.length + ' מידות') : 'עוד לא נבחר דגם') : (t && t.special ? '✓ הכול סומן' : '✓ כל המידות מולאו')) + '</span>';
   }
   // glass type and hardware colour: the customer may not have decided on the spot, or is weighing two (or three) up. The measurer
   // finishes anyway; the office closes it with the customer, then sends the whole order for approval by WhatsApp (Meir, 28/12/2026)
@@ -322,6 +332,7 @@
     b.querySelectorAll('.wf-sh').forEach(function (sec) { var x = F.showers[+sec.dataset.i]; if (!x) return; sec.querySelectorAll('[data-k]').forEach(function (el) { x.s[el.dataset.k] = el.value.trim().slice(0, 300); });
       sec.querySelectorAll('[data-pv]').forEach(function (el) { var a = el.dataset.pv.split(':'), j = +a[0]; if (!Array.isArray(x.s.pv)) x.s.pv = [];
         while (x.s.pv.length <= j) x.s.pv.push({}); var v = el.tagName === 'SELECT' ? el.value : el.dataset.auto ? '' : el.value.replace(/[^\d-]/g, '').slice(0, 5); x.s.pv[j][a[1]] = v; });
+      sec.querySelectorAll('[data-chk]').forEach(function (el) { x.s.chk = x.s.chk || {}; x.s.chk[el.dataset.chk] = el.checked ? '1' : ''; });
       if (x.pad && x.pad.dirty) x.padDirty = true; });
     ['wfThick', 'wfDate', 'wfDoor', 'wfDoorNote', 'wfChg', 'wfChgNote', 'wfClosed', 'wfNcNote', 'wfPayWay', 'wfPaid', 'wfSigner', 'wfSignName'].forEach(function (id) { var el = $(id); if (el) F.v[id] = el.value.trim(); });
   }
@@ -384,6 +395,9 @@
   function missingOne(x) {
     var s = x.s, m = [];
     if (!SH.tplOf(s)) return ['דגם'];
+    if (SH.isSpecial(s)) { // only the sketch, and every line of the checklist ticked
+      if (!((x.pad && !x.pad.empty()) || (x.sketch && x.sketch.data))) m.push('שרטוט ידני');
+      CHECK.forEach(function (k) { if (!(s.chk || {})[k[0]]) m.push('לסמן: ' + k[1]); }); return m; }
     [['h', 'גובה'], ['dx', 'X של הנקודה'], ['dy', 'Y של הנקודה']].forEach(function (f) { if (!/\d/.test(s[f[0]] || '')) m.push(f[1]); });
     var aw = autoWidths(s);
     var by = sidesOfPanels(s);
@@ -662,7 +676,7 @@
         : row('מידות', SH.dimsText(s));
       return '<div class="p-sh"><h2 class="p-sec">' + esc(s.room || 'מקלחון ' + (i + 1)) + ((dfp.rows[i] || {}).added ? ' · נוסף במדידה' : '') + '</h2><table class="p-kit"><tbody>' +
         row('דגם', s.struct || '') + row('צבע פרזול', SH.openTxt(s, 'finish') || SH.canon(s.finish)) + row('סוג זכוכית', SH.openTxt(s, 'glass') || SH.canon(s.glass)) +
-        row('עובי זכוכית', (s.thick || o.thick || '8') + ' מ"מ') + row('ציפוי ננו', SH.nanoName(s) || 'ללא') + sizes + row('מערכת הזזה', s.sys || '') + row('הערות למתקין', s.notes || '') + '</tbody></table>' +
+        (SH.isSpecial(s) ? row('', 'כל המידות והפרטים בשרטוט הידני') : row('עובי זכוכית', (s.thick || o.thick || '8') + ' מ"מ') + row('ציפוי ננו', SH.nanoName(s) || 'ללא')) + sizes + row('מערכת הזזה', s.sys || '') + row('הערות למתקין', s.notes || '') + '</tbody></table>' +
         // the parts table: no side names (Meir, 21/12/2026), the hardware one item to a line in a wide column
         (SH.panels(s).length ? '<table class="p-kit p-parts"><colgroup><col style="width:6%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:33%"></colgroup>' +
           '<thead><tr><th>חלק</th><th>סוג</th><th>רוחב</th><th>גובה</th><th>ידית / כיוון</th><th>שיפוע</th><th>חיתוך</th><th>פרזול</th></tr></thead><tbody>' + SH.panels(s).map(function (p) {

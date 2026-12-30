@@ -52,7 +52,7 @@
   function catalog() {
     var P = { S: 'קבוע', D: 'דלת', L: 'נגררת' };
     function part(p) { return P[p.t] + (p.t === 'D' ? (p.hm ? ' הרמוניקה' : '') + ' ידית ' + (p.hr ? 'ימין' : 'שמאל') : p.t === 'L' ? ' ' + (p.hr ? 'ימינה' : 'שמאלה') : ''); }
-    return SH.TPL.map(function (t) {
+    return SH.TPL.filter(function (t) { return !t.special; }).map(function (t) {
       return 'MTI-' + t.k + ' · ' + t.g + ' · ' + t.n + ' · ' + [t.l ? 'צד שמאל: ' + t.l.map(part).join(', ') : '', 'חזית: ' + t.b.map(part).join(', '), t.r ? 'צד ימין: ' + t.r.map(part).join(', ') : ''].filter(Boolean).join(' | ');
     }).join('\n');
   }

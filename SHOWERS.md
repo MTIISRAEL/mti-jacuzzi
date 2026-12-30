@@ -421,3 +421,7 @@
 
 ## A single glass held on one wall (Meir, 30/12/2026)
 - MTI-720 (and 719 WALK-IN, 761 bath screen) is one fixed glass held on ONE wall, its other end free: clamps on the wall edge only, the support bar leaning to that wall, the red dot at the free end. As written it is held on the left wall; "הפוך" holds it on the right. The top view leaves the free side open (no wall there).
+
+## Special model: the hand sketch only (Meir, 30/12/2026)
+- The model list ends with "דגם מיוחד, לפי שרטוט ידני" (tpl 'special'). Chosen, there is no other data: no glass / finish / thickness / nano fields, no mirror, no X/Y/H, no panels, no top view or elevation, no conversion. The sketch pad opens by itself; everything is written on it.
+- Instead, a checklist of what the form would have asked (height, widths, wall slopes, hinges / clamps / bars, door opening and handles, cuts, glass type / thickness / nano, finish, toilet / cabinet distances and depths). The measurement cannot be finished until the sketch is drawn and every line is ticked (s.chk). The printed form says everything is on the sketch and prints the sketch.
