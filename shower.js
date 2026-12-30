@@ -480,7 +480,8 @@
       var tx0 = strict ? nums(s.dx)[0] : dt.x - cB, ty0 = strict ? nums(s.dy)[0] : dt.y - cS;
       text((wx + cx) / 2, cy - fs * 0.45, 'X ' + (tx0 || '?') + (tx0 && cB ? ' +' + cB : ''), 'red', fs * 0.75);
       grow(cx + (dt.dir === 'L' ? fs * 3 : -fs * 3), cy / 2);
-      out.push('<text x="' + r(cx + (dt.dir === 'L' ? fs * 0.3 : -fs * 0.3)) + '" y="' + r(cy / 2) + '" font-size="' + r(fs * 0.75) + '" text-anchor="' + (dt.dir === 'L' ? 'start' : 'end') + '" class="red">Y ' + (ty0 || '?') + (ty0 && cS ? ' +' + cS : '') + '</text>');
+      // left to right whatever the page's direction: on a Hebrew page "start" flipped it onto the glass letter (Meir, 30/12/2026)
+      out.push('<text x="' + r(cx + (dt.dir === 'L' ? fs * 0.3 : -fs * 0.3)) + '" y="' + r(cy / 2) + '" font-size="' + r(fs * 0.75) + '" text-anchor="' + (dt.dir === 'L' ? 'start' : 'end') + '" direction="ltr" class="red">Y ' + (ty0 || '?') + (ty0 && cS ? ' +' + cS : '') + '</text>');
       out.push('<circle cx="' + r(cx) + '" cy="' + r(cy) + '" r="' + r(S * 0.02) + '" class="pr"/>');
     }
     var pad = fs * 0.5, vb = [box[0] - pad, box[1] - pad, box[2] - box[0] + pad * 2, box[3] - box[1] + pad * 2].map(r);
