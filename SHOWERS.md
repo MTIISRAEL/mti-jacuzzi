@@ -395,3 +395,7 @@
 
 ## Installer notes (Meir, 30/12/2026)
 - The shower's notes field is "הערות למתקין": a note for the installer only. It never changes the measurement, the sketch conversion, the top view or the elevation; it is no longer sent with a sketch to be converted. Printed and shown as "הערות למתקין".
+
+## The pad on request, and the wall slope required (Meir, 30/12/2026)
+- The squared sketch pad no longer opens by itself: a "✏️ שרטוט ידני" button opens it. A shower that already has a sketch or a conversion shows it open. The installer notes stay in view either way.
+- Every glass with an edge against a wall must have its wall's slope before the measurement is finished (0 when the wall is level). The field sits in the glass's row, not under the extra options; its direction is the wall's side (asked only when both edges are against a wall). A correction after measuring asks for it too.

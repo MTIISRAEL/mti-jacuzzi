@@ -146,6 +146,9 @@
   // "המרה" when it is done (Meir, 28/12/2026). Until the conversion runs in the field, it marks the sketch as waiting to be converted.
   function sketchHtml(i) {
     var x = F.showers[i], s = x.s, tool = x.tool || 'pen', cv = s.conv || null;
+    // the squared pad opens only when the measurer asks for it (Meir, 30/12/2026); a shower with a sketch already shows it
+    if (!x.padOn && !x.sketch && !cv && !(x.pad && !x.pad.empty())) return '<div class="wf-sketch"><div class="row"><button class="btn" type="button" data-wfpadon="' + i + '">✏️ שרטוט ידני</button></div>' +
+      '<label class="wf-wide">הערות למתקין<textarea data-k="notes" rows="2">' + esc(s.notes || '') + '</textarea></label></div>';
     return '<div class="wf-sketch"><div class="wf-lbl">שרטוט ידני</div><div class="wf-pad big"><canvas width="1600" height="1280" data-pad="' + i + '"></canvas></div>' +
       '<div class="row wf-padtools"><button class="btn small' + (tool === 'pen' ? ' primary' : '') + '" type="button" data-wftool="pen" data-i="' + i + '">✏️ עט</button>' +
       '<button class="btn small' + (tool === 'erase' ? ' primary' : '') + '" type="button" data-wftool="erase" data-i="' + i + '">מחק</button>' +
@@ -194,14 +197,19 @@
     var sl = ps.filter(function (p) { return p.t === 'L'; }).length, aw = autoWidths(s);
     return '<div class="wf-parts"><div class="wf-lbl">חלקים</div>' +
       (sl ? '<div class="who">חפיפה ' + SH.SLIDE_OVERLAP + ' מ"מ לכל דלת נגררת</div>' : '') + '<div class="wf-prow3">' + ps.map(function (p) {
-      var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || pv.sl || pv.cw || pv.ch || pv.cs || pv.cn || pv.ft || pv.fb || pv.hh;
+      // a glass against a wall must have its wall's slope, 0 when the wall is level (Meir, 30/12/2026): the field is out in its row,
+      // its direction is the wall's side (asked only when both edges are against a wall)
+      var we = p.le === 'wall' ? 'L' : p.re === 'wall' ? 'R' : '', w2 = p.le === 'wall' && p.re === 'wall';
+      var pv = (s.pv || [])[p.i] || {}, open = x.adv[p.i] || (!we && pv.sl) || pv.cw || pv.ch || pv.cs || pv.cn || pv.ft || pv.fb || pv.hh;
       return '<div class="wf-panel' + (p.t !== 'S' ? ' door' : '') + '"><div class="wf-prow"><b class="wf-let">' + p.letter + '</b><span>' + SH.sideName(p.side) + ' · ' + SH.PART[p.t] + (p.t !== 'S' ? ' · ' + SH.handleText(p) : '') + '</span>' +
         // every size is typed by the measurer: nothing is filled in or suggested (Meir, 14/12/2026)
         (p.i in aw ? '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" data-auto="1" class="wf-auto' + (aw[p.i] < 0 ? ' bad' : '') + '" dir="ltr" readonly tabindex="-1" value="' + (aw[p.i] > 0 ? aw[p.i] : '') + '"></label>'
           : '<label>רוחב (מ"מ)<input data-pv="' + p.i + ':w" dir="ltr" inputmode="numeric" required value="' + esc(pv.w || '') + '"></label>') +
         (!pv.h && hAuto(s, p) ? '<label>גובה (מ"מ)<input data-pv="' + p.i + ':h" data-auto="1" class="wf-hauto" dir="ltr" inputmode="numeric" required value="' + hAuto(s, p) + '"></label>'
           : '<label>גובה (מ"מ)<input data-pv="' + p.i + ':h" dir="ltr" inputmode="numeric" required value="' + esc(pv.h || '') + '"></label>') +
-        '<button class="btn small" type="button" data-pvadv="' + p.i + '">' + (open ? 'הסתרה' : 'שיפוע / חיתוך / מיקום ' + (p.t === 'S' ? 'זוויות' : p.t === 'D' ? 'צירים וידית' : 'ידית')) + '</button></div>' +
+        (we ? '<label>שיפוע הקיר (מ"מ, 0 = פלס)<input data-pv="' + p.i + ':sl" type="number" step="1" dir="ltr" required value="' + esc(pv.sl != null ? pv.sl : '') + '"></label>' +
+          (w2 ? '<label>כיוון השיפוע<select data-pv="' + p.i + ':sd">' + SH.pairOpts(SH.DIRS, pv.sd || 'L') + '</select></label>' : '<select data-pv="' + p.i + ':sd" hidden><option value="' + we + '" selected></option></select>') : '') +
+        '<button class="btn small" type="button" data-pvadv="' + p.i + '">' + (open ? 'הסתרה' : (we ? 'חיתוך / מיקום ' : 'שיפוע / חיתוך / מיקום ') + (p.t === 'S' ? 'זוויות' : p.t === 'D' ? 'צירים וידית' : 'ידית')) + '</button></div>' +
         // the hardware Shira adds by hand in the Designer
         (p.t === 'D' || p.t === 'L' ? '<div class="wf-prow wf-hw"><label>ידית<select data-pv="' + p.i + ':hd">' + SH.pairOpts(SH.HANDLES, pv.hd || 'b') + '</select></label>' +
             // the hinges on the other edge of the same model (Meir, 28/12/2026), e.g. the door of MTI-743 hung on the side glass at the corner
@@ -211,8 +219,8 @@
             '<label>מתלה מגבת<select data-pv="' + p.i + ':tw"><option value="">בלי</option><option value="1"' + (pv.tw === '1' ? ' selected' : '') + '>יש מתלה מגבת</option></select></label></div>' : '') +
         (open ? '<div class="wf-grid wf-adv">' +
           // the slope in one field, signed (-2): a number field, so the tablet opens its number pad with the minus key (Meir, 28/12/2026)
-          '<label>שיפוע הקיר (מ"מ, למשל 2 או -2)<input data-pv="' + p.i + ':sl" type="number" step="1" dir="ltr" value="' + esc(pv.sl || '') + '"></label>' +
-          '<label>כיוון השיפוע<select data-pv="' + p.i + ':sd">' + SH.pairOpts(SH.DIRS, pv.sd || 'L') + '</select></label>' +
+          (we ? '' : '<label>שיפוע הקיר (מ"מ, למשל 2 או -2)<input data-pv="' + p.i + ':sl" type="number" step="1" dir="ltr" value="' + esc(pv.sl || '') + '"></label>' +
+          '<label>כיוון השיפוע<select data-pv="' + p.i + ':sd">' + SH.pairOpts(SH.DIRS, pv.sd || 'L') + '</select></label>') +
           '<label>חיתוך: רוחב (מ"מ, מתווסף לזכוכית)<input data-pv="' + p.i + ':cw" dir="ltr" inputmode="numeric" value="' + esc(pv.cw || '') + '"></label>' +
           '<label>חיתוך: גובה (מ"מ)<input data-pv="' + p.i + ':ch" dir="ltr" inputmode="numeric" value="' + esc(pv.ch || '') + '"></label>' +
           '<label>חיתוך: מרחק מלמטה (מ"מ)<input data-pv="' + p.i + ':cy" dir="ltr" inputmode="numeric" value="' + esc(pv.cy || '') + '"></label>' +
@@ -375,7 +383,8 @@
       if (hp) { if (open.length) m.push('רוחב ' + open.map(function (p) { return p.letter; }).join(', ')); return; } // the harmonica leaves split the rest
       if (open.length > 1) m.push('רוחב ' + open.slice(0, -1).map(function (p) { return p.letter; }).join(', ') + ' (חסרות ' + (open.length - 1) + ' מתוך ' + open.map(function (p) { return p.letter; }).join('/') + ')'); });
     sideBad(s).forEach(function (k) { m.push('הרוחבים ב' + SH.sideName(k) + ' לא מסתכמים למידה הכללית'); });
-    SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (aw[p.i] < 0) m.push('הרוחבים ב' + SH.sideName(p.side) + ' גדולים מהמידה הכללית'); if (!/\d/.test(v.h || '') && !hAuto(s, p)) m.push('גובה ' + p.letter); });
+    SH.panels(s).forEach(function (p) { var v = (s.pv || [])[p.i] || {}; if (aw[p.i] < 0) m.push('הרוחבים ב' + SH.sideName(p.side) + ' גדולים מהמידה הכללית'); if (!/\d/.test(v.h || '') && !hAuto(s, p)) m.push('גובה ' + p.letter);
+      if ((p.le === 'wall' || p.re === 'wall') && !/\d/.test(v.sl || '')) m.push('שיפוע הקיר ' + p.letter + ' (0 אם פלס)'); });
     return m;
   }
   function missing() {
@@ -441,7 +450,8 @@
     if (d.wfadd) { readFields(); F.showers.push({ s: {}, sketch: null, photos: [], open: true }); draw(); box().lastElementChild && setTimeout(function () { var secs = box().querySelectorAll('.wf-sh'); secs[secs.length - 1].scrollIntoView({ behavior: 'smooth' }); }, 50); return; }
     if (d.wfdel) { var i = +d.wfdel; SH.ctx().ask('להסיר את מקלחון ' + (i + 1) + '?', '', 'כן, להסיר', true).then(function (ok) { if (!ok) return; readFields(); F.showers.splice(i, 1); if (!F.showers.length) F.showers.push({ s: {}, sketch: null, photos: [] }); draw(true); changed(); }); return; }
     if (d.pvadv) { readFields(); var xs = F.showers[+b.closest('.wf-sh').dataset.i]; xs.adv = xs.adv || {}; var pv0 = (xs.s.pv || [])[+d.pvadv] || {};
-      xs.adv[+d.pvadv] = !(xs.adv[+d.pvadv] || pv0.sl || pv0.cw || pv0.ch || pv0.cs || pv0.cn || pv0.ft || pv0.fb || pv0.hh); if (!xs.adv[+d.pvadv] && pv0) { delete pv0.sl; delete pv0.cw; delete pv0.ch; delete pv0.cy; delete pv0.cs; delete pv0.cn; delete pv0.ft; delete pv0.fb; delete pv0.hh; } draw(); return; }
+      var pp0 = SH.panels(xs.s)[+d.pvadv] || {}, wl0 = pp0.le === 'wall' || pp0.re === 'wall'; // the wall's slope is out in the row: kept
+      xs.adv[+d.pvadv] = !(xs.adv[+d.pvadv] || (!wl0 && pv0.sl) || pv0.cw || pv0.ch || pv0.cs || pv0.cn || pv0.ft || pv0.fb || pv0.hh); if (!xs.adv[+d.pvadv] && pv0) { if (!wl0) delete pv0.sl; delete pv0.cw; delete pv0.ch; delete pv0.cy; delete pv0.cs; delete pv0.cn; delete pv0.ft; delete pv0.fb; delete pv0.hh; } draw(); return; }
     if (d.wfpadon) { readFields(); F.showers[+d.wfpadon].padOn = true; draw(); return; }
     if (d.wftool) { var xt = F.showers[+d.i]; xt.tool = d.wftool; if (xt.pad) xt.pad.mode = d.wftool;
       b.parentNode.querySelectorAll('[data-wftool]').forEach(function (q) { q.classList.toggle('primary', q.dataset.wftool === d.wftool); }); return; }
