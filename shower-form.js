@@ -137,7 +137,9 @@
       // the order on the tablet (Meir, 14/12/2026): the drawings, then the red dot, then the panels A B C
       dotHtml(i) + partsHtml(i) +
       '<div class="wf-lbl">תמונות מהשטח (עד ' + MAX_PHOTOS + ')</div><div class="wf-photos" data-photos="' + i + '">' + photosHtml(i) + '</div>' +
-      '<label class="wf-file btn">📷 צילום / הוספת תמונה<input type="file" accept="image/*" capture="environment" multiple data-wfphoto="' + i + '" hidden></label>' +
+      // two buttons: on the tablet "capture" opens the camera only, so the gallery needs its own (Meir, 30/12/2026)
+      '<div class="row"><label class="wf-file btn">📷 צילום<input type="file" accept="image/*" capture="environment" data-wfphoto="' + i + '" hidden></label>' +
+      '<label class="wf-file btn">🖼️ הוספה מהגלריה<input type="file" accept="image/*" multiple data-wfphoto="' + i + '" hidden></label></div>' +
       orderedHtml(i) + '</div></section>';
   }
   // the hand sketch on squared paper, big for the tablet (Galaxy Tab S9), with a pen and an eraser; the notes under it, and
@@ -405,6 +407,17 @@
     setOpen(o.id); b.innerHTML = ''; draw(); b.scrollTop = 0;
     if (F.restored) msg('הוחזרו השינויים שנשמרו בטאבלט (' + F.restored + ').');
   }
+  // A photo taken from the form is also kept on the tablet, as the camera took it (Meir, 30/12/2026). A web page cannot write to the
+  // gallery itself, so the photo is downloaded: Android files it in Downloads, which the gallery shows as its own album.
+  function keepCopy(file, s) {
+    try {
+      var d = new Date(), t = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '-' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2) + ('0' + d.getSeconds()).slice(-2);
+      var who = [F && F.o && F.o.customer, s && s.room].filter(Boolean).join(' ').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40);
+      var a = document.createElement('a'), u = URL.createObjectURL(file);
+      a.href = u; a.download = 'MTI ' + (who ? who + ' ' : '') + t + '.jpg'; a.hidden = true; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
+    } catch (e) {}
+  }
   function onFormChange(ev) {
     if (ev.target.closest('[data-k="glass"],[data-k="finish"],[data-pv$=":hf"]')) { readFields(); draw(); return; } // weighing up: show the choices
     var st = ev.target.closest('[data-k="tpl"],[data-k="mir"]');
@@ -415,6 +428,7 @@
     var i = +inp.dataset.wfphoto, x = F.showers[i], files = Array.prototype.slice.call(inp.files || [], 0, MAX_PHOTOS - x.photos.length);
     if (!files.length) { msg('אפשר עד ' + MAX_PHOTOS + ' תמונות למקלחון.'); return; }
     msg('מכין תמונות…');
+    if (inp.hasAttribute('capture')) files.forEach(function (f) { keepCopy(f, x.s); }); // a photo taken here goes to the tablet's gallery too
     Promise.all(files.map(function (f) { return shrink(f, 1280, 0.7); })).then(function (ds) { readFields(); ds.forEach(function (d) { x.photos.push({ data: d, isNew: true }); }); draw(); msg(''); }, function () { msg('תמונה לא נטענה. נסו שוב.'); });
   }
   function onFormClick(ev) {

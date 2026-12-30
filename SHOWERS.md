@@ -388,3 +388,7 @@
   - the wall above the stage (pv sl, as before): written at the top corner on the wall side, measured from the stage's top.
 - The cut's width (the stage's depth) is measured at the stage's top. The glass width = floor + cut + the front-face slope; the top width adds the wall slope.
 - The elevation draws the stage's slopes larger than they are, with the signed number beside each; the form has two more fields by the cut; the printed parts table and the change notes name them.
+
+## Photos on the tablet (Meir, 30/12/2026)
+- Two buttons: "צילום" (the camera) and "הוספה מהגלריה" (several at once). With capture on the input the tablet opened only the camera.
+- A photo taken from the form is also kept on the tablet as the camera took it: it is downloaded (a page cannot write to the gallery), so it lands in Downloads, which the gallery shows as an album. Named "MTI <customer> <room> <date-time>.jpg". Chrome may ask once to allow several downloads from the site.
