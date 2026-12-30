@@ -161,7 +161,7 @@
         var hr = (p.t === 'D' || p.t === 'L') && v.hf === '1' ? !p.hr : !!p.hr;
         out.push({ i: i, letter: LET[i], side: k, t: p.t, hr: hr, hf: v.hf === '1', hm: !!p.hm, w: fw ? fw + add : 0, fw: fw, manual: !!w, h: nums(v.h)[0] || (h ? (p.t === 'S' ? h : h - 15) : 0), hManual: !!nums(v.h)[0],
           sl: nums(v.sl)[0] || 0, sd: v.sd || 'L', cw: nums(v.cw)[0] || 0, ch: nums(v.ch)[0] || 0, cy: nums(v.cy)[0] || 0, cd: v.cd || 'L', cs: nums(v.cy)[0] ? 0 : nums(v.cs)[0] || 0, cn: nums(v.cy)[0] ? 0 : nums(v.cn)[0] || 0,
-          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', op: p.t === 'D' && !p.hm ? (OPENS[v.op] ? v.op : 'b90') : '', // not chosen: out and in, 90° (Meir, 30/12/2026) tw: p.t === 'S' && v.tw === '1', ft: nums(v.ft)[0] || 0, fb: nums(v.fb)[0] || 0, hh: p.t === 'D' || p.t === 'L' ? nums(v.hh)[0] || 0 : 0, cl: cl, ct: /^180[tb]?$/.test(v.cl || '') ? v.cl : '', le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
+          hd: p.t === 'D' || p.t === 'L' ? v.hd || 'b' : '', op: p.t === 'D' && !p.hm ? (OPENS[v.op] ? v.op : 'b90') : '', tw: p.t === 'S' && v.tw === '1', ft: nums(v.ft)[0] || 0, fb: nums(v.fb)[0] || 0, hh: p.t === 'D' || p.t === 'L' ? nums(v.hh)[0] || 0 : 0, cl: cl, ct: /^180[tb]?$/.test(v.cl || '') ? v.cl : '', le: le, re: re, sb: p.t === 'S' ? (v.sb === 'none' ? '' : v.sb || 'w45') : '' }); // every fixed glass gets a diagonal support bar unless the measurer changes it (Meir, 21/12/2026)
         i++;
       });
     });
