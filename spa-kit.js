@@ -100,8 +100,8 @@ window.SpaKit = (function () {
     if (!lines.length) return lines;
     if (!qty(lines, '48670')) add(lines, '48670', 1);                                   // the 5" light, always
     if (FLOAT_SKIM.indexOf(o.model) > -1 && !qty(lines, '49000') && !qty(lines, '49001')) { add(lines, '49000', 1); if (!qty(lines, '49091')) add(lines, '49091', 1); } // the ML swap below makes it light grey
-    if (has(lines, TWO)) { var p15 = has(lines, P15); lines = lines.filter(function (l) { return CIRC.indexOf(l.sku) < 0 && (p15 || l.sku !== '49115'); }); } // two-speed = it is the circulation
-    else if (qty(lines, '49115') && !has(lines, CIRC)) add(lines, size(o) && size(o) <= 230 ? '40490' : '40075', 1); // a 1.5" suction needs its filter motor
+    if (has(lines, TWO)) { var p15 = has(lines, P15); lines = lines.filter(function (l) { return CIRC.indexOf(l.sku) < 0 && (p15 || (l.sku !== '49115' && l.sku !== '49111')); }); } // two-speed = it is the circulation
+    else if (qty(lines, '49115') + qty(lines, '49111') && !has(lines, CIRC)) add(lines, size(o) && size(o) <= 230 ? '40490' : '40075', 1); // a 1.5" suction needs its filter motor
     if (o.ozone || ozoneStd(o)) { add(lines, '49215', 1); add(lines, '49216', 1); add(lines, '43582', 1); }
     if (o.uv) add(lines, '49214', 1);
     if (o.wifi) add(lines, '60008', 1);
@@ -117,7 +117,7 @@ window.SpaKit = (function () {
     if (!key) w.push('אין קיט בסיס לדגם וברמה האלה. בוחרים קיט בסיס מהרשימה, או בונים ידנית.');
     lines.forEach(function (l) { var s = SLOT[l.sku]; if (!s) return; jets += +l.q || 0; if (s[1][0] === 'r') rot += +l.q || 0; });
     if (jets && (rot / jets < 0.2 || rot / jets > 0.3)) w.push('ג\'טים מסתובבים: ' + rot + ' מתוך ' + jets + ' (' + Math.round(rot / jets * 100) + '%). הכלל: 20%–30%.');
-    var circ = has(lines, CIRC), s15 = qty(lines, '49115');
+    var circ = has(lines, CIRC), s15 = qty(lines, '49115') + qty(lines, '49111');
     if (has(lines, TWO) && (circ || (s15 && !has(lines, P15)))) w.push('יש מנוע 2 מהירויות יחד עם ' + (circ ? 'מנוע סינון' : 'יניקה 1.5"') + '. זה או זה: במנוע 2 מהירויות המהירות הנמוכה היא הסרקולציה.');
     else {
     if (s15 && !circ && !has(lines, P15)) w.push('יש יניקה 1.5" בלי מנוע סינון.');
