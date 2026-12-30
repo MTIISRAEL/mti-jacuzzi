@@ -400,3 +400,7 @@
 - The squared sketch pad no longer opens by itself: a "✏️ שרטוט ידני" button opens it. A shower that already has a sketch or a conversion shows it open. The installer notes stay in view either way.
 - Every glass with an edge against a wall must have its wall's slope before the measurement is finished (0 when the wall is level). The field sits in the glass's row, not under the extra options; its direction is the wall's side (asked only when both edges are against a wall). A correction after measuring asks for it too.
 - One button, "✏️ שרטוט ידני", opens and closes the pad (Meir, 30/12/2026: no separate close button): closing and keeps what was drawn (the button then reads "✏️ שרטוט ידני (יש שרטוט)"); the drawing is saved with the form even while the pad is closed.
+
+## Glass thickness per shower (Meir, 30/12/2026)
+- The thickness is a field of each shower (s.thick), next to the glass type, in the measuring form and in the office's order rows; the order-wide field is gone. An order from before gives its one thickness (o.thick) to each shower when opened. o.thick is kept as the first shower's, for older screens.
+- The printed form shows it per shower; the customer's page, the card line and the change notes too; the catalog price comparison uses each shower's own thickness.

@@ -128,6 +128,7 @@
       '<label>חדר<input data-k="room" value="' + esc(s.room) + '" placeholder="למשל: הורים"></label>' +
       SH.sizeFields(s, 'data-k') +
       choiceHtml(s, 'finish', 'צבע פרזול', SH.FINISH) + choiceHtml(s, 'glass', 'סוג זכוכית', SH.GLASS) +
+      '<label>עובי זכוכית<select data-k="thick">' + opts(SH.THICK, s.thick || F.o.thick || '8') + '</select></label>' +
       '<label>ציפוי ננו<select data-k="nano">' + SH.pairOpts(SH.NANO, SH.nanoOf(s)) + '</select></label></div>' +
       sketchHtml(i) +
       '<div class="wf-unit" data-unit="' + i + '"' + (SH.unitWarn(s) ? '' : ' hidden') + '>' + esc(SH.unitWarn(s)) + '</div>' +
@@ -274,7 +275,8 @@
     var o = F.o, m = o.measure || {}, sg = o.sign || {}, r = o.result || {};
     var h = '<div class="wrap wf' + (F.check ? ' check' : '') + '"><div class="wf-top"><h1>טופס מדידה</h1><span id="wfAuto" class="who wf-autosave"></span><button class="btn" type="button" data-wfclose="1">סגירה</button></div>' +
       '<div class="wf-card"><div class="wf-title">' + esc([o.store, o.customer].filter(Boolean).join(' - ')) + '</div><div class="wf-count">' + (F.showers.length === 1 ? 'מקלחון אחד למדידה' : F.showers.length + ' מקלחונים למדידה') + '</div><div class="who">' + esc([o.address, o.city].filter(Boolean).join(', ')) + (o.phone ? ' · ' + esc(o.phone) : '') + (o.num ? ' · הזמנה ' + esc(o.num) : '') + '</div>' +
-      '<div class="wf-grid"><label>עובי זכוכית<select id="wfThick">' + opts(SH.THICK, fv('wfThick', o.thick || '8')) + '</select></label><label>תאריך המדידה<input type="date" id="wfDate" value="' + esc(fv('wfDate', m.date || today())) + '"></label></div></div>';
+      // the glass thickness is per shower, by its glass type (Meir, 30/12/2026), not for the whole order
+      '<div class="wf-grid"><label>תאריך המדידה<input type="date" id="wfDate" value="' + esc(fv('wfDate', m.date || today())) + '"></label></div></div>';
     h += F.showers.map(function (x, i) { return showerBlock(i); }).join('') + '<div class="row"><button class="btn" type="button" data-wfadd="1">+ עוד מקלחון</button></div>';
     h += '<section class="wf-card"><h3>שינוי לעומת ההזמנה</h3><div class="wf-grid">' +
       '<label>יש שינוי לעומת ההזמנה?<select id="wfChg">' + opts([['no', 'לא, הכול כמו בהזמנה'], ['yes', 'כן, יש שינוי']], fv('wfChg', r.changes ? 'yes' : 'no')) + '</select></label>' +
@@ -410,7 +412,7 @@
     F.showers = list.map(function (s, si) { s = Object.assign({}, s); if (Array.isArray(s.pv)) s.pv = s.pv.map(function (v) { v = Object.assign({}, v); if (v.wa) { delete v.w; delete v.wa; }
         // a shower measured before 28/12/2026: its width with a bottom cut was the whole glass, the form now takes the floor
         if (!s.fl && v.w && +v.cw && +v.ch && !+v.cy) v.w = String(Math.max(0, parseInt(v.w, 10) - parseInt(v.cw, 10))); return v; }); if (si >= nMeas) ['bw', 'd', 'h', 'dx', 'dy', 'w', 'lw', 'rw', 'pv'].forEach(function (k) { delete s[k]; });
-      unpackChoice(s);
+      unpackChoice(s); if (!s.thick) s.thick = o.thick || '8'; // an order from before: its one thickness
       return { oi: o.showers && o.showers.length ? si : null, s: s, sketch: s.sketch ? { id: s.sketch, data: F.byId[s.sketch] } : null, photos: (s.photos || []).filter(function (id) { return F.byId[id]; }).map(function (id) { return { id: id, data: F.byId[id] }; }) }; });
     F.v = {}; A = { tLocal: null, tCloud: null, busy: false, dirty: false, local: '', cloud: '' };
     var kept = await lget(o.id), cloudAt = o.form && o.form.at ? new Date(o.form.at).getTime() : 0;
@@ -529,10 +531,10 @@
       ordered.forEach(function (a, k) { if (ois.indexOf(k) < 0 && a) gone.push('מקלחון ' + (k + 1) + (a.room ? ' (' + a.room + ')' : '') + ' ירד'); });
       var moved = gone.length || ois.some(function (k, i) { return k != null && k !== i; });
       if (moved) ordered = ois.map(function (k) { return k != null ? ordered[k] || null : null; });
-      var df = SH.diffShowers(ordered, showers, v.wfThick || o.thick || '8');
+      var df = SH.diffShowers(ordered, showers, o.thick || '8');
       if (gone.length) { df.material = true; df.lines = gone.concat(df.lines); }
       var chg = v.wfChg === 'yes' || df.material, note = [v.wfChg === 'yes' ? (v.wfChgNote || '') : '', df.material ? 'מול מה שהחנות מכרה: ' + df.lines.join('; ') : ''].filter(Boolean).join(' · ').slice(0, 800);
-      var u = { showers: showers, thick: v.wfThick || o.thick || '8', measure: m,
+      var u = { showers: showers, thick: (showers[0] || {}).thick || o.thick || '8', measure: m, // the order's: the first shower's, for older screens
         result: { at: now, byName: by, changes: chg, changesNote: chg ? note : '', notClosed: nc, notClosedNote: nc ? (v.wfNcNote || '').slice(0, 500) : '',
           changesAck: o.result && o.result.changesAck && o.result.changesNote === note ? o.result.changesAck : null },
         form: { at: now, by: me.email, byName: by, draft: mode === 'draft', n: showers.length } };
@@ -586,7 +588,7 @@
   function approvalDoc(o, u, sketches, now) {
     var room = 800000, pics = []; sketches.forEach(function (x) { if (x.data && x.data.length < room) { pics.push(x); room -= x.data.length; } });
     return { orderId: o.id, status: 'pending', customer: o.customer || '', store: o.store || '', address: [o.address, o.city].filter(Boolean).join(', '), thick: u.thick, date: u.measure.date,
-      showers: u.showers.map(function (s) { var c = { nano: SH.nanoOf(s) }; ['room', 'struct', 'tpl', 'sys', 'lt', 'lw', 'bt', 'bw', 'rt', 'rw', 'd', 'w', 'h', 'dx', 'dy', 'dd', 'glass', 'finish', 'notes'].forEach(function (k) { c[k] = s[k] || ''; }); c.mir = !!s.mir; if (Array.isArray(s.pv) && s.pv.length) c.pv = s.pv; return c; }),
+      showers: u.showers.map(function (s) { var c = { nano: SH.nanoOf(s) }; ['room', 'thick', 'struct', 'tpl', 'sys', 'lt', 'lw', 'bt', 'bw', 'rt', 'rw', 'd', 'w', 'h', 'dx', 'dy', 'dd', 'glass', 'finish', 'notes'].forEach(function (k) { c[k] = s[k] || ''; }); c.mir = !!s.mir; if (Array.isArray(s.pv) && s.pv.length) c.pv = s.pv; return c; }),
       sketches: pics, terms: TERMS, declare: DECLARE, signer: u.wlink.signer, createdAt: now };
   }
 
@@ -603,7 +605,7 @@
     $('custSub').textContent = [d.customer, d.address, d.date ? 'נמדד ב-' + dmy(d.date) : ''].filter(Boolean).join(' · ');
     var sk = {}; (d.sketches || []).forEach(function (x) { sk[x.i] = x.data; });
     $('custSketch').innerHTML = '<div class="wrap">' + (d.showers || []).map(function (s, i) {
-      return '<div class="wf-card"><h3>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</h3><dl class="spec">' + [['מבנה', s.struct], ['מידות', SH.dimsText(s)], ['זכוכית', s.glass ? SH.canon(s.glass) + (d.thick ? ' · ' + d.thick + ' מ"מ' : '') : ''], ['פרזול', SH.canon(s.finish)], ['ציפוי ננו', SH.nanoName(s)], ['הערות למתקין', s.notes]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
+      return '<div class="wf-card"><h3>' + esc(s.room || 'מקלחון ' + (i + 1)) + '</h3><dl class="spec">' + [['מבנה', s.struct], ['מידות', SH.dimsText(s)], ['זכוכית', s.glass ? SH.canon(s.glass) + ((s.thick || d.thick) ? ' · ' + (s.thick || d.thick) + ' מ"מ' : '') : ''], ['פרזול', SH.canon(s.finish)], ['ציפוי ננו', SH.nanoName(s)], ['הערות למתקין', s.notes]].filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
         (SH.planSvg(s) ? '<div class="wf-plan">' + SH.planSvg(s) + '</div>' + SH.PLAN_LEGEND + '<div class="wf-plan">' + SH.elevSvg(s) + '</div>' : '') + (sk[i] ? '<img class="wf-skimg" src="' + sk[i] + '" alt="שרטוט">' : '') + '</div>';
     }).join('') + '<div class="wf-card"><h3>תנאים</h3><ol class="wf-terms">' + (d.terms || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><p class="wf-decl">' + esc(d.declare || '') + '</p></div></div>';
     var bx = $('custApprove'); bx.hidden = false;
@@ -646,7 +648,7 @@
     try { (await media(o).get()).docs.forEach(function (d) { by[d.id] = d.data().data; }); } catch (e) {}
     if (o.sign && o.sign.mode === 'link' && o.sign.token) { try { var s = await c.db.collection('wapprovals').doc(o.sign.token).get(); a = s.exists ? s.data() : null; } catch (e) {} }
     var m = o.measure || {}, sg = o.sign || {}, signer = (SIGNERS.find(function (x) { return x[0] === sg.signer; }) || [0, ''])[1];
-    var facts = [['לקוח', o.customer], ['חנות', o.store], ['הזמנה', o.num], ['טלפון', o.phone], ['כתובת', [o.address, o.city].filter(Boolean).join(', ')], ['תאריך מדידה', dmy(m.date)], ['מודד', (o.form && o.form.byName) || o.measurer], ['עובי זכוכית', o.thick ? o.thick + ' מ"מ' : '']].filter(function (f) { return f[1]; });
+    var facts = [['לקוח', o.customer], ['חנות', o.store], ['הזמנה', o.num], ['טלפון', o.phone], ['כתובת', [o.address, o.city].filter(Boolean).join(', ')], ['תאריך מדידה', dmy(m.date)], ['מודד', (o.form && o.form.byName) || o.measurer]].filter(function (f) { return f[1]; });
     var h = '<div class="p-head"><div><div class="p-brand">MTI</div><h1>טופס מדידה · מקלחונים</h1></div><div class="p-date">' + dmy(today()) + '</div></div>' +
       '<div class="p-facts">' + facts.map(function (f) { return '<div><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b></div>'; }).join('') + '</div>';
     var ord = (o.ordered && o.ordered.showers) || [], dfp = SH.diffShowers(o.ordered ? ord : null, o.showers || [], o.thick);
@@ -659,7 +661,7 @@
         : row('מידות', SH.dimsText(s));
       return '<div class="p-sh"><h2 class="p-sec">' + esc(s.room || 'מקלחון ' + (i + 1)) + ((dfp.rows[i] || {}).added ? ' · נוסף במדידה' : '') + '</h2><table class="p-kit"><tbody>' +
         row('דגם', s.struct || '') + row('צבע פרזול', SH.openTxt(s, 'finish') || SH.canon(s.finish)) + row('סוג זכוכית', SH.openTxt(s, 'glass') || SH.canon(s.glass)) +
-        row('ציפוי ננו', SH.nanoName(s) || 'ללא') + sizes + row('מערכת הזזה', s.sys || '') + row('הערות למתקין', s.notes || '') + '</tbody></table>' +
+        row('עובי זכוכית', (s.thick || o.thick || '8') + ' מ"מ') + row('ציפוי ננו', SH.nanoName(s) || 'ללא') + sizes + row('מערכת הזזה', s.sys || '') + row('הערות למתקין', s.notes || '') + '</tbody></table>' +
         // the parts table: no side names (Meir, 21/12/2026), the hardware one item to a line in a wide column
         (SH.panels(s).length ? '<table class="p-kit p-parts"><colgroup><col style="width:6%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:33%"></colgroup>' +
           '<thead><tr><th>חלק</th><th>סוג</th><th>רוחב</th><th>גובה</th><th>ידית / כיוון</th><th>שיפוע</th><th>חיתוך</th><th>פרזול</th></tr></thead><tbody>' + SH.panels(s).map(function (p) {

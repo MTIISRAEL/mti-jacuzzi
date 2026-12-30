@@ -262,7 +262,7 @@
   function openList(o) { var out = []; (o.showers || []).forEach(function (s, i) { ['glass', 'finish'].forEach(function (k) { var t = openTxt(s, k); if (t) out.push((s.room || 'מקלחון ' + (i + 1)) + ' · ' + t); }); }); return out; }
   function glassTxt(s) { return openTxt(s, 'glass') || canon(s.glass); }
   function finishTxt(s) { return openTxt(s, 'finish') || (s.finish ? 'פרזול ' + canon(s.finish) : ''); }
-  function shText(s) { return [s.struct, s.sys ? 'מערכת ' + s.sys : '', dimsText(s), glassTxt(s), finishTxt(s), nanoName(s)].filter(Boolean).join(' · '); }
+  function shText(s) { return [s.struct, s.sys ? 'מערכת ' + s.sys : '', dimsText(s), glassTxt(s), s.thick ? s.thick + ' מ"מ' : '', finishTxt(s), nanoName(s)].filter(Boolean).join(' · '); }
 
   // ---------- the top view, drawn like the Designer's (back wall on top, the front at the bottom) ----------
   // Hatched walls, glass panels with their letters, a door drawn open outwards with its swing, a sliding door with its arrow,
@@ -636,11 +636,15 @@
       '<label>חדר<input data-f="room" autocomplete="off" placeholder="למשל: הורים" value="' + esc(s.room) + '"></label>' +
       '<label>צבע פרזול' + (openTxt(s, 'finish') ? ' <b class="chip hold">' + esc(openTxt(s, 'finish').replace('פרזול: ', '')) + '</b>' : '') + '<select data-f="finish">' + keepOpts(FINISH, s.finish, 'בחירה') + '</select></label>' +
       '<label>סוג זכוכית' + (openTxt(s, 'glass') ? ' <b class="chip hold">' + esc(openTxt(s, 'glass').replace('זכוכית: ', '')) + '</b>' : '') + '<select data-f="glass">' + keepOpts(GLASS, s.glass, 'בחירה') + '</select></label>' +
+      // the thickness per shower (Meir, 30/12/2026); an order from before shows its one thickness
+      '<label>עובי זכוכית<select data-f="thick">' + pairOpts(THICK, s.thick || rowThick || '8') + '</select></label>' +
       '<label>ציפוי ננו<select data-f="nano">' + pairOpts(NANO, nanoOf(s)) + '</select></label>' +
       sizeFields(s, 'data-f') +
       '<button class="btn small danger" type="button" data-shdel="1">הסרה</button></div>';
   }
-  function rowsHtml(list) {
+  var rowThick = '';
+  function rowsHtml(list, thick) {
+    rowThick = thick || '';
     var real = !!(list && list.length); list = real ? list : [{}];
     return '<div class="shbox"><h3>המקלחונים בהזמנה</h3><div id="shRows">' + list.map(function (s, i) { return rowHtml(s, real ? i : null); }).join('') + '</div>' +
       '<div class="row"><button class="btn small" type="button" data-shadd="1">+ עוד מקלחון</button><span class="who">מה שידוע עכשיו: מבנה ומידות במ"מ, כמו ב-Designer. את המידות המדויקות המודד מוסיף במדידה.</span></div>' +
@@ -676,14 +680,14 @@
       h.fInp('nStore', 'חנות (לא חובה)', v('store')) + h.fInp('nCust', 'לקוח', v('customer')) +
       h.fInp('nPhone', 'טלפון הלקוח (נייד, 05XXXXXXXX)', v('phone'), ' inputmode="tel" dir="ltr" maxlength="16" placeholder="05XXXXXXXX"') +
       h.fInp('nCity', 'עיר', v('city')) + h.fInp('nAddr', 'כתובת (רחוב, קומה, דירה)', v('address')) + agentSel +
-      h.fSel('nThick', 'עובי זכוכית', THICK, v('thick') || '8') +
+      
       '<div class="shbox"><h3>המדידה</h3><div class="grid">' +
       h.fInp('nMDate', 'תאריך', m.date, ' type="date"') + h.fInp('nMTime', 'שעה (לא חובה, המודד מתאם)', m.time, ' type="time"') +
       // Eli measures almost always (Meir, 21/12/2026): a new order starts with him; the office can write someone else
       h.fInp('nMeasurer', 'מודד', o ? v('measurer') || '' : v('measurer') || DEFAULT_MEASURER) +
       h.fInp('nFee', 'דמי מדידה (₪)', m.fee != null && m.fee !== '' ? String(m.fee) : '150', ' inputmode="numeric"') + h.fSel('nCollect', 'גבייה', COLLECT, m.collect || 'eli') +
       '<label class="wide" for="nMNotes">הערות למודד (חניה, כניסה, מה לבדוק)<textarea id="nMNotes" rows="2">' + esc(m.notes || '') + '</textarea></label></div></div>' +
-      rowsHtml(v('showers'));
+      rowsHtml(v('showers'), v('thick'));
     // details that are filled in along the way; in a new order they come later, from the stage buttons
     if (o) x += '<div class="shbox"><h3>בהמשך הדרך</h3><div class="grid">' +
       h.fInp('nPdf', 'קישור לטופס המדידה (PDF)', v('measurePdf'), ' type="url" dir="ltr"') +
@@ -693,9 +697,10 @@
   }
   function formValues(val, o) {
     var fee = parseInt(val('nFee'), 10);
-    var d = { kind: 'shower', city: val('nCity'), address: val('nAddr'), thick: val('nThick'), measurer: val('nMeasurer'),
+    var d = { kind: 'shower', city: val('nCity'), address: val('nAddr'), measurer: val('nMeasurer'),
       measure: Object.assign({}, (o && o.measure) || {}, { date: val('nMDate'), time: val('nMTime'), fee: isNaN(fee) ? '' : fee, collect: val('nCollect') || 'eli', notes: val('nMNotes').slice(0, 500) }),
       showers: readRows(document.getElementById('shRows')) };
+    d.thick = (d.showers[0] || {}).thick || '8';
     if (o) {
       // the office's rows hold only what the order form shows: keep everything the measurer recorded (panels, red dot, photos…)
       // each row with its own saved shower (by data-oi), not by position: removing the 2nd of 4 must not move the 3rd's measurement
@@ -786,7 +791,7 @@
       if (a.glass && !b.glassOpen && canon(a.glass) !== canon(b.glass)) row.why.push('זכוכית ' + canon(a.glass) + ' ← ' + (canon(b.glass) || 'ריק'));
       if (a.finish && !b.finishOpen && canon(a.finish) !== canon(b.finish)) row.why.push('פרזול ' + canon(a.finish) + ' ← ' + (canon(b.finish) || 'ריק'));
       if (nanoOf(a) !== nanoOf(b)) row.why.push('ננו: ' + (nanoName(a) || 'ללא') + ' ← ' + (nanoName(b) || 'ללא'));
-      var pa = priceOf(a, thick), pb = priceOf(b, thick); row.pa = pa; row.pb = pb;
+      var pa = priceOf(a, a.thick || thick), pb = priceOf(b, b.thick || thick); row.pa = pa; row.pb = pb;
       if (pa && pb) {
         if (pa.w1 && pb.w1 && pa.w1 !== pb.w1) row.why.push('רוחב בקטלוג ' + pa.w1 + ' ← ' + pb.w1);
         if (pa.w2 && pb.w2 && pa.w2 !== pb.w2) row.why.push('עומק בקטלוג ' + pa.w2 + ' ← ' + pb.w2);
@@ -817,7 +822,7 @@
       var f = [];
       if (tplName(x) !== tplName(y)) f.push('דגם ' + (tplName(x) || '—') + ' ← ' + (tplName(y) || '—'));
       [['dx', 'X'], ['dy', 'Y'], ['h', 'H']].forEach(function (k) { if (String(x[k[0]] || '') !== String(y[k[0]] || '')) f.push(k[1] + ' ' + (x[k[0]] || '—') + ' ← ' + (y[k[0]] || '—')); });
-      [['זכוכית', glassTxt], ['פרזול', finishTxt], ['ננו', nanoName]].forEach(function (k) { var u = k[1](x) || '—', v = k[1](y) || '—'; if (u !== v) f.push(k[0] + ': ' + u.replace(/^פרזול /, '') + ' ← ' + v.replace(/^פרזול /, '')); });
+      [['זכוכית', glassTxt], ['עובי', function (z) { return z.thick ? z.thick + ' מ"מ' : ''; }], ['פרזול', finishTxt], ['ננו', nanoName]].forEach(function (k) { var u = k[1](x) || '—', v = k[1](y) || '—'; if (u !== v) f.push(k[0] + ': ' + u.replace(/^פרזול /, '') + ' ← ' + v.replace(/^פרזול /, '')); });
       var pa = panels(x), pb = panels(y);
       pb.forEach(function (q, j) { var p = pa[j]; if (!p) return;
         var A = panelText(p).split(' · ').slice(1), B = panelText(q).split(' · ').slice(1);
@@ -844,7 +849,7 @@
   function openReqs(o) { return (o.chgReqs || []).filter(function (r) { return !r.done; }).length; }
   // one shower's line on the card: the measurement only
   function shLine(s) {
-    return [s.struct, dimsText(s), s.tpl && (s.dx || s.dy) ? 'נקודה אדומה: ' + dotText(s) : '', glassTxt(s), finishTxt(s), nanoName(s)].filter(Boolean).map(esc).join(' · ');
+    return [s.struct, dimsText(s), s.tpl && (s.dx || s.dy) ? 'נקודה אדומה: ' + dotText(s) : '', glassTxt(s), s.thick ? s.thick + ' מ"מ' : '', finishTxt(s), nanoName(s)].filter(Boolean).map(esc).join(' · ');
   }
   // the card's separate box: what the store sold, and what it comes to by the catalog against the measurement
   function orderBox(o) {
@@ -893,7 +898,7 @@
     var g = o.glass || {}, ins = o.inst || {}, m = o.measure || {}, r = o.result || {};
     var rows = [['לקוח', o.customer], ['חנות', o.store], ['טלפון', o.phone], ['כתובת', [o.address, o.city].filter(Boolean).join(', ')],
       ['מדידה', [when(m), o.measurer].filter(Boolean).join(' · ')], ['דמי מדידה', feeTxt(m)], ['הערות למודד', m.notes],
-      ['עובי זכוכית', o.thick ? o.thick + ' מ"מ' : ''],
+      ['עובי זכוכית', o.thick && !(o.showers || []).some(function (s) { return s.thick; }) ? o.thick + ' מ"מ' : ''],
       ['זכוכית', [g.supplier, g.ref ? 'הזמנה ' + g.ref : '', g.eta ? 'צפויה ' + dmy(g.eta) : '', g.inAt ? 'התקבלה ' + dmy(g.inAt) : ''].filter(Boolean).join(' · ')],
       ['הרכבה', [ins.date ? dmy(ins.date) : '', ins.who].filter(Boolean).join(' · ')]];
     var h = '<dl class="spec">' + rows.filter(function (x) { return x[1]; }).map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>';
