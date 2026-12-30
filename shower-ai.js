@@ -34,12 +34,13 @@
     '- +0.8 / -0.5 ליד פינה עליונה = שיפוע sl במ"מ עם סימן (+ למעלה רחב יותר, - למעלה צר יותר), sd = הצד (L/R).',
     '- דלת שתלויה בצד השני מזה שבדגם (למשל ב-743 דלת שתלויה בפינה על זכוכית הצד): hf=true.',
     '',
+    '- כיוון פתיחה של דלת (op), במבט על: קשת שחוצה את קו הזכוכית עם חץ למטה (החוצה) = o90, חץ למעלה (פנימה) = i90, חץ בשני הקצוות = b90; חצי עיגול מתחת לקו שהחץ שלו חוזר אל הקו = o180, חצי עיגול מעל הקו = i180. אם לא סומן: אל תמלא.',
     'מבט על:',
     '- הקיר האחורי למעלה, הקו המנוקד הוא קו הזכוכית. המספר בין הקיר האחורי לקו המנוקד = Y.',
     '- מתחת לקו הזכוכית מצויר שאר חדר הרחצה, הקירות מסומנים בקווים קטנים. כל פריט: t, wall (l קיר שמאל, r קיר ימין, f הקיר שמול המקלחון), pos = איפה לאורך הקיר כפי שצויר (0 עד 1).',
     '- אסלה (toilet) = חצי אליפסה / עיגול עם מיכל צמוד לקיר. ארון אמבטיה עם כיור (sink, פריט אחד) = מלבן עם אליפסה בתוכו. אמבטיה (bath) = מלבן ארוך עם אליפסה ונקודה (הניקוז).',
     '- דלת כניסה לחדר (door) = פתח בקיר עם רבע עיגול. hinge = הצד של הציר (בקיר צד: near הקצה שליד המקלחון, far הקצה הרחוק; בקיר שמול המקלחון: l או r), swing = in נפתחת לתוך החדר, out החוצה.',
-    '- ראש גשם (rain) = עיגול עם קרניים (כמו שמש) בתוך המקלחון. px, py = איפה בתוך המקלחון (0 עד 1: px משמאל לימין, py מהקיר האחורי לקו הזכוכית).',
+    '- ראש גשם (rain) = עיגול עם קרניים (כמו שמש) בתוך המקלחון, עם קו (המוט) אל הקיר שממנו הוא יוצא: arm = הקיר הזה (l, r, או b האחורי). px, py = איפה בתוך המקלחון (0 עד 1: px משמאל לימין, py מהקיר האחורי לקו הזכוכית).',
     '- מספר ליד אסלה או ארון = העומק שלהם (כמה הם בולטים מהקיר) = depth, לא המרחק מהזכוכית. מרחק מהזכוכית (dist) רק אם כתוב במפורש ככזה. מה שלא כתוב לו מספר: בלי מספר.',
     '',
     'אותיות הזכוכיות: לפי הסדר משמאל לימין כפי שהן מצוירות בהיטל, A השמאלית ביותר. גם בדגם הפוך (mir): הסדר הוא כמו בציור, לא כמו ברשימה. לכל זכוכית כתוב גם t: S קבוע, D דלת, L נגררת.',
@@ -63,7 +64,7 @@
     dx: INT, dy: INT, h: INT,
     panels: { type: 'array', description: 'לפי סדר האותיות של הדגם', items: { type: 'object', properties: {
       letter: { type: 'string' }, t: { type: 'string', enum: ['S', 'D', 'L'] }, w: INT, h: INT,
-      hd: { type: 'string', enum: ['b', 's', 'h'] }, hf: { type: 'boolean' },
+      hd: { type: 'string', enum: ['b', 's', 'h'] }, hf: { type: 'boolean' }, op: { type: 'string', enum: ['o90', 'i90', 'b90', 'o180', 'i180'] },
       sl: INT, sd: { type: 'string', enum: ['L', 'R'] },
       cw: INT, ch: INT, cy: INT, cd: { type: 'string', enum: ['L', 'R'] }, cs: INT, cn: INT,
       cl: { type: 'string', enum: ['', '180', '180t', '180b', 'none'] },
@@ -73,7 +74,7 @@
       t: { type: 'string', enum: ['toilet', 'sink', 'bath', 'door', 'rain'] }, wall: { type: 'string', enum: ['l', 'r', 'f', 'b'] }, depth: INT, dist: INT, w: INT,
       pos: { type: 'number', description: 'איפה לאורך הקיר כפי שצויר, 0 עד 1: בקיר צד מהמקלחון והלאה, בקיר שמול המקלחון משמאל לימין' },
       hinge: { type: 'string', enum: ['near', 'far', 'l', 'r'] }, swing: { type: 'string', enum: ['in', 'out'] },
-      px: { type: 'number' }, py: { type: 'number' } }, required: ['t'] } },
+      px: { type: 'number' }, py: { type: 'number' }, arm: { type: 'string', enum: ['l', 'r', 'b'] } }, required: ['t'] } },
     questions: { type: 'array', items: { type: 'string' }, description: 'שאלות למודד על מה שלא ברור או חסר' }
   }, required: ['read', 'questions'] } };
 
@@ -114,7 +115,7 @@
         var q = (pick[i] || (a.panels || []).filter(function (x) { return String(x.letter || '').toUpperCase() === p.letter; })[0]) || {}, v = {};
         ['w', 'h', 'sl', 'cw', 'ch', 'cy', 'cs', 'cn', 'ft', 'fb', 'hh'].forEach(function (k) { if (q[k] != null && q[k] !== 0) v[k] = String(q[k]); });
         if (q.cw && !q.cy) v.cy = '';
-        ['hd', 'sd', 'cd', 'cl', 'sb'].forEach(function (k) { if (q[k] != null) v[k] = q[k]; });
+        ['hd', 'sd', 'cd', 'cl', 'sb', 'op'].forEach(function (k) { if (q[k] != null) v[k] = q[k]; });
         if (q.hf) v.hf = '1'; if (q.tw) v.tw = '1';
         pv[i] = v;
       });
@@ -122,6 +123,7 @@
     }
     if (Array.isArray(a.fixtures)) s.fx = a.fixtures.map(function (f) { var x = { t: f.t, wall: f.wall || 'l', depth: f.depth ? String(f.depth) : '', dist: f.dist ? String(f.dist) : '', w: f.w ? String(f.w) : '' };
       if (f.pos != null) x.pos = Math.max(0, Math.min(1, +f.pos || 0)); if (f.t === 'door') { x.hinge = f.hinge || 'far'; x.swing = f.swing || 'in'; }
+      if (f.t === 'rain' && /^[lrb]$/.test(f.arm || '')) x.arm = f.arm;
       if (f.t === 'rain') { x.px = f.px != null ? Math.max(0, Math.min(1, +f.px)) : 0.5; x.py = f.py != null ? Math.max(0, Math.min(1, +f.py)) : 0.5; }
       return x; });
     s.conv = { status: 'done', at: new Date().toISOString(), read: String(a.read || '').slice(0, 600), questions: qs.slice(0, 12) };

@@ -409,3 +409,8 @@
 - The measurer may draw the rest of the bathroom under the glass line: toilet (a half oval with its cistern on the wall), bathroom cabinet with its basin (one item: a rectangle with an oval), bath (a long rectangle with an oval and the drain dot), the room's entrance door (an opening with a quarter circle: which side its hinge is, in or out), and the rain head inside the shower (a circle with rays, as on Meir's legend).
 - The conversion reads each one with its wall (left / right / the wall facing the shower) and where along it, as drawn.
 - The top view draws them as small plain symbols, no words, smaller than life unless measured, the walls going on past the glass and closing the room, so the shower stays the drawing. A measured depth is drawn to scale with its number only (it decides whether the shower door opens past it); a door that would reach one is warned about.
+
+## Doors closed in the top view, with how they open; the rain head's arm (Meir, 30/12/2026)
+- A hinged door is drawn closed on its glass line, with the measurer's mark of how it opens: an arc across the line with its arrow out (o90, the default), in (i90) or both (b90), or a half circle outside (o180) or inside (i180) coming back to the line. No open leaf, no swing arc. A door that opens outwards still warns when it would reach a toilet, cabinet or bath.
+- The form has "כיוון פתיחה" for every hinged door (not harmonica); the printed form and change notes say it in words; the conversion reads the mark.
+- The rain head is a sun with its arm, a line straight to the wall it comes out of (fx arm: l / r / b; not said: the nearest wall).
